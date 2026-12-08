@@ -42,7 +42,9 @@ jobs:
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
         run: |
           bash infrastructure/scripts/install-ci-tool.sh gitleaks "$RUNNER_TEMP/inveztor-bin"
-          "$RUNNER_TEMP/inveztor-bin/gitleaks" git --redact=100 +            --config .github/gitleaks.toml --gitleaks-ignore-path .github/.gitleaksignore +            --ignore-gitleaks-allow --log-opts='--full-history HEAD' .
+          "$RUNNER_TEMP/inveztor-bin/gitleaks" git --redact=100 \
+            --config .github/gitleaks.toml --gitleaks-ignore-path .github/.gitleaksignore \
+            --ignore-gitleaks-allow --log-opts='--full-history HEAD' .
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         id: codeql-init
         if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
@@ -122,7 +124,8 @@ jobs:
         run: |
           bash infrastructure/scripts/install-ci-tool.sh k6 "$RUNNER_TEMP/inveztor-bin"
           mkdir -p "$RUNNER_TEMP/performance"
-          "$RUNNER_TEMP/inveztor-bin/k6" run +            --summary-export="$RUNNER_TEMP/performance/k6.json" infrastructure/performance/smoke.js
+          "$RUNNER_TEMP/inveztor-bin/k6" run \
+            --summary-export="$RUNNER_TEMP/performance/k6.json" infrastructure/performance/smoke.js
       - name: Enforce the homepage asset budget
         if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
         shell: bash
