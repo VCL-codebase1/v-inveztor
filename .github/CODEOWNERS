@@ -5,7 +5,11 @@
 /docs/decisions/ @micha-tech
 /.github/ @micha-tech @VCL-codebase1
 /scripts/ @micha-tech @VCL-codebase1
+/Dockerfile @micha-tech @VCL-codebase1
+/apps/web/Dockerfile @micha-tech @VCL-codebase1
+/infrastructure/docker/ @micha-tech @VCL-codebase1
 /infrastructure/scripts/ @micha-tech @VCL-codebase1
+/infrastructure/performance/ @micha-tech @VCL-codebase1
 /redocly.yaml @micha-tech @VCL-codebase1
 /package.json @micha-tech @VCL-codebase1
 /pnpm-lock.yaml @micha-tech @VCL-codebase1

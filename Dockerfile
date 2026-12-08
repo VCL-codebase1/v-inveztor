@@ -14,7 +14,9 @@ FROM workspace AS production-deps
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store rm -rf node_modules \
   && pnpm --filter @v-inveztor/api install --prod --offline --frozen-lockfile --store-dir /pnpm/store
 
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
+FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS runtime
+RUN --mount=type=bind,source=infrastructure/docker/prepare-node-runtime.sh,target=/tmp/prepare-node-runtime.sh \
+    sh /tmp/prepare-node-runtime.sh
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
 COPY --from=production-deps --chown=node:node /workspace/node_modules/ ./node_modules/
