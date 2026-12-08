@@ -7,6 +7,8 @@ const nextConfig: NextConfig = {
   turbopack: { root: path.resolve(__dirname, '../..') },
   transpilePackages: ['@v-inveztor/api-client'],
   poweredByHeader: false,
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [
       {
