@@ -18,7 +18,7 @@ docker build -t v-inveztor-api -f Dockerfile .
 docker build -t v-inveztor-web -f apps/web/Dockerfile .
 ```
 
-The API image carries the compiled application and pruned production dependencies. The web image uses Next.js standalone output with static files and public assets. Both run as non-root Node processes and have HTTP health checks. The API image checks liveness. Use `/api/v1/health/ready` to gate traffic after an independently applied migration. The overlay uses Docker DNS (`postgres:5432` and `api:3001`). Shell and Compose local examples use loopback-bound published ports.
+The API image carries the compiled application and pruned production dependencies. The web image uses Next.js standalone output with static files and public assets. Both use the pinned Node.js 24.23.0 Debian Trixie slim runtime, exclude npm and Corepack from the runtime filesystem, run as non-root Node processes, and have HTTP health checks. The API image checks liveness. Use `/api/v1/health/ready` to gate traffic after an independently applied migration. The overlay uses Docker DNS (`postgres:5432` and `api:3001`). Shell and Compose local examples use loopback-bound published ports.
 
 ## GitHub Actions
 
