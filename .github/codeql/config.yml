@@ -1,0 +1,11 @@
+name: V-Inveztor source analysis
+queries:
+  - uses: security-extended
+paths:
+  - apps
+  - packages
+  - scripts
+  - database
+  - infrastructure
+paths-ignore:
+  - packages/contracts/generated

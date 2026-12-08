@@ -29,13 +29,42 @@ jobs:
 
   dependency-audit:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        id: checkout
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: ./.github/actions/setup
       - run: pnpm audit --audit-level high
+      - name: Scan Git history for secrets
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        run: |
+          bash infrastructure/scripts/install-ci-tool.sh gitleaks "$RUNNER_TEMP/inveztor-bin"
+          "$RUNNER_TEMP/inveztor-bin/gitleaks" git --redact=100 +            --config .github/gitleaks.toml --gitleaks-ignore-path .github/.gitleaksignore +            --ignore-gitleaks-allow --log-opts='--full-history HEAD' .
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        id: codeql-init
+        if: ${{ !cancelled() && steps.checkout.outcome == 'success' }}
+        with:
+          languages: javascript-typescript
+          build-mode: none
+          config-file: ./.github/codeql/config.yml
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        id: codeql-analysis
+        if: ${{ !cancelled() && steps.codeql-init.outcome == 'success' }}
+        with:
+          upload: never
+          output: ${{ runner.temp }}/codeql-results
+      - name: Enforce CodeQL security severity
+        if: ${{ !cancelled() && steps.codeql-analysis.outcome == 'success' }}
+        run: node scripts/check-codeql-sarif.mjs "$RUNNER_TEMP"/codeql-results/*.sarif
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() && steps.codeql-analysis.outcome == 'success' }}
+        with:
+          name: codeql-findings
+          path: ${{ runner.temp }}/codeql-results/*.sarif
+          if-no-files-found: error
 
   contract:
     runs-on: ubuntu-24.04
@@ -71,7 +100,7 @@ jobs:
 
   integration-and-containers:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 40
     env:
       DATABASE_URL: postgresql://inveztor:inveztor_local@127.0.0.1:5433/inveztor
       TEST_DATABASE_URL: postgresql://inveztor_test:inveztor_test_local@127.0.0.1:5434/inveztor_test
@@ -86,7 +115,34 @@ jobs:
       - run: pnpm db:seed
       - run: pnpm test:e2e
       - name: Build and smoke-test production images
+        id: containers
         run: bash infrastructure/scripts/container-smoke.sh
+      - name: Enforce API and web performance thresholds
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        run: |
+          bash infrastructure/scripts/install-ci-tool.sh k6 "$RUNNER_TEMP/inveztor-bin"
+          mkdir -p "$RUNNER_TEMP/performance"
+          "$RUNNER_TEMP/inveztor-bin/k6" run +            --summary-export="$RUNNER_TEMP/performance/k6.json" infrastructure/performance/smoke.js
+      - name: Enforce the homepage asset budget
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/performance"
+          node scripts/check-web-budget.mjs | tee "$RUNNER_TEMP/performance/web-budget.txt"
+      - name: Scan and enforce production image vulnerabilities
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        run: |
+          bash infrastructure/scripts/install-ci-tool.sh trivy "$RUNNER_TEMP/inveztor-bin"
+          export PATH="$RUNNER_TEMP/inveztor-bin:$PATH"
+          bash infrastructure/scripts/scan-ci-images.sh "$RUNNER_TEMP/image-scan"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        with:
+          name: container-and-performance-reports
+          path: |
+            ${{ runner.temp }}/performance/
+            ${{ runner.temp }}/image-scan/
+          if-no-files-found: warn
       - name: Clean up
         if: always()
         run: docker compose -f docker-compose.yml -f infrastructure/docker/compose.apps.yml down
