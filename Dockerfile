@@ -1,18 +1,27 @@
 # syntax=docker/dockerfile:1
-FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS workspace
 WORKDIR /workspace
 RUN npm install --global pnpm@10.34.9
 COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
 COPY . .
+
+FROM workspace AS build
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --offline --frozen-lockfile --store-dir /pnpm/store
 RUN pnpm build:api
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm --filter @v-inveztor/api deploy --legacy --prod --offline --store-dir /pnpm/store /out
+
+FROM workspace AS production-deps
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store rm -rf node_modules \
+  && pnpm --filter @v-inveztor/api install --prod --offline --frozen-lockfile --store-dir /pnpm/store
 
 FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
-COPY --from=build --chown=node:node /out/ ./
+COPY --from=production-deps --chown=node:node /workspace/node_modules/ ./node_modules/
+COPY --from=production-deps --chown=node:node /workspace/apps/api/node_modules/ ./apps/api/node_modules/
+COPY --from=build --chown=node:node /workspace/apps/api/dist/ ./apps/api/dist/
+COPY --from=build --chown=node:node /workspace/apps/api/package.json ./apps/api/package.json
+WORKDIR /app/apps/api
 USER node
 EXPOSE 3001
 HEALTHCHECK --interval=10s --timeout=4s --start-period=15s --retries=5 \
