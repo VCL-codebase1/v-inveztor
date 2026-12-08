@@ -1,0 +1,14 @@
+{
+  "name": "@v-inveztor/config-eslint",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "exports": "./index.mjs",
+  "dependencies": {
+    "typescript-eslint": "8.75.0"
+  },
+  "peerDependencies": {
+    "eslint": "10.16.0",
+    "typescript": "5.9.3"
+  }
+}

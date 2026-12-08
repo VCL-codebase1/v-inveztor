@@ -1,0 +1,13 @@
+pnpm-lock.yaml
+**/.next
+**/.turbo
+**/dist
+**/dist-test
+**/coverage
+**/next-env.d.ts
+contracts/openapi/*.yaml
+contracts/openapi/baselines/
+contracts/governance/
+contracts/handoff/
+contracts/generated/
+packages/contracts/generated/

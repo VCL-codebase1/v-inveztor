@@ -1,0 +1,37 @@
+name: v-inveztor
+
+services:
+  postgres:
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-inveztor}
+      POSTGRES_USER: ${POSTGRES_USER:-inveztor}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-inveztor_local}
+    ports:
+      - '127.0.0.1:5433:5432'
+    volumes:
+      - postgres_data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  postgres-test:
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    environment:
+      POSTGRES_DB: ${POSTGRES_TEST_DB:-inveztor_test}
+      POSTGRES_USER: ${POSTGRES_TEST_USER:-inveztor_test}
+      POSTGRES_PASSWORD: ${POSTGRES_TEST_PASSWORD:-inveztor_test_local}
+    ports:
+      - '127.0.0.1:5434:5432'
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  postgres_data:

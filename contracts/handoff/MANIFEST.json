@@ -1,0 +1,171 @@
+{
+  "name": "Inveztor OpenAPI Contract Pack",
+  "contractVersion": "1.0.0",
+  "openapi": "3.0.3",
+  "totalOperations": 72,
+  "sprints": [
+    {
+      "id": "S0",
+      "name": "Platform foundation",
+      "operationCount": 2,
+      "operationIds": [
+        "getHealth",
+        "getReadiness"
+      ]
+    },
+    {
+      "id": "S1",
+      "name": "Identity and user profile",
+      "operationCount": 10,
+      "operationIds": [
+        "registerAccount",
+        "login",
+        "refreshSession",
+        "logout",
+        "requestPasswordReset",
+        "resetPassword",
+        "verifyEmail",
+        "resendVerification",
+        "getCurrentUser",
+        "updateCurrentUser"
+      ]
+    },
+    {
+      "id": "S2",
+      "name": "Sessions and organizations",
+      "operationCount": 10,
+      "operationIds": [
+        "listMySessions",
+        "revokeMySession",
+        "createOrganization",
+        "listOrganizations",
+        "getOrganization",
+        "updateOrganization",
+        "listOrganizationMembers",
+        "inviteOrganizationMember",
+        "updateOrganizationMember",
+        "removeOrganizationMember"
+      ]
+    },
+    {
+      "id": "S3",
+      "name": "Verification and credit assessment",
+      "operationCount": 7,
+      "operationIds": [
+        "submitVerification",
+        "listVerificationSubmissions",
+        "getVerificationSubmission",
+        "createDocumentUploadIntent",
+        "createCreditAssessment",
+        "listCreditAssessments",
+        "getCreditAssessment"
+      ]
+    },
+    {
+      "id": "S4",
+      "name": "Invoice lifecycle and initial bidding",
+      "operationCount": 10,
+      "operationIds": [
+        "createInvoice",
+        "listInvoices",
+        "getInvoice",
+        "updateInvoice",
+        "submitInvoice",
+        "attachInvoiceDocument",
+        "listInvoiceDocuments",
+        "listInvoiceBids",
+        "createInvoiceBid",
+        "getBid"
+      ]
+    },
+    {
+      "id": "S5",
+      "name": "Bid decisions, purchase orders and financing intake",
+      "operationCount": 10,
+      "operationIds": [
+        "withdrawBid",
+        "acceptBid",
+        "createPurchaseOrder",
+        "listPurchaseOrders",
+        "getPurchaseOrder",
+        "updatePurchaseOrder",
+        "submitPurchaseOrder",
+        "attachPurchaseOrderDocument",
+        "createFinancingApplication",
+        "listFinancingApplications"
+      ]
+    },
+    {
+      "id": "S6",
+      "name": "Financing workflows and investor commitments",
+      "operationCount": 10,
+      "operationIds": [
+        "getFinancingApplication",
+        "submitFinancingApplication",
+        "withdrawFinancingApplication",
+        "listFinancingProducts",
+        "listInvestmentOpportunities",
+        "getInvestmentOpportunity",
+        "createInvestmentCommitment",
+        "listInvestmentCommitments",
+        "getInvestmentCommitment",
+        "listTransactions"
+      ]
+    },
+    {
+      "id": "S7",
+      "name": "Transactions, ledger, notifications and initial administration",
+      "operationCount": 10,
+      "operationIds": [
+        "getTransaction",
+        "retryFailedTransaction",
+        "listFinancialAccounts",
+        "getAccountBalance",
+        "listLedgerEntries",
+        "listNotifications",
+        "markNotificationRead",
+        "listReviewQueues",
+        "getReviewQueueItem",
+        "decideVerificationSubmission"
+      ]
+    },
+    {
+      "id": "S8",
+      "name": "Financing decisions, publication and audit",
+      "operationCount": 3,
+      "operationIds": [
+        "decideFinancingApplication",
+        "publishInvestmentOpportunity",
+        "listAuditEvents"
+      ]
+    }
+  ],
+  "tooling": [
+    "Redocly CLI v2",
+    "oasdiff CLI",
+    "Jest",
+    "Supertest",
+    "jest-openapi",
+    "Stoplight Prism",
+    "openapi-typescript"
+  ],
+  "testMatrixOperations": 72,
+  "testMatrixPath": "governance/test-matrix.yaml",
+  "productTypes": [
+    "invoice_discounting",
+    "invoice_factoring",
+    "purchase_order_financing",
+    "rent_financing",
+    "salary_financing"
+  ],
+  "handoffFiles": [
+    "openapi/openapi.yaml",
+    "governance/approved-endpoints.json",
+    "governance/endpoint-register.yaml",
+    "governance/sprint-plan.yaml",
+    "governance/test-matrix.yaml",
+    "docs/ENDPOINT_REGISTER.csv",
+    "docs/PM_IMPORT_GUIDE.md",
+    "docs/DESIGN_HANDOFF.md"
+  ]
+}

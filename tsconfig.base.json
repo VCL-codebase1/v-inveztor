@@ -1,0 +1,3 @@
+{
+  "extends": "@v-inveztor/config-typescript/base.json"
+}

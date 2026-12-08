@@ -1,0 +1,18 @@
+name: API contract change
+description: Propose a change to the approved API
+title: 'API change: '
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed operation and rationale
+      description: Include method, path, consumer impact, schemas and error responses.
+    validations:
+      required: true
+  - type: textarea
+    id: review
+    attributes:
+      label: Compatibility, authorization and test plan
+      description: Include approval owners, rollout and any migration or deprecation plan.
+    validations:
+      required: true

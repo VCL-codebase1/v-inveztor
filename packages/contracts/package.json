@@ -1,0 +1,10 @@
+{
+  "name": "@v-inveztor/contracts",
+  "private": true,
+  "version": "0.1.0",
+  "exports": {
+    ".": {
+      "types": "./generated/schema.d.ts"
+    }
+  }
+}

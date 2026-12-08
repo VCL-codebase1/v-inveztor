@@ -1,0 +1,796 @@
+contractVersion: 1.0.0
+endpointCount: 72
+rule: Only endpoints listed here and in approved-endpoints.json may be implemented. No ad hoc routes.
+endpoints:
+- sprint: S0
+  sprintName: Platform foundation
+  sequence: 1
+  method: GET
+  path: /api/v1/health
+  operationId: getHealth
+  tag: Health
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S0
+  sprintName: Platform foundation
+  sequence: 2
+  method: GET
+  path: /api/v1/health/ready
+  operationId: getReadiness
+  tag: Health
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 1
+  method: POST
+  path: /api/v1/auth/register
+  operationId: registerAccount
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 2
+  method: POST
+  path: /api/v1/auth/login
+  operationId: login
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 3
+  method: POST
+  path: /api/v1/auth/refresh
+  operationId: refreshSession
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 4
+  method: POST
+  path: /api/v1/auth/logout
+  operationId: logout
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 5
+  method: POST
+  path: /api/v1/auth/forgot-password
+  operationId: requestPasswordReset
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 6
+  method: POST
+  path: /api/v1/auth/reset-password
+  operationId: resetPassword
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 7
+  method: POST
+  path: /api/v1/auth/verify-email
+  operationId: verifyEmail
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 8
+  method: POST
+  path: /api/v1/auth/resend-verification
+  operationId: resendVerification
+  tag: Authentication
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 9
+  method: GET
+  path: /api/v1/users/me
+  operationId: getCurrentUser
+  tag: Users
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S1
+  sprintName: Identity and user profile
+  sequence: 10
+  method: PATCH
+  path: /api/v1/users/me
+  operationId: updateCurrentUser
+  tag: Users
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 1
+  method: GET
+  path: /api/v1/users/me/sessions
+  operationId: listMySessions
+  tag: Users
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 2
+  method: DELETE
+  path: /api/v1/users/me/sessions/{sessionId}
+  operationId: revokeMySession
+  tag: Users
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 3
+  method: POST
+  path: /api/v1/organizations
+  operationId: createOrganization
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 4
+  method: GET
+  path: /api/v1/organizations
+  operationId: listOrganizations
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 5
+  method: GET
+  path: /api/v1/organizations/{organizationId}
+  operationId: getOrganization
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 6
+  method: PATCH
+  path: /api/v1/organizations/{organizationId}
+  operationId: updateOrganization
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 7
+  method: GET
+  path: /api/v1/organizations/{organizationId}/members
+  operationId: listOrganizationMembers
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 8
+  method: POST
+  path: /api/v1/organizations/{organizationId}/members/invitations
+  operationId: inviteOrganizationMember
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 9
+  method: PATCH
+  path: /api/v1/organizations/{organizationId}/members/{memberId}
+  operationId: updateOrganizationMember
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S2
+  sprintName: Sessions and organizations
+  sequence: 10
+  method: DELETE
+  path: /api/v1/organizations/{organizationId}/members/{memberId}
+  operationId: removeOrganizationMember
+  tag: Organizations
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 1
+  method: POST
+  path: /api/v1/verification/submissions
+  operationId: submitVerification
+  tag: Verification
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 2
+  method: GET
+  path: /api/v1/verification/submissions
+  operationId: listVerificationSubmissions
+  tag: Verification
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 3
+  method: GET
+  path: /api/v1/verification/submissions/{submissionId}
+  operationId: getVerificationSubmission
+  tag: Verification
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 4
+  method: POST
+  path: /api/v1/verification/document-upload-intents
+  operationId: createDocumentUploadIntent
+  tag: Verification
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 5
+  method: POST
+  path: /api/v1/credit-assessments
+  operationId: createCreditAssessment
+  tag: Credit
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 6
+  method: GET
+  path: /api/v1/credit-assessments
+  operationId: listCreditAssessments
+  tag: Credit
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S3
+  sprintName: Verification and credit assessment
+  sequence: 7
+  method: GET
+  path: /api/v1/credit-assessments/{assessmentId}
+  operationId: getCreditAssessment
+  tag: Credit
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 1
+  method: POST
+  path: /api/v1/invoices
+  operationId: createInvoice
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 2
+  method: GET
+  path: /api/v1/invoices
+  operationId: listInvoices
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 3
+  method: GET
+  path: /api/v1/invoices/{invoiceId}
+  operationId: getInvoice
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 4
+  method: PATCH
+  path: /api/v1/invoices/{invoiceId}
+  operationId: updateInvoice
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 5
+  method: POST
+  path: /api/v1/invoices/{invoiceId}/submit
+  operationId: submitInvoice
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 6
+  method: POST
+  path: /api/v1/invoices/{invoiceId}/documents
+  operationId: attachInvoiceDocument
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 7
+  method: GET
+  path: /api/v1/invoices/{invoiceId}/documents
+  operationId: listInvoiceDocuments
+  tag: Invoices
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 8
+  method: GET
+  path: /api/v1/invoices/{invoiceId}/bids
+  operationId: listInvoiceBids
+  tag: Invoice Bids
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 9
+  method: POST
+  path: /api/v1/invoices/{invoiceId}/bids
+  operationId: createInvoiceBid
+  tag: Invoice Bids
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: true
+- sprint: S4
+  sprintName: Invoice lifecycle and initial bidding
+  sequence: 10
+  method: GET
+  path: /api/v1/bids/{bidId}
+  operationId: getBid
+  tag: Invoice Bids
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 1
+  method: POST
+  path: /api/v1/bids/{bidId}/withdraw
+  operationId: withdrawBid
+  tag: Invoice Bids
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 2
+  method: POST
+  path: /api/v1/bids/{bidId}/accept
+  operationId: acceptBid
+  tag: Invoice Bids
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: true
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 3
+  method: POST
+  path: /api/v1/purchase-orders
+  operationId: createPurchaseOrder
+  tag: Purchase Orders
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 4
+  method: GET
+  path: /api/v1/purchase-orders
+  operationId: listPurchaseOrders
+  tag: Purchase Orders
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 5
+  method: GET
+  path: /api/v1/purchase-orders/{purchaseOrderId}
+  operationId: getPurchaseOrder
+  tag: Purchase Orders
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 6
+  method: PATCH
+  path: /api/v1/purchase-orders/{purchaseOrderId}
+  operationId: updatePurchaseOrder
+  tag: Purchase Orders
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 7
+  method: POST
+  path: /api/v1/purchase-orders/{purchaseOrderId}/submit
+  operationId: submitPurchaseOrder
+  tag: Purchase Orders
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 8
+  method: POST
+  path: /api/v1/purchase-orders/{purchaseOrderId}/documents
+  operationId: attachPurchaseOrderDocument
+  tag: Purchase Orders
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 9
+  method: POST
+  path: /api/v1/financing-applications
+  operationId: createFinancingApplication
+  tag: Financing Applications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S5
+  sprintName: Bid decisions, purchase orders and financing intake
+  sequence: 10
+  method: GET
+  path: /api/v1/financing-applications
+  operationId: listFinancingApplications
+  tag: Financing Applications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 1
+  method: GET
+  path: /api/v1/financing-applications/{applicationId}
+  operationId: getFinancingApplication
+  tag: Financing Applications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 2
+  method: POST
+  path: /api/v1/financing-applications/{applicationId}/submit
+  operationId: submitFinancingApplication
+  tag: Financing Applications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 3
+  method: POST
+  path: /api/v1/financing-applications/{applicationId}/withdraw
+  operationId: withdrawFinancingApplication
+  tag: Financing Applications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 4
+  method: GET
+  path: /api/v1/financing-products
+  operationId: listFinancingProducts
+  tag: Financing Applications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 5
+  method: GET
+  path: /api/v1/investment-opportunities
+  operationId: listInvestmentOpportunities
+  tag: Investments
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 6
+  method: GET
+  path: /api/v1/investment-opportunities/{opportunityId}
+  operationId: getInvestmentOpportunity
+  tag: Investments
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 7
+  method: POST
+  path: /api/v1/investment-opportunities/{opportunityId}/commitments
+  operationId: createInvestmentCommitment
+  tag: Investments
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: true
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 8
+  method: GET
+  path: /api/v1/investment-commitments
+  operationId: listInvestmentCommitments
+  tag: Investments
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 9
+  method: GET
+  path: /api/v1/investment-commitments/{commitmentId}
+  operationId: getInvestmentCommitment
+  tag: Investments
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S6
+  sprintName: Financing workflows and investor commitments
+  sequence: 10
+  method: GET
+  path: /api/v1/transactions
+  operationId: listTransactions
+  tag: Transactions
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 1
+  method: GET
+  path: /api/v1/transactions/{transactionId}
+  operationId: getTransaction
+  tag: Transactions
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 2
+  method: POST
+  path: /api/v1/transactions/{transactionId}/retry
+  operationId: retryFailedTransaction
+  tag: Transactions
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: true
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 3
+  method: GET
+  path: /api/v1/accounts
+  operationId: listFinancialAccounts
+  tag: Ledger
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 4
+  method: GET
+  path: /api/v1/accounts/{accountId}/balance
+  operationId: getAccountBalance
+  tag: Ledger
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 5
+  method: GET
+  path: /api/v1/accounts/{accountId}/entries
+  operationId: listLedgerEntries
+  tag: Ledger
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer (workflow/state review as applicable)
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 6
+  method: GET
+  path: /api/v1/notifications
+  operationId: listNotifications
+  tag: Notifications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 7
+  method: POST
+  path: /api/v1/notifications/{notificationId}/read
+  operationId: markNotificationRead
+  tag: Notifications
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 8
+  method: GET
+  path: /api/v1/admin/review-queues
+  operationId: listReviewQueues
+  tag: Administration
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 9
+  method: GET
+  path: /api/v1/admin/review-queues/{queueItemId}
+  operationId: getReviewQueueItem
+  tag: Administration
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S7
+  sprintName: Transactions, ledger, notifications and initial administration
+  sequence: 10
+  method: POST
+  path: /api/v1/admin/verification-submissions/{submissionId}/decision
+  operationId: decideVerificationSubmission
+  tag: Administration
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S8
+  sprintName: Financing decisions, publication and audit
+  sequence: 1
+  method: POST
+  path: /api/v1/admin/financing-applications/{applicationId}/decision
+  operationId: decideFinancingApplication
+  tag: Administration
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S8
+  sprintName: Financing decisions, publication and audit
+  sequence: 2
+  method: POST
+  path: /api/v1/admin/investment-opportunities/{opportunityId}/publish
+  operationId: publishInvestmentOpportunity
+  tag: Administration
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false
+- sprint: S8
+  sprintName: Financing decisions, publication and audit
+  sequence: 3
+  method: GET
+  path: /api/v1/admin/audit-events
+  operationId: listAuditEvents
+  tag: Administration
+  backendOwner: Backend developer
+  frontendOwner: Frontend developer
+  designOwner: Product designer
+  idempotencyRequired: false

@@ -1,0 +1,5411 @@
+openapi: 3.0.3
+info:
+  title: Inveztor API
+  version: 1.0.0
+  description: 'Authoritative V1 API contract for Inveztor. Contract-first: backend routes and frontend clients
+    MUST conform to this specification. Endpoint inventory is frozen for the current baseline. New operations or
+    incompatible changes require CTO approval and contract governance review. Business-policy placeholders are explicitly
+    called out in docs/PRODUCT_DECISIONS_REQUIRED.md.'
+  contact:
+    name: Inveztor Engineering
+  license:
+    name: Proprietary
+servers:
+- url: /api/v1
+  description: API base path. Configure the host using environment-specific deployment settings.
+tags:
+- name: Health
+  description: Service liveness and readiness.
+- name: Authentication
+  description: Registration, sessions and authentication flows.
+- name: Users
+  description: User profile and session management.
+- name: Organizations
+  description: Business account profiles, memberships and invitations.
+- name: Verification
+  description: KYC, KYB and document-upload workflows.
+- name: Credit
+  description: Credit assessment requests and outcomes.
+- name: Invoices
+  description: Vendor invoice submission and lifecycle.
+- name: Invoice Bids
+  description: Funding offers made against eligible invoices.
+- name: Purchase Orders
+  description: Purchase order financing lifecycle.
+- name: Financing Applications
+  description: Common application lifecycle for configured financing products.
+- name: Investments
+  description: Published investment opportunities and commitments.
+- name: Transactions
+  description: Read-only transaction visibility and restricted retry action.
+- name: Ledger
+  description: Financial accounts, balances and immutable ledger entries.
+- name: Notifications
+  description: User notifications and read state.
+- name: Administration
+  description: Privileged operational review, decisions and audit access.
+security:
+- BearerAuth: []
+paths:
+  /health:
+    get:
+      tags:
+      - Health
+      operationId: getHealth
+      summary: Get API liveness
+      description: Confirms the API process is alive. Do not expose secrets or internal dependency details.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Confirms the API process is alive. Do not expose secrets or internal dependency details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+  /health/ready:
+    get:
+      tags:
+      - Health
+      operationId: getReadiness
+      summary: Get API readiness
+      description: Confirms required dependencies are ready. Return 503 if the service cannot safely accept traffic.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Confirms required dependencies are ready. Return 503 if the service cannot safely accept
+            traffic.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReadinessResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+      security: []
+  /auth/register:
+    post:
+      tags:
+      - Authentication
+      operationId: registerAccount
+      summary: Register an account
+      description: Creates a user account. Contact verification may remain pending.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Creates a user account. Contact verification may remain pending.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+  /auth/login:
+    post:
+      tags:
+      - Authentication
+      operationId: login
+      summary: Authenticate an account
+      description: Authenticates with the configured identifier and password.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Authenticates with the configured identifier and password.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+  /auth/refresh:
+    post:
+      tags:
+      - Authentication
+      operationId: refreshSession
+      summary: Refresh an access session
+      description: Rotates refresh tokens. The previous refresh token must become unusable.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Rotates refresh tokens. The previous refresh token must become unusable.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthSessionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RefreshSessionRequest'
+  /auth/logout:
+    post:
+      tags:
+      - Authentication
+      operationId: logout
+      summary: Revoke the current session
+      description: Revokes the current session and refresh token.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '204':
+          description: The operation completed successfully; no response body is returned.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /auth/forgot-password:
+    post:
+      tags:
+      - Authentication
+      operationId: requestPasswordReset
+      summary: Request a password reset
+      description: Always return a non-enumerating response regardless of whether the account exists.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '202':
+          description: Always return a non-enumerating response regardless of whether the account exists.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetRequest'
+  /auth/reset-password:
+    post:
+      tags:
+      - Authentication
+      operationId: resetPassword
+      summary: Reset a password
+      description: Consumes a single-use, time-limited password reset token.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Consumes a single-use, time-limited password reset token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PasswordResetConfirmRequest'
+  /auth/verify-email:
+    post:
+      tags:
+      - Authentication
+      operationId: verifyEmail
+      summary: Verify an email address
+      description: Consumes a single-use email verification token.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Consumes a single-use email verification token.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerifyContactRequest'
+  /auth/resend-verification:
+    post:
+      tags:
+      - Authentication
+      operationId: resendVerification
+      summary: Resend contact verification
+      description: Resends verification instructions with rate limiting and non-enumerating behaviour.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '202':
+          description: Resends verification instructions with rate limiting and non-enumerating behaviour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MessageResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResendVerificationRequest'
+  /users/me:
+    get:
+      tags:
+      - Users
+      operationId: getCurrentUser
+      summary: Get the current user profile
+      description: Returns the authenticated user profile.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Returns the authenticated user profile.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+    patch:
+      tags:
+      - Users
+      operationId: updateCurrentUser
+      summary: Update the current user profile
+      description: Updates only profile fields the user is permitted to edit.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '200':
+          description: Updates only profile fields the user is permitted to edit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateUserRequest'
+  /users/me/sessions:
+    get:
+      tags:
+      - Users
+      operationId: listMySessions
+      summary: List the current user sessions
+      description: Lists sessions belonging to the authenticated user.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists sessions belonging to the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /users/me/sessions/{sessionId}:
+    delete:
+      tags:
+      - Users
+      operationId: revokeMySession
+      summary: Revoke one of the current user sessions
+      description: Revokes a session owned by the authenticated user.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: sessionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '204':
+          description: The operation completed successfully; no response body is returned.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /organizations:
+    post:
+      tags:
+      - Organizations
+      operationId: createOrganization
+      summary: Create an organization
+      description: Creates an organization and establishes the creator membership as owner.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Creates an organization and establishes the creator membership as owner.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateOrganizationRequest'
+    get:
+      tags:
+      - Organizations
+      operationId: listOrganizations
+      summary: List organizations accessible to the user
+      description: Returns only organizations the caller is permitted to view.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Returns only organizations the caller is permitted to view.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /organizations/{organizationId}:
+    get:
+      tags:
+      - Organizations
+      operationId: getOrganization
+      summary: Get organization details
+      description: Requires organization membership or an explicitly granted administrative permission.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Requires organization membership or an explicitly granted administrative permission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+    patch:
+      tags:
+      - Organizations
+      operationId: updateOrganization
+      summary: Update organization details
+      description: Updates allowed organization profile fields.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Updates allowed organization profile fields.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateOrganizationRequest'
+  /organizations/{organizationId}/members:
+    get:
+      tags:
+      - Organizations
+      operationId: listOrganizationMembers
+      summary: List organization members
+      description: Lists organization members subject to the caller permissions.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists organization members subject to the caller permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationMemberListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /organizations/{organizationId}/members/invitations:
+    post:
+      tags:
+      - Organizations
+      operationId: inviteOrganizationMember
+      summary: Invite a member to an organization
+      description: Creates an invitation. Role assignment must be checked against the permission matrix.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '201':
+          description: Creates an invitation. Role assignment must be checked against the permission matrix.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvitationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/InviteMemberRequest'
+  /organizations/{organizationId}/members/{memberId}:
+    patch:
+      tags:
+      - Organizations
+      operationId: updateOrganizationMember
+      summary: Update an organization member role
+      description: Changes a member role only when the caller has the required organization permission.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Changes a member role only when the caller has the required organization permission.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrganizationMemberResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateMemberRoleRequest'
+    delete:
+      tags:
+      - Organizations
+      operationId: removeOrganizationMember
+      summary: Remove a member from an organization
+      description: Cannot remove the last required owner; membership changes must be audited.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: organizationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - name: memberId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '204':
+          description: The operation completed successfully; no response body is returned.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /verification/submissions:
+    post:
+      tags:
+      - Verification
+      operationId: submitVerification
+      summary: Submit KYC or business verification
+      description: Accepts verification metadata and document IDs. Never return long-lived raw storage URLs.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '202':
+          description: Accepts verification metadata and document IDs. Never return long-lived raw storage URLs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationSubmissionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationSubmissionRequest'
+    get:
+      tags:
+      - Verification
+      operationId: listVerificationSubmissions
+      summary: List verification submissions
+      description: Lists verification submissions visible to the caller.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists verification submissions visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationSubmissionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /verification/submissions/{submissionId}:
+    get:
+      tags:
+      - Verification
+      operationId: getVerificationSubmission
+      summary: Get a verification submission
+      description: Returns status and safe review metadata for an authorized subject.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns status and safe review metadata for an authorized subject.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationSubmissionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /verification/document-upload-intents:
+    post:
+      tags:
+      - Verification
+      operationId: createDocumentUploadIntent
+      summary: Create a secure document upload intent
+      description: Creates a short-lived, restricted upload destination. Storage provider details remain internal.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Creates a short-lived, restricted upload destination. Storage provider details remain internal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentUploadIntentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DocumentUploadIntentRequest'
+  /credit-assessments:
+    post:
+      tags:
+      - Credit
+      operationId: createCreditAssessment
+      summary: Request a credit assessment
+      description: Queues a credit assessment. Scoring policy and decision logic are governed separately.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '202':
+          description: Queues a credit assessment. Scoring policy and decision logic are governed separately.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAssessmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreditAssessmentRequest'
+    get:
+      tags:
+      - Credit
+      operationId: listCreditAssessments
+      summary: List credit assessments
+      description: Lists assessments visible to the caller.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists assessments visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAssessmentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /credit-assessments/{assessmentId}:
+    get:
+      tags:
+      - Credit
+      operationId: getCreditAssessment
+      summary: Get a credit assessment
+      description: Returns permitted outcomes and reason codes; never exposes sensitive model internals.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: assessmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns permitted outcomes and reason codes; never exposes sensitive model internals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreditAssessmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /invoices:
+    post:
+      tags:
+      - Invoices
+      operationId: createInvoice
+      summary: Create an invoice record
+      description: Creates a draft invoice belonging to an organization.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Creates a draft invoice belonging to an organization.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvoiceRequest'
+    get:
+      tags:
+      - Invoices
+      operationId: listInvoices
+      summary: List invoices visible to the user
+      description: Returns only invoices permitted by ownership, organization membership and role.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns only invoices permitted by ownership, organization membership and role.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /invoices/{invoiceId}:
+    get:
+      tags:
+      - Invoices
+      operationId: getInvoice
+      summary: Get invoice details
+      description: Returns an invoice and its current lifecycle status.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns an invoice and its current lifecycle status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+    patch:
+      tags:
+      - Invoices
+      operationId: updateInvoice
+      summary: Update a draft invoice
+      description: Only editable draft fields may be updated; submitted records are controlled by workflow actions.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Only editable draft fields may be updated; submitted records are controlled by workflow actions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateInvoiceRequest'
+  /invoices/{invoiceId}/submit:
+    post:
+      tags:
+      - Invoices
+      operationId: submitInvoice
+      summary: Submit an invoice for review
+      description: Transitions a complete draft invoice into the review workflow.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '202':
+          description: Transitions a complete draft invoice into the review workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvoiceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /invoices/{invoiceId}/documents:
+    post:
+      tags:
+      - Invoices
+      operationId: attachInvoiceDocument
+      summary: Attach a document to an invoice
+      description: Attaches a document ID previously uploaded through a secure upload intent.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '201':
+          description: Attaches a document ID previously uploaded through a secure upload intent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentReferenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachDocumentRequest'
+    get:
+      tags:
+      - Invoices
+      operationId: listInvoiceDocuments
+      summary: List invoice documents
+      description: Returns safe document metadata; access to the actual file is separately authorized.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Returns safe document metadata; access to the actual file is separately authorized.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentReferenceListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /invoices/{invoiceId}/bids:
+    get:
+      tags:
+      - Invoice Bids
+      operationId: listInvoiceBids
+      summary: List funding bids on an invoice
+      description: Lists bids according to investor/vendor visibility policy, which must be approved.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists bids according to investor/vendor visibility policy, which must be approved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+    post:
+      tags:
+      - Invoice Bids
+      operationId: createInvoiceBid
+      summary: Place a funding bid on an invoice
+      description: Creates a funding offer against an eligible invoice. Requires Idempotency-Key.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: invoiceId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Creates a funding offer against an eligible invoice. Requires Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBidRequest'
+  /bids/{bidId}:
+    get:
+      tags:
+      - Invoice Bids
+      operationId: getBid
+      summary: Get a funding bid
+      description: Visible to the bid owner and other principals explicitly authorized by the workflow.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: bidId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Visible to the bid owner and other principals explicitly authorized by the workflow.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /bids/{bidId}/withdraw:
+    post:
+      tags:
+      - Invoice Bids
+      operationId: withdrawBid
+      summary: Withdraw a funding bid
+      description: Withdraws a bid only where the deal state and cutoff rules permit it.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: bidId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Withdraws a bid only where the deal state and cutoff rules permit it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /bids/{bidId}/accept:
+    post:
+      tags:
+      - Invoice Bids
+      operationId: acceptBid
+      summary: Accept a funding bid
+      description: Vendor acceptance of a bid. Final allocation and financial reservation rules require approval.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: bidId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Vendor acceptance of a bid. Final allocation and financial reservation rules require approval.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BidResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AcceptBidRequest'
+  /purchase-orders:
+    post:
+      tags:
+      - Purchase Orders
+      operationId: createPurchaseOrder
+      summary: Create a purchase order financing record
+      description: Creates a draft purchase order financing record.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: Creates a draft purchase order financing record.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePurchaseOrderRequest'
+    get:
+      tags:
+      - Purchase Orders
+      operationId: listPurchaseOrders
+      summary: List purchase orders
+      description: Returns purchase orders visible to the caller.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Returns purchase orders visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /purchase-orders/{purchaseOrderId}:
+    get:
+      tags:
+      - Purchase Orders
+      operationId: getPurchaseOrder
+      summary: Get a purchase order
+      description: Returns authorized purchase order details.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: purchaseOrderId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns authorized purchase order details.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+    patch:
+      tags:
+      - Purchase Orders
+      operationId: updatePurchaseOrder
+      summary: Update a draft purchase order
+      description: Only draft purchase order fields may be updated.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: purchaseOrderId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Only draft purchase order fields may be updated.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdatePurchaseOrderRequest'
+  /purchase-orders/{purchaseOrderId}/submit:
+    post:
+      tags:
+      - Purchase Orders
+      operationId: submitPurchaseOrder
+      summary: Submit a purchase order for review
+      description: Transitions a complete draft purchase order into review.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: purchaseOrderId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '202':
+          description: Transitions a complete draft purchase order into review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PurchaseOrderResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /purchase-orders/{purchaseOrderId}/documents:
+    post:
+      tags:
+      - Purchase Orders
+      operationId: attachPurchaseOrderDocument
+      summary: Attach a document to a purchase order
+      description: Attaches a document ID previously uploaded through a secure upload intent.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: purchaseOrderId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '201':
+          description: Attaches a document ID previously uploaded through a secure upload intent.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DocumentReferenceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AttachDocumentRequest'
+  /financing-applications:
+    post:
+      tags:
+      - Financing Applications
+      operationId: createFinancingApplication
+      summary: Create a financing application
+      description: 'Creates an application for an enabled financing product: invoice, PO, rent or salary.'
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      responses:
+        '201':
+          description: 'Creates an application for an enabled financing product: invoice, PO, rent or salary.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingApplicationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateFinancingApplicationRequest'
+    get:
+      tags:
+      - Financing Applications
+      operationId: listFinancingApplications
+      summary: List financing applications
+      description: Lists applications visible to the caller.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Lists applications visible to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingApplicationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /financing-applications/{applicationId}:
+    get:
+      tags:
+      - Financing Applications
+      operationId: getFinancingApplication
+      summary: Get a financing application
+      description: Returns application details and current lifecycle status.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns application details and current lifecycle status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingApplicationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /financing-applications/{applicationId}/submit:
+    post:
+      tags:
+      - Financing Applications
+      operationId: submitFinancingApplication
+      summary: Submit a financing application
+      description: Submits a complete application into assessment and review.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '202':
+          description: Submits a complete application into assessment and review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingApplicationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /financing-applications/{applicationId}/withdraw:
+    post:
+      tags:
+      - Financing Applications
+      operationId: withdrawFinancingApplication
+      summary: Withdraw a financing application
+      description: Withdraws an application only where the lifecycle policy permits it.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Withdraws an application only where the lifecycle policy permits it.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingApplicationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /financing-products:
+    get:
+      tags:
+      - Financing Applications
+      operationId: listFinancingProducts
+      summary: List enabled financing products
+      description: Returns configured products and public eligibility descriptors; not a credit decision.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Returns configured products and public eligibility descriptors; not a credit decision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingProductListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /investment-opportunities:
+    get:
+      tags:
+      - Investments
+      operationId: listInvestmentOpportunities
+      summary: List published investment opportunities
+      description: Lists currently published opportunities available to the caller.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: sourceType
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+          - invoice_discounting
+          - invoice_factoring
+          - purchase_order
+          - rent
+          - salary
+      responses:
+        '200':
+          description: Lists currently published opportunities available to the caller.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentOpportunityListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /investment-opportunities/{opportunityId}:
+    get:
+      tags:
+      - Investments
+      operationId: getInvestmentOpportunity
+      summary: Get an investment opportunity
+      description: Returns opportunity details, disclosures and funding progress.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: opportunityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns opportunity details, disclosures and funding progress.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentOpportunityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /investment-opportunities/{opportunityId}/commitments:
+    post:
+      tags:
+      - Investments
+      operationId: createInvestmentCommitment
+      summary: Create an investment commitment instruction
+      description: Creates a commitment instruction, not proof of external funds settlement. Requires Idempotency-Key.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: opportunityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '201':
+          description: Creates a commitment instruction, not proof of external funds settlement. Requires Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentCommitmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvestmentCommitmentRequest'
+  /investment-commitments:
+    get:
+      tags:
+      - Investments
+      operationId: listInvestmentCommitments
+      summary: List investment commitments
+      description: Lists commitments belonging to the caller or visible through approved operations permissions.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists commitments belonging to the caller or visible through approved operations permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentCommitmentListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /investment-commitments/{commitmentId}:
+    get:
+      tags:
+      - Investments
+      operationId: getInvestmentCommitment
+      summary: Get an investment commitment
+      description: Returns commitment status and associated transaction references.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: commitmentId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns commitment status and associated transaction references.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentCommitmentResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /transactions:
+    get:
+      tags:
+      - Transactions
+      operationId: listTransactions
+      summary: List financial transactions
+      description: Read-only transaction history filtered by the caller permissions.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      - name: status
+        in: query
+        required: false
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Read-only transaction history filtered by the caller permissions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /transactions/{transactionId}:
+    get:
+      tags:
+      - Transactions
+      operationId: getTransaction
+      summary: Get financial transaction details
+      description: Returns the immutable transaction record and processing status.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns the immutable transaction record and processing status.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /transactions/{transactionId}/retry:
+    post:
+      tags:
+      - Transactions
+      operationId: retryFailedTransaction
+      summary: Retry an eligible failed transaction
+      description: Restricted operational action; preserves original intent and requires Idempotency-Key.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: transactionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Restricted operational action; preserves original intent and requires Idempotency-Key.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TransactionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /accounts:
+    get:
+      tags:
+      - Ledger
+      operationId: listFinancialAccounts
+      summary: List financial accounts visible to the user
+      description: Returns account metadata only; does not expose an account mutation endpoint.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Returns account metadata only; does not expose an account mutation endpoint.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancialAccountListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /accounts/{accountId}/balance:
+    get:
+      tags:
+      - Ledger
+      operationId: getAccountBalance
+      summary: Get an account balance
+      description: Returns an as-of balance derived from the ledger or a reconciled projection.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns an as-of balance derived from the ledger or a reconciled projection.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountBalanceResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /accounts/{accountId}/entries:
+    get:
+      tags:
+      - Ledger
+      operationId: listLedgerEntries
+      summary: List ledger entries
+      description: Returns append-only ledger entries using cursor pagination.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: accountId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Returns append-only ledger entries using cursor pagination.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LedgerEntryListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /notifications:
+    get:
+      tags:
+      - Notifications
+      operationId: listNotifications
+      summary: List notifications
+      description: Lists notifications belonging to the authenticated user.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Lists notifications belonging to the authenticated user.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /notifications/{notificationId}/read:
+    post:
+      tags:
+      - Notifications
+      operationId: markNotificationRead
+      summary: Mark a notification as read
+      description: Idempotently marks a notification as read.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: notificationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Idempotently marks a notification as read.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NotificationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /admin/review-queues:
+    get:
+      tags:
+      - Administration
+      operationId: listReviewQueues
+      summary: List administrative review queues
+      description: Requires explicit administrative permission and queue scope.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Requires explicit administrative permission and queue scope.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewQueueListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /admin/review-queues/{queueItemId}:
+    get:
+      tags:
+      - Administration
+      operationId: getReviewQueueItem
+      summary: Get an administrative review queue item
+      description: Returns only information appropriate to the assigned reviewer.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: queueItemId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Returns only information appropriate to the assigned reviewer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReviewQueueItemResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /admin/verification-submissions/{submissionId}/decision:
+    post:
+      tags:
+      - Administration
+      operationId: decideVerificationSubmission
+      summary: Approve, reject or request information for verification
+      description: Requires reviewer permission, a reason code and an audit event.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: submissionId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Requires reviewer permission, a reason code and an audit event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerificationSubmissionResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/VerificationDecisionRequest'
+  /admin/financing-applications/{applicationId}/decision:
+    post:
+      tags:
+      - Administration
+      operationId: decideFinancingApplication
+      summary: Approve, reject or request information for financing
+      description: Requires decision permission, a reason code and an audit event.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: applicationId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Requires decision permission, a reason code and an audit event.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/FinancingApplicationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/FinancingDecisionRequest'
+  /admin/investment-opportunities/{opportunityId}/publish:
+    post:
+      tags:
+      - Administration
+      operationId: publishInvestmentOpportunity
+      summary: Publish an investment opportunity
+      description: Requires publication permission and completed compliance and disclosure checks.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - name: opportunityId
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/UUID'
+      responses:
+        '200':
+          description: Requires publication permission and completed compliance and disclosure checks.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentOpportunityResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+  /admin/audit-events:
+    get:
+      tags:
+      - Administration
+      operationId: listAuditEvents
+      summary: List audit events
+      description: Privileged read-only access to audit events; sensitive fields must be redacted.
+      parameters:
+      - $ref: '#/components/parameters/RequestId'
+      - $ref: '#/components/parameters/Cursor'
+      - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Privileged read-only access to audit events; sensitive fields must be redacted.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuditEventListResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+      security:
+      - BearerAuth: []
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Short-lived access token. Refresh tokens are never sent as bearer tokens.
+  parameters:
+    Cursor:
+      name: cursor
+      in: query
+      required: false
+      description: Opaque pagination cursor returned by the previous page.
+      schema:
+        type: string
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Maximum records per page. Default 20; maximum 100.
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+    RequestId:
+      name: X-Request-Id
+      in: header
+      required: false
+      description: Optional caller correlation ID. Server validates and echoes/generates a request ID.
+      schema:
+        type: string
+        maxLength: 128
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Unique key per intended command, scoped by authenticated principal and operation. Persist atomically
+        with the business effect.
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 128
+  schemas:
+    UUID:
+      type: string
+      format: uuid
+    DateTime:
+      type: string
+      description: RFC 3339 timestamp; UTC is preferred.
+      format: date-time
+    Date:
+      type: string
+      format: date
+    Money:
+      type: string
+      description: Decimal amount encoded as a string to avoid binary floating-point errors. Scale, rounding and
+        minor-unit policy are defined per currency.
+      pattern: ^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$
+    Currency:
+      type: string
+      description: ISO 4217 currency code.
+      pattern: ^[A-Z]{3}$
+    Meta:
+      type: object
+      properties:
+        requestId:
+          type: string
+          description: Server-generated or validated correlation ID.
+          maxLength: 128
+      additionalProperties: false
+      required:
+      - requestId
+    ErrorDetail:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        field:
+          type: string
+        documentationUrl:
+          type: string
+          format: uri
+      additionalProperties: false
+      required:
+      - code
+      - message
+    ApiError:
+      type: object
+      properties:
+        code:
+          type: string
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            $ref: '#/components/schemas/ErrorDetail'
+      additionalProperties: false
+      required:
+      - code
+      - message
+      - details
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - false
+        error:
+          $ref: '#/components/schemas/ApiError'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - error
+      - meta
+    Page:
+      type: object
+      properties:
+        nextCursor:
+          type: string
+          nullable: true
+        hasMore:
+          type: boolean
+      additionalProperties: false
+      required:
+      - hasMore
+    MessageData:
+      type: object
+      properties:
+        message:
+          type: string
+      additionalProperties: false
+      required:
+      - message
+    MessageResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/MessageData'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    HealthData:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ok
+        timestamp:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - status
+      - timestamp
+    ReadinessData:
+      type: object
+      properties:
+        status:
+          type: string
+          enum:
+          - ready
+        timestamp:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - status
+      - timestamp
+    HealthResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/HealthData'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    ReadinessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/ReadinessData'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    User:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+          nullable: true
+        firstName:
+          type: string
+        lastName:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending_verification
+          - active
+          - suspended
+          - closed
+        emailVerified:
+          type: boolean
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - firstName
+      - lastName
+      - status
+      - emailVerified
+      - createdAt
+      - updatedAt
+    AuthSession:
+      type: object
+      properties:
+        accessToken:
+          type: string
+          description: Short-lived bearer access token.
+        refreshToken:
+          type: string
+          description: Rotating refresh token; store securely.
+          maxLength: 4096
+        tokenType:
+          type: string
+          enum:
+          - Bearer
+        expiresIn:
+          type: integer
+          minimum: 1
+        user:
+          $ref: '#/components/schemas/User'
+      additionalProperties: false
+      required:
+      - accessToken
+      - refreshToken
+      - tokenType
+      - expiresIn
+      - user
+    Organization:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        legalName:
+          type: string
+        tradingName:
+          type: string
+          nullable: true
+        type:
+          type: string
+          enum:
+          - vendor
+          - investor
+          - corporate
+          - other
+        registrationNumber:
+          type: string
+          nullable: true
+        status:
+          type: string
+          enum:
+          - draft
+          - pending_verification
+          - active
+          - suspended
+          - rejected
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - legalName
+      - type
+      - status
+      - createdAt
+      - updatedAt
+    OrganizationMember:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        userId:
+          $ref: '#/components/schemas/UUID'
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - owner
+          - admin
+          - finance
+          - member
+          - viewer
+        status:
+          type: string
+          enum:
+          - invited
+          - active
+          - suspended
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - userId
+      - role
+      - status
+    Invitation:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+        status:
+          type: string
+          enum:
+          - pending
+          - accepted
+          - expired
+          - revoked
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - email
+      - role
+      - status
+      - expiresAt
+    Session:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        userAgent:
+          type: string
+          nullable: true
+        ipAddress:
+          type: string
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        lastSeenAt:
+          $ref: '#/components/schemas/DateTime'
+        current:
+          type: boolean
+      additionalProperties: false
+      required:
+      - id
+      - createdAt
+      - lastSeenAt
+      - current
+    VerificationSubmission:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        subjectType:
+          type: string
+          enum:
+          - user
+          - organization
+        subjectId:
+          $ref: '#/components/schemas/UUID'
+        verificationType:
+          type: string
+          enum:
+          - identity
+          - business
+          - address
+          - bank_account
+        documentIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+        status:
+          type: string
+          enum:
+          - submitted
+          - under_review
+          - approved
+          - rejected
+          - more_information_required
+        reasonCode:
+          type: string
+          nullable: true
+        reviewReason:
+          type: string
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - subjectType
+      - subjectId
+      - verificationType
+      - status
+      - createdAt
+      - updatedAt
+    DocumentUploadIntent:
+      type: object
+      properties:
+        documentId:
+          $ref: '#/components/schemas/UUID'
+        uploadUrl:
+          type: string
+          format: uri
+        expiresAt:
+          $ref: '#/components/schemas/DateTime'
+        requiredHeaders:
+          type: object
+          additionalProperties:
+            type: string
+      additionalProperties: false
+      required:
+      - documentId
+      - uploadUrl
+      - expiresAt
+      - requiredHeaders
+      description: Short-lived upload URL. Never log or persist the URL in application logs.
+    DocumentReference:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        documentType:
+          type: string
+          enum:
+          - identity
+          - business_registration
+          - invoice
+          - purchase_order
+          - delivery_note
+          - contract
+          - address
+          - other
+        fileName:
+          type: string
+        contentType:
+          type: string
+        status:
+          type: string
+          enum:
+          - uploaded
+          - scanning
+          - available
+          - rejected
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - documentType
+      - fileName
+      - status
+    CreditAssessment:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        subjectType:
+          type: string
+          enum:
+          - user
+          - organization
+        subjectId:
+          $ref: '#/components/schemas/UUID'
+        purpose:
+          type: string
+          enum:
+          - invoice_financing
+          - purchase_order_financing
+          - rent_financing
+          - salary_financing
+        status:
+          type: string
+          enum:
+          - queued
+          - in_progress
+          - completed
+          - failed
+        outcome:
+          type: string
+          nullable: true
+          enum:
+          - eligible
+          - ineligible
+          - manual_review
+          - null
+        reasonCodes:
+          type: array
+          items:
+            type: string
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+      additionalProperties: false
+      required:
+      - id
+      - subjectType
+      - subjectId
+      - purpose
+      - status
+      - createdAt
+    Invoice:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organizationId:
+          $ref: '#/components/schemas/UUID'
+        invoiceNumber:
+          type: string
+        debtorName:
+          type: string
+        debtorOrganizationId:
+          type: string
+          format: uuid
+          nullable: true
+        issueDate:
+          $ref: '#/components/schemas/Date'
+        dueDate:
+          $ref: '#/components/schemas/Date'
+        faceValue:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - under_review
+          - verified
+          - rejected
+          - listed
+          - partially_funded
+          - funded
+          - settled
+          - defaulted
+          - cancelled
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - organizationId
+      - invoiceNumber
+      - debtorName
+      - issueDate
+      - dueDate
+      - faceValue
+      - currency
+      - status
+      - createdAt
+      - updatedAt
+    Bid:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        invoiceId:
+          $ref: '#/components/schemas/UUID'
+        investorOrganizationId:
+          $ref: '#/components/schemas/UUID'
+        offeredAmount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        discountRate:
+          type: string
+          description: Decimal percentage encoded as a string.
+        maturityDate:
+          $ref: '#/components/schemas/Date'
+        status:
+          type: string
+          enum:
+          - submitted
+          - withdrawn
+          - accepted
+          - rejected
+          - expired
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - invoiceId
+      - investorOrganizationId
+      - offeredAmount
+      - currency
+      - discountRate
+      - status
+      - createdAt
+    PurchaseOrder:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organizationId:
+          $ref: '#/components/schemas/UUID'
+        purchaseOrderNumber:
+          type: string
+        supplierName:
+          type: string
+        buyerName:
+          type: string
+        issueDate:
+          $ref: '#/components/schemas/Date'
+        expectedDeliveryDate:
+          type: string
+          format: date
+          nullable: true
+        orderValue:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - under_review
+          - approved
+          - rejected
+          - funding
+          - funded
+          - completed
+          - cancelled
+        description:
+          type: string
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - organizationId
+      - purchaseOrderNumber
+      - supplierName
+      - buyerName
+      - issueDate
+      - orderValue
+      - currency
+      - status
+      - createdAt
+    FinancingApplication:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        organizationId:
+          $ref: '#/components/schemas/UUID'
+        productType:
+          type: string
+          enum:
+          - invoice_discounting
+          - invoice_factoring
+          - purchase_order_financing
+          - rent_financing
+          - salary_financing
+        sourceResourceId:
+          type: string
+          format: uuid
+          nullable: true
+        requestedAmount:
+          $ref: '#/components/schemas/Money'
+        approvedAmount:
+          type: string
+          nullable: true
+        currency:
+          $ref: '#/components/schemas/Currency'
+        tenorDays:
+          type: integer
+          minimum: 1
+          nullable: true
+        status:
+          type: string
+          enum:
+          - draft
+          - submitted
+          - under_review
+          - more_information_required
+          - approved
+          - rejected
+          - withdrawn
+          - funding
+          - funded
+          - repayment
+          - completed
+          - defaulted
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        updatedAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - organizationId
+      - productType
+      - requestedAmount
+      - currency
+      - status
+      - createdAt
+      - updatedAt
+    FinancingProduct:
+      type: object
+      properties:
+        code:
+          type: string
+          enum:
+          - invoice_discounting
+          - invoice_factoring
+          - purchase_order_financing
+          - rent_financing
+          - salary_financing
+        name:
+          type: string
+        description:
+          type: string
+        enabled:
+          type: boolean
+        minimumAmount:
+          type: string
+          nullable: true
+        maximumAmount:
+          type: string
+          nullable: true
+        currency:
+          type: string
+          nullable: true
+      additionalProperties: false
+      required:
+      - code
+      - name
+      - enabled
+    InvestmentOpportunity:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        title:
+          type: string
+        summary:
+          type: string
+        sourceType:
+          type: string
+          enum:
+          - invoice_discounting
+          - invoice_factoring
+          - purchase_order
+          - rent
+          - salary
+        sourceResourceId:
+          $ref: '#/components/schemas/UUID'
+        targetAmount:
+          $ref: '#/components/schemas/Money'
+        committedAmount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        indicativeReturnRate:
+          type: string
+          nullable: true
+        disclosureVersion:
+          type: string
+        status:
+          type: string
+          enum:
+          - published
+          - fully_committed
+          - closed
+          - cancelled
+        closesAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - title
+      - sourceType
+      - sourceResourceId
+      - targetAmount
+      - committedAmount
+      - currency
+      - disclosureVersion
+      - status
+      - closesAt
+    InvestmentCommitment:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        opportunityId:
+          $ref: '#/components/schemas/UUID'
+        investorOrganizationId:
+          $ref: '#/components/schemas/UUID'
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          type: string
+          enum:
+          - initiated
+          - pending_funds
+          - confirmed
+          - cancelled
+          - failed
+          - settled
+        transactionId:
+          type: string
+          format: uuid
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - opportunityId
+      - investorOrganizationId
+      - amount
+      - currency
+      - status
+      - createdAt
+    Transaction:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        type:
+          type: string
+          enum:
+          - commitment
+          - funding
+          - repayment
+          - fee
+          - refund
+          - adjustment
+          - payout
+        status:
+          type: string
+          enum:
+          - pending
+          - processing
+          - succeeded
+          - failed
+          - reversed
+          - requires_action
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        reference:
+          type: string
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+        completedAt:
+          type: string
+          format: date-time
+          nullable: true
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - status
+      - amount
+      - currency
+      - reference
+      - createdAt
+    FinancialAccount:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        ownerId:
+          $ref: '#/components/schemas/UUID'
+        accountType:
+          type: string
+          enum:
+          - investor_cash
+          - vendor_receivable
+          - platform_fee
+          - settlement_clearing
+          - safeguarded_funds
+        currency:
+          $ref: '#/components/schemas/Currency'
+        status:
+          type: string
+          enum:
+          - active
+          - frozen
+          - closed
+      additionalProperties: false
+      required:
+      - id
+      - ownerId
+      - accountType
+      - currency
+      - status
+    AccountBalance:
+      type: object
+      properties:
+        accountId:
+          $ref: '#/components/schemas/UUID'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        available:
+          $ref: '#/components/schemas/Money'
+        pending:
+          $ref: '#/components/schemas/Money'
+        asOf:
+          $ref: '#/components/schemas/DateTime'
+        version:
+          type: integer
+          minimum: 0
+      additionalProperties: false
+      required:
+      - accountId
+      - currency
+      - available
+      - pending
+      - asOf
+    LedgerEntry:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        transactionId:
+          $ref: '#/components/schemas/UUID'
+        accountId:
+          $ref: '#/components/schemas/UUID'
+        direction:
+          type: string
+          enum:
+          - debit
+          - credit
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          type: string
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - transactionId
+      - accountId
+      - direction
+      - amount
+      - currency
+      - createdAt
+    Notification:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        type:
+          type: string
+        title:
+          type: string
+        body:
+          type: string
+        readAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - type
+      - title
+      - body
+      - readAt
+      - createdAt
+    ReviewQueueItem:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        resourceType:
+          type: string
+          enum:
+          - verification
+          - financing_application
+          - invoice
+          - purchase_order
+        resourceId:
+          $ref: '#/components/schemas/UUID'
+        status:
+          type: string
+        priority:
+          type: string
+          enum:
+          - low
+          - normal
+          - high
+          - urgent
+        createdAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - resourceType
+      - resourceId
+      - status
+      - createdAt
+    AuditEvent:
+      type: object
+      properties:
+        id:
+          $ref: '#/components/schemas/UUID'
+        actorId:
+          $ref: '#/components/schemas/UUID'
+        action:
+          type: string
+        resourceType:
+          type: string
+        resourceId:
+          $ref: '#/components/schemas/UUID'
+        requestId:
+          type: string
+        occurredAt:
+          $ref: '#/components/schemas/DateTime'
+      additionalProperties: false
+      required:
+      - id
+      - actorId
+      - action
+      - resourceType
+      - resourceId
+      - occurredAt
+    RegisterRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        phoneNumber:
+          type: string
+          description: E.164 format when supplied.
+        password:
+          type: string
+          description: Minimum 12 characters; never return this value.
+          minLength: 12
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+      additionalProperties: false
+      required:
+      - email
+      - password
+      - firstName
+      - lastName
+    LoginRequest:
+      type: object
+      properties:
+        identifier:
+          type: string
+        password:
+          type: string
+      additionalProperties: false
+      required:
+      - identifier
+      - password
+    RefreshSessionRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+      additionalProperties: false
+      required:
+      - refreshToken
+    PasswordResetRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      additionalProperties: false
+      required:
+      - email
+    PasswordResetConfirmRequest:
+      type: object
+      properties:
+        token:
+          type: string
+        newPassword:
+          type: string
+          minLength: 12
+      additionalProperties: false
+      required:
+      - token
+      - newPassword
+    VerifyContactRequest:
+      type: object
+      properties:
+        token:
+          type: string
+      additionalProperties: false
+      required:
+      - token
+    ResendVerificationRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+      additionalProperties: false
+      required:
+      - email
+    UpdateUserRequest:
+      type: object
+      properties:
+        firstName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        lastName:
+          type: string
+          minLength: 1
+          maxLength: 100
+        phoneNumber:
+          type: string
+          nullable: true
+      additionalProperties: false
+      description: At least one property is required; only editable fields are accepted.
+      minProperties: 1
+    CreateOrganizationRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        tradingName:
+          type: string
+          maxLength: 200
+        type:
+          type: string
+          enum:
+          - vendor
+          - investor
+          - corporate
+          - other
+        registrationNumber:
+          type: string
+          maxLength: 100
+      additionalProperties: false
+      required:
+      - legalName
+      - type
+    UpdateOrganizationRequest:
+      type: object
+      properties:
+        legalName:
+          type: string
+          minLength: 2
+          maxLength: 200
+        tradingName:
+          type: string
+          nullable: true
+        registrationNumber:
+          type: string
+          nullable: true
+      additionalProperties: false
+      description: At least one property is required.
+      minProperties: 1
+    InviteMemberRequest:
+      type: object
+      properties:
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum:
+          - admin
+          - finance
+          - member
+          - viewer
+      additionalProperties: false
+      required:
+      - email
+      - role
+    UpdateMemberRoleRequest:
+      type: object
+      properties:
+        role:
+          type: string
+          enum:
+          - admin
+          - finance
+          - member
+          - viewer
+      additionalProperties: false
+      required:
+      - role
+    VerificationSubmissionRequest:
+      type: object
+      properties:
+        subjectType:
+          type: string
+          enum:
+          - user
+          - organization
+        subjectId:
+          $ref: '#/components/schemas/UUID'
+        verificationType:
+          type: string
+          enum:
+          - identity
+          - business
+          - address
+          - bank_account
+        documentIds:
+          type: array
+          items:
+            $ref: '#/components/schemas/UUID'
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      required:
+      - subjectType
+      - subjectId
+      - verificationType
+      - documentIds
+    DocumentUploadIntentRequest:
+      type: object
+      properties:
+        fileName:
+          type: string
+          maxLength: 255
+        contentType:
+          type: string
+        sizeBytes:
+          type: integer
+          minimum: 1
+        purpose:
+          type: string
+          enum:
+          - kyc
+          - invoice
+          - purchase_order
+          - supporting_document
+      additionalProperties: false
+      required:
+      - fileName
+      - contentType
+      - sizeBytes
+      - purpose
+    CreditAssessmentRequest:
+      type: object
+      properties:
+        subjectType:
+          type: string
+          enum:
+          - user
+          - organization
+        subjectId:
+          $ref: '#/components/schemas/UUID'
+        purpose:
+          type: string
+          enum:
+          - invoice_financing
+          - purchase_order_financing
+          - rent_financing
+          - salary_financing
+        applicationId:
+          type: string
+          format: uuid
+      additionalProperties: false
+      required:
+      - subjectType
+      - subjectId
+      - purpose
+    CreateInvoiceRequest:
+      type: object
+      properties:
+        organizationId:
+          $ref: '#/components/schemas/UUID'
+        invoiceNumber:
+          type: string
+          maxLength: 100
+        debtorName:
+          type: string
+          maxLength: 200
+        debtorOrganizationId:
+          type: string
+          format: uuid
+        issueDate:
+          $ref: '#/components/schemas/Date'
+        dueDate:
+          $ref: '#/components/schemas/Date'
+        faceValue:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      required:
+      - organizationId
+      - invoiceNumber
+      - debtorName
+      - issueDate
+      - dueDate
+      - faceValue
+      - currency
+    UpdateInvoiceRequest:
+      type: object
+      properties:
+        debtorName:
+          type: string
+        debtorOrganizationId:
+          type: string
+          format: uuid
+          nullable: true
+        dueDate:
+          $ref: '#/components/schemas/Date'
+        description:
+          type: string
+          maxLength: 2000
+      additionalProperties: false
+      description: At least one property is required. Draft-only fields.
+      minProperties: 1
+    AttachDocumentRequest:
+      type: object
+      properties:
+        documentId:
+          $ref: '#/components/schemas/UUID'
+        documentType:
+          type: string
+          enum:
+          - invoice
+          - purchase_order
+          - delivery_note
+          - contract
+          - other
+      additionalProperties: false
+      required:
+      - documentId
+      - documentType
+    CreateBidRequest:
+      type: object
+      properties:
+        offeredAmount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        discountRate:
+          type: string
+          description: Decimal percentage encoded as a string; interpretation and limits are governed by approved
+            deal policy.
+        maturityDate:
+          $ref: '#/components/schemas/Date'
+        message:
+          type: string
+          maxLength: 1000
+      additionalProperties: false
+      required:
+      - offeredAmount
+      - currency
+      - discountRate
+    AcceptBidRequest:
+      type: object
+      properties:
+        acceptanceAcknowledgement:
+          type: boolean
+          enum:
+          - true
+      additionalProperties: false
+      required:
+      - acceptanceAcknowledgement
+    CreatePurchaseOrderRequest:
+      type: object
+      properties:
+        organizationId:
+          $ref: '#/components/schemas/UUID'
+        purchaseOrderNumber:
+          type: string
+        supplierName:
+          type: string
+        buyerName:
+          type: string
+        issueDate:
+          $ref: '#/components/schemas/Date'
+        expectedDeliveryDate:
+          $ref: '#/components/schemas/Date'
+        orderValue:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        description:
+          type: string
+      additionalProperties: false
+      required:
+      - organizationId
+      - purchaseOrderNumber
+      - supplierName
+      - buyerName
+      - issueDate
+      - orderValue
+      - currency
+    UpdatePurchaseOrderRequest:
+      type: object
+      properties:
+        supplierName:
+          type: string
+        buyerName:
+          type: string
+        expectedDeliveryDate:
+          $ref: '#/components/schemas/Date'
+        description:
+          type: string
+      additionalProperties: false
+      description: At least one property is required. Draft-only fields.
+      minProperties: 1
+    CreateFinancingApplicationRequest:
+      type: object
+      properties:
+        organizationId:
+          $ref: '#/components/schemas/UUID'
+        productType:
+          type: string
+          enum:
+          - invoice_discounting
+          - invoice_factoring
+          - purchase_order_financing
+          - rent_financing
+          - salary_financing
+        sourceResourceId:
+          $ref: '#/components/schemas/UUID'
+        requestedAmount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        purpose:
+          type: string
+          maxLength: 2000
+        tenorDays:
+          type: integer
+          minimum: 1
+          maximum: 3650
+        metadata:
+          type: object
+          additionalProperties: true
+      additionalProperties: false
+      required:
+      - organizationId
+      - productType
+      - requestedAmount
+      - currency
+      - purpose
+    CreateInvestmentCommitmentRequest:
+      type: object
+      properties:
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+        acknowledgedDisclosureVersion:
+          type: string
+      additionalProperties: false
+      required:
+      - amount
+      - currency
+      - acknowledgedDisclosureVersion
+    VerificationDecisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+          - request_information
+        reasonCode:
+          type: string
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+      additionalProperties: false
+      required:
+      - decision
+      - reasonCode
+      - reason
+    FinancingDecisionRequest:
+      type: object
+      properties:
+        decision:
+          type: string
+          enum:
+          - approve
+          - reject
+          - request_information
+        reasonCode:
+          type: string
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 2000
+        approvedAmount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/Currency'
+      additionalProperties: false
+      required:
+      - decision
+      - reasonCode
+      - reason
+    AuthSessionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/AuthSession'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    UserResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/User'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    OrganizationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/Organization'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    OrganizationMemberResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/OrganizationMember'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvitationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/Invitation'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    VerificationSubmissionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/VerificationSubmission'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    DocumentUploadIntentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/DocumentUploadIntent'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    DocumentReferenceResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/DocumentReference'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    CreditAssessmentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/CreditAssessment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvoiceResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/Invoice'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    BidResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/Bid'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    PurchaseOrderResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/PurchaseOrder'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    FinancingApplicationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/FinancingApplication'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvestmentOpportunityResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/InvestmentOpportunity'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvestmentCommitmentResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/InvestmentCommitment'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    TransactionResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/Transaction'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    FinancialAccountResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/FinancialAccount'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    AccountBalanceResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/AccountBalance'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    LedgerEntryResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/LedgerEntry'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    NotificationResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/Notification'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    ReviewQueueItemResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/ReviewQueueItem'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    AuditEventResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          $ref: '#/components/schemas/AuditEvent'
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    OrganizationListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            organizations:
+              type: array
+              items:
+                $ref: '#/components/schemas/Organization'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - organizations
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    OrganizationMemberListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            members:
+              type: array
+              items:
+                $ref: '#/components/schemas/OrganizationMember'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - members
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    SessionListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            sessions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Session'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - sessions
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    VerificationSubmissionListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            submissions:
+              type: array
+              items:
+                $ref: '#/components/schemas/VerificationSubmission'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - submissions
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    DocumentReferenceListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            documents:
+              type: array
+              items:
+                $ref: '#/components/schemas/DocumentReference'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - documents
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    CreditAssessmentListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            assessments:
+              type: array
+              items:
+                $ref: '#/components/schemas/CreditAssessment'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - assessments
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvoiceListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            invoices:
+              type: array
+              items:
+                $ref: '#/components/schemas/Invoice'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - invoices
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    BidListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            bids:
+              type: array
+              items:
+                $ref: '#/components/schemas/Bid'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - bids
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    PurchaseOrderListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            purchaseOrders:
+              type: array
+              items:
+                $ref: '#/components/schemas/PurchaseOrder'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - purchaseOrders
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    FinancingApplicationListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            applications:
+              type: array
+              items:
+                $ref: '#/components/schemas/FinancingApplication'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - applications
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    FinancingProductListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            products:
+              type: array
+              items:
+                $ref: '#/components/schemas/FinancingProduct'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - products
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvestmentOpportunityListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            opportunities:
+              type: array
+              items:
+                $ref: '#/components/schemas/InvestmentOpportunity'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - opportunities
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    InvestmentCommitmentListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            commitments:
+              type: array
+              items:
+                $ref: '#/components/schemas/InvestmentCommitment'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - commitments
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    TransactionListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            transactions:
+              type: array
+              items:
+                $ref: '#/components/schemas/Transaction'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - transactions
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    FinancialAccountListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            accounts:
+              type: array
+              items:
+                $ref: '#/components/schemas/FinancialAccount'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - accounts
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    LedgerEntryListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            entries:
+              type: array
+              items:
+                $ref: '#/components/schemas/LedgerEntry'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - entries
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    NotificationListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            notifications:
+              type: array
+              items:
+                $ref: '#/components/schemas/Notification'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - notifications
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    ReviewQueueListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: '#/components/schemas/ReviewQueueItem'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - items
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+    AuditEventListResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          enum:
+          - true
+        data:
+          type: object
+          properties:
+            events:
+              type: array
+              items:
+                $ref: '#/components/schemas/AuditEvent'
+            page:
+              $ref: '#/components/schemas/Page'
+          additionalProperties: false
+          required:
+          - events
+          - page
+        meta:
+          $ref: '#/components/schemas/Meta'
+      additionalProperties: false
+      required:
+      - success
+      - data
+      - meta
+  responses:
+    BadRequest:
+      description: Request validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication is missing, invalid or expired.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Authenticated principal lacks permission.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Resource not found or not visible to caller.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: State conflict, duplicate resource or idempotency-key payload mismatch.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Business rule or state-transition validation failed.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    TooManyRequests:
+      description: Rate limit exceeded.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InternalError:
+      description: Unexpected server error. Do not reveal internals.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+    ServiceUnavailable:
+      description: Service is temporarily unable to accept traffic.
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'

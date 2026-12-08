@@ -1,0 +1,73 @@
+Sprint,Sprint name,Sequence,Method,Path,Operation ID,Domain,Backend owner,Frontend owner,Design owner,Idempotency required
+S0,Platform foundation,1,GET,/api/v1/health,getHealth,Health,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S0,Platform foundation,2,GET,/api/v1/health/ready,getReadiness,Health,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S1,Identity and user profile,1,POST,/api/v1/auth/register,registerAccount,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,2,POST,/api/v1/auth/login,login,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,3,POST,/api/v1/auth/refresh,refreshSession,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,4,POST,/api/v1/auth/logout,logout,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,5,POST,/api/v1/auth/forgot-password,requestPasswordReset,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,6,POST,/api/v1/auth/reset-password,resetPassword,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,7,POST,/api/v1/auth/verify-email,verifyEmail,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,8,POST,/api/v1/auth/resend-verification,resendVerification,Authentication,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,9,GET,/api/v1/users/me,getCurrentUser,Users,Backend developer,Frontend developer,Product designer,False
+S1,Identity and user profile,10,PATCH,/api/v1/users/me,updateCurrentUser,Users,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,1,GET,/api/v1/users/me/sessions,listMySessions,Users,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,2,DELETE,/api/v1/users/me/sessions/{sessionId},revokeMySession,Users,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,3,POST,/api/v1/organizations,createOrganization,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,4,GET,/api/v1/organizations,listOrganizations,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,5,GET,/api/v1/organizations/{organizationId},getOrganization,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,6,PATCH,/api/v1/organizations/{organizationId},updateOrganization,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,7,GET,/api/v1/organizations/{organizationId}/members,listOrganizationMembers,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,8,POST,/api/v1/organizations/{organizationId}/members/invitations,inviteOrganizationMember,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,9,PATCH,/api/v1/organizations/{organizationId}/members/{memberId},updateOrganizationMember,Organizations,Backend developer,Frontend developer,Product designer,False
+S2,Sessions and organizations,10,DELETE,/api/v1/organizations/{organizationId}/members/{memberId},removeOrganizationMember,Organizations,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,1,POST,/api/v1/verification/submissions,submitVerification,Verification,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,2,GET,/api/v1/verification/submissions,listVerificationSubmissions,Verification,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,3,GET,/api/v1/verification/submissions/{submissionId},getVerificationSubmission,Verification,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,4,POST,/api/v1/verification/document-upload-intents,createDocumentUploadIntent,Verification,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,5,POST,/api/v1/credit-assessments,createCreditAssessment,Credit,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,6,GET,/api/v1/credit-assessments,listCreditAssessments,Credit,Backend developer,Frontend developer,Product designer,False
+S3,Verification and credit assessment,7,GET,/api/v1/credit-assessments/{assessmentId},getCreditAssessment,Credit,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,1,POST,/api/v1/invoices,createInvoice,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,2,GET,/api/v1/invoices,listInvoices,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,3,GET,/api/v1/invoices/{invoiceId},getInvoice,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,4,PATCH,/api/v1/invoices/{invoiceId},updateInvoice,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,5,POST,/api/v1/invoices/{invoiceId}/submit,submitInvoice,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,6,POST,/api/v1/invoices/{invoiceId}/documents,attachInvoiceDocument,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,7,GET,/api/v1/invoices/{invoiceId}/documents,listInvoiceDocuments,Invoices,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,8,GET,/api/v1/invoices/{invoiceId}/bids,listInvoiceBids,Invoice Bids,Backend developer,Frontend developer,Product designer,False
+S4,Invoice lifecycle and initial bidding,9,POST,/api/v1/invoices/{invoiceId}/bids,createInvoiceBid,Invoice Bids,Backend developer,Frontend developer,Product designer,True
+S4,Invoice lifecycle and initial bidding,10,GET,/api/v1/bids/{bidId},getBid,Invoice Bids,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",1,POST,/api/v1/bids/{bidId}/withdraw,withdrawBid,Invoice Bids,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",2,POST,/api/v1/bids/{bidId}/accept,acceptBid,Invoice Bids,Backend developer,Frontend developer,Product designer,True
+S5,"Bid decisions, purchase orders and financing intake",3,POST,/api/v1/purchase-orders,createPurchaseOrder,Purchase Orders,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",4,GET,/api/v1/purchase-orders,listPurchaseOrders,Purchase Orders,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",5,GET,/api/v1/purchase-orders/{purchaseOrderId},getPurchaseOrder,Purchase Orders,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",6,PATCH,/api/v1/purchase-orders/{purchaseOrderId},updatePurchaseOrder,Purchase Orders,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",7,POST,/api/v1/purchase-orders/{purchaseOrderId}/submit,submitPurchaseOrder,Purchase Orders,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",8,POST,/api/v1/purchase-orders/{purchaseOrderId}/documents,attachPurchaseOrderDocument,Purchase Orders,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",9,POST,/api/v1/financing-applications,createFinancingApplication,Financing Applications,Backend developer,Frontend developer,Product designer,False
+S5,"Bid decisions, purchase orders and financing intake",10,GET,/api/v1/financing-applications,listFinancingApplications,Financing Applications,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,1,GET,/api/v1/financing-applications/{applicationId},getFinancingApplication,Financing Applications,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,2,POST,/api/v1/financing-applications/{applicationId}/submit,submitFinancingApplication,Financing Applications,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,3,POST,/api/v1/financing-applications/{applicationId}/withdraw,withdrawFinancingApplication,Financing Applications,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,4,GET,/api/v1/financing-products,listFinancingProducts,Financing Applications,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,5,GET,/api/v1/investment-opportunities,listInvestmentOpportunities,Investments,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,6,GET,/api/v1/investment-opportunities/{opportunityId},getInvestmentOpportunity,Investments,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,7,POST,/api/v1/investment-opportunities/{opportunityId}/commitments,createInvestmentCommitment,Investments,Backend developer,Frontend developer,Product designer,True
+S6,Financing workflows and investor commitments,8,GET,/api/v1/investment-commitments,listInvestmentCommitments,Investments,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,9,GET,/api/v1/investment-commitments/{commitmentId},getInvestmentCommitment,Investments,Backend developer,Frontend developer,Product designer,False
+S6,Financing workflows and investor commitments,10,GET,/api/v1/transactions,listTransactions,Transactions,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S7,"Transactions, ledger, notifications and initial administration",1,GET,/api/v1/transactions/{transactionId},getTransaction,Transactions,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S7,"Transactions, ledger, notifications and initial administration",2,POST,/api/v1/transactions/{transactionId}/retry,retryFailedTransaction,Transactions,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),True
+S7,"Transactions, ledger, notifications and initial administration",3,GET,/api/v1/accounts,listFinancialAccounts,Ledger,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S7,"Transactions, ledger, notifications and initial administration",4,GET,/api/v1/accounts/{accountId}/balance,getAccountBalance,Ledger,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S7,"Transactions, ledger, notifications and initial administration",5,GET,/api/v1/accounts/{accountId}/entries,listLedgerEntries,Ledger,Backend developer,Frontend developer,Product designer (workflow/state review as applicable),False
+S7,"Transactions, ledger, notifications and initial administration",6,GET,/api/v1/notifications,listNotifications,Notifications,Backend developer,Frontend developer,Product designer,False
+S7,"Transactions, ledger, notifications and initial administration",7,POST,/api/v1/notifications/{notificationId}/read,markNotificationRead,Notifications,Backend developer,Frontend developer,Product designer,False
+S7,"Transactions, ledger, notifications and initial administration",8,GET,/api/v1/admin/review-queues,listReviewQueues,Administration,Backend developer,Frontend developer,Product designer,False
+S7,"Transactions, ledger, notifications and initial administration",9,GET,/api/v1/admin/review-queues/{queueItemId},getReviewQueueItem,Administration,Backend developer,Frontend developer,Product designer,False
+S7,"Transactions, ledger, notifications and initial administration",10,POST,/api/v1/admin/verification-submissions/{submissionId}/decision,decideVerificationSubmission,Administration,Backend developer,Frontend developer,Product designer,False
+S8,"Financing decisions, publication and audit",1,POST,/api/v1/admin/financing-applications/{applicationId}/decision,decideFinancingApplication,Administration,Backend developer,Frontend developer,Product designer,False
+S8,"Financing decisions, publication and audit",2,POST,/api/v1/admin/investment-opportunities/{opportunityId}/publish,publishInvestmentOpportunity,Administration,Backend developer,Frontend developer,Product designer,False
+S8,"Financing decisions, publication and audit",3,GET,/api/v1/admin/audit-events,listAuditEvents,Administration,Backend developer,Frontend developer,Product designer,False

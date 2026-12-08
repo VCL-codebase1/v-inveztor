@@ -1,0 +1,23 @@
+# Architecture decisions
+
+## 001. Workspace and runtime
+
+Use pnpm workspaces and Turborepo with Next.js and a NestJS modular monolith. The task explicitly pins the Node 24 LTS line, which takes precedence over the proposed Node 26 entry in engineering reference VCT-VINV-ENG-ARCH-001. Use exact Node, pnpm and direct dependency versions. Use TypeScript 5.9 across the workspace for the generator and lint toolchains' supported intersection. The API's TypeScript Node20 module mode preserves Nest decorator metadata and lets the pinned Node 24 runtime load the selected ESM dependencies. Jest requires Node's experimental VM modules flag to load the ESM dependencies in its test sandbox. The flag is confined to the two Jest scripts.
+
+Keep the current one-process API and PostgreSQL runtime. Document prospective domain modules and package areas until they have a concrete implementation. Worker, Valkey/Redis, object-storage and monitoring proposals apply to later slices with operational needs.
+
+## 002. SQL persistence
+
+The architecture reference names PostgreSQL 18, `pg`, Kysely and node-pg-migrate. Follow that choice. The reference mentions a companion physical schema that was absent from the supplied files. Create a technical metadata table and defer product tables to reviewed data-model decisions.
+
+## 003. Contract format and client
+
+Both archives have SHA-256 `60a907fa14f98db69e61f8b09b3e4581b67868639ede1a702a2907daade7e122`. The shipped source and shipped baseline were byte-identical. Retain the original OpenAPI 3.0.3 YAML as the release baseline. The active YAML changes the version marker to 3.1.1 and expresses 28 nullable types as JSON Schema unions with `null`. Existing enum constraints are preserved. No approved operation, security requirement, error response, or operation ID changes. Keep the supplied inline structure to make the migration reviewable.
+
+Use the pack's openapi-typescript generator with a small openapi-fetch adapter. This follows the supplied contract pack's generator. The architecture's proposed Orval stack and client-side query providers are deferred.
+
+## 004. Source authority and CTO review
+
+The task defines current work. The architecture PDF is a proposed engineering reference. The MRD/BRD/PRD draft informs invoice and purchase order boundaries. The machine-readable supplied contract controls paths and schemas, including the approved health routes under `/api/v1`. The broader endpoint examples and product proposals in the reference documents are inputs for future review.
+
+CTO review covers the OpenAPI format migration and generator choice, GitHub ownership and branch rules, future ingress for health probes, and production architecture. Management, Product and Legal/Compliance, Finance, and Risk retain the sign-offs recorded in the supplied handoff. Confirm the future product scope for rent and salary financing before implementing those flows.

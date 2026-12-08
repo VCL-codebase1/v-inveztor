@@ -1,0 +1,197 @@
+contractVersion: 1.0.0
+planningNotes:
+- Endpoint count is HTTP operations, not screen count. A single workflow may touch multiple operations.
+- A sprint target is complete only when backend, frontend, tests and design acceptance for each operation/workflow
+  are complete.
+- Do not split an endpoint across teams as separate definitions; BE and FE implement the same approved operationId.
+- Dependencies and unresolved product policies must be resolved before an operation is marked sprint-ready.
+sprints:
+- id: S0
+  name: Platform foundation
+  endpointTarget: 2
+  operationIds:
+  - getHealth
+  - getReadiness
+  goal: Platform shell only; not a feature sprint.
+  backendDeliverables: Infrastructure-ready API shell, health/readiness, app bootstrapping, env config, DB connectivity
+    check, CI baseline.
+  frontendDeliverables: Next.js app shell, typed API client bootstrap, environment-based API origin, global error/loading
+    handling skeleton.
+  designerDeliverables: No customer-facing product screens. Designer defines design tokens, typography, spacing,
+    accessibility baseline and component foundations; reviews error/status patterns.
+  definitionOfDone: Both teams can run locally; API health and readiness work; lint/bundle/registry CI passes; dev/staging
+    config documented.
+- id: S1
+  name: Identity and user profile
+  endpointTarget: 10
+  operationIds:
+  - registerAccount
+  - login
+  - refreshSession
+  - logout
+  - requestPasswordReset
+  - resetPassword
+  - verifyEmail
+  - resendVerification
+  - getCurrentUser
+  - updateCurrentUser
+  goal: Users can register, authenticate, recover account access, verify email and manage their own profile.
+  backendDeliverables: Implement all 10 contracted identity/profile operations, session/token persistence, password
+    hashing, rate limiting, audit logging and auth guards.
+  frontendDeliverables: Build registration/login/recovery/verification/profile flows using generated types; integrate
+    API; handle validation, loading, empty and error states.
+  designerDeliverables: Map registration/login/recovery/email-verification journeys; hi-fi screens and responsive
+    states; form validation; accessible focus/keyboard behaviour; error copy.
+  definitionOfDone: 10/10 operations implemented and tested; token lifecycle and refresh rotation pass; no user
+    enumeration; UI is approved and integrated.
+- id: S2
+  name: Sessions and organizations
+  endpointTarget: 10
+  operationIds:
+  - listMySessions
+  - revokeMySession
+  - createOrganization
+  - listOrganizations
+  - getOrganization
+  - updateOrganization
+  - listOrganizationMembers
+  - inviteOrganizationMember
+  - updateOrganizationMember
+  - removeOrganizationMember
+  goal: Users can manage sessions and create/manage business organizations and members.
+  backendDeliverables: Implement 10 operations; enforce org-scoped authorization, owner/admin rules, invitations
+    and audit events.
+  frontendDeliverables: Build session list/revoke, organization create/list/detail/edit, member list/invite/role
+    change/remove screens.
+  designerDeliverables: Design organization onboarding/profile, members and invitation flows; role/permission-specific
+    states; destructive-action confirmations.
+  definitionOfDone: 10/10 operations conform; cross-tenant access tests pass; last-owner protection works; UI permissions
+    match backend policy.
+- id: S3
+  name: Verification and credit assessment
+  endpointTarget: 7
+  operationIds:
+  - submitVerification
+  - listVerificationSubmissions
+  - getVerificationSubmission
+  - createDocumentUploadIntent
+  - createCreditAssessment
+  - listCreditAssessments
+  - getCreditAssessment
+  goal: Users can submit identity/business documents and initiate/view credit assessments.
+  backendDeliverables: Implement 7 operations; upload-intent lifecycle, file validation/scanning status, verification
+    records, credit assessment orchestration and authorization.
+  frontendDeliverables: Build verification submission, document upload, review status, assessment status/result
+    and eligibility messaging.
+  designerDeliverables: Design KYC/KYB journeys, document upload progress/failure/retry, review statuses, information-request
+    states and credit result explanations without exposing scoring internals.
+  definitionOfDone: 7/7 operations pass; secure uploads and document access reviewed; status transitions and permissions
+    tested; design sign-off.
+- id: S4
+  name: Invoice lifecycle and initial bidding
+  endpointTarget: 10
+  operationIds:
+  - createInvoice
+  - listInvoices
+  - getInvoice
+  - updateInvoice
+  - submitInvoice
+  - attachInvoiceDocument
+  - listInvoiceDocuments
+  - listInvoiceBids
+  - createInvoiceBid
+  - getBid
+  goal: Vendors can create, update, submit and view invoices; eligible funders can discover bids.
+  backendDeliverables: Implement 10 operations; invoice lifecycle, ownership, document associations, bid creation
+    and bid visibility policy.
+  frontendDeliverables: Build vendor invoice list/create/detail/edit/submit/document flow plus investor bid list/create
+    and bid detail.
+  designerDeliverables: Design vendor invoice management and investor bid discovery/creation; include validation,
+    empty, under-review, verified, rejected and no-bid states.
+  definitionOfDone: 10/10 operations pass; amount/date/currency validation; bid constraints and idempotency tested;
+    screens approved.
+- id: S5
+  name: Bid decisions, purchase orders and financing intake
+  endpointTarget: 10
+  operationIds:
+  - withdrawBid
+  - acceptBid
+  - createPurchaseOrder
+  - listPurchaseOrders
+  - getPurchaseOrder
+  - updatePurchaseOrder
+  - submitPurchaseOrder
+  - attachPurchaseOrderDocument
+  - createFinancingApplication
+  - listFinancingApplications
+  goal: Vendors can accept/withdraw bids, submit POs and begin financing application intake.
+  backendDeliverables: Implement 10 operations; bid acceptance/withdrawal state transitions, PO lifecycle/document
+    handling and common financing application creation/list.
+  frontendDeliverables: Build bid withdrawal/acceptance confirmation, PO create/list/detail/edit/submit/docs and
+    financing application start/list.
+  designerDeliverables: Design bid decision confirmation and outcome states; PO submission flow; financing product
+    selection/intake entry points.
+  definitionOfDone: 10/10 operations pass; conflicting bid actions tested; PO immutability after submission; product-specific
+    intake requirements recorded.
+- id: S6
+  name: Financing workflows and investor commitments
+  endpointTarget: 10
+  operationIds:
+  - getFinancingApplication
+  - submitFinancingApplication
+  - withdrawFinancingApplication
+  - listFinancingProducts
+  - listInvestmentOpportunities
+  - getInvestmentOpportunity
+  - createInvestmentCommitment
+  - listInvestmentCommitments
+  - getInvestmentCommitment
+  - listTransactions
+  goal: Applicants can manage applications; investors can browse opportunities and create/view commitments.
+  backendDeliverables: Implement 10 operations; application lifecycle, product catalogue, opportunity publication
+    read model and commitment command/idempotency.
+  frontendDeliverables: Build application detail/submit/withdraw, products catalogue, investor opportunity list/detail
+    and commitment confirmation/history.
+  designerDeliverables: Design financing application review/withdrawal, product catalogue, investment opportunity
+    detail, disclosure acknowledgement and commitment confirmation.
+  definitionOfDone: 10/10 operations pass; commitments are not misrepresented as settled funds; disclosures and
+    idempotency tested; end-to-end investor journey approved.
+- id: S7
+  name: Transactions, ledger, notifications and initial administration
+  endpointTarget: 10
+  operationIds:
+  - getTransaction
+  - retryFailedTransaction
+  - listFinancialAccounts
+  - getAccountBalance
+  - listLedgerEntries
+  - listNotifications
+  - markNotificationRead
+  - listReviewQueues
+  - getReviewQueueItem
+  - decideVerificationSubmission
+  goal: Users can inspect transactions and balances; operators can see queues and process verification decisions.
+  backendDeliverables: Implement 10 operations; transaction visibility, retry restrictions, account/ledger read
+    models, notifications and review queue.
+  frontendDeliverables: Build transaction list/detail/retry (where role allows), account/balance/ledger views, notifications
+    and admin review queue/detail/verification decision.
+  designerDeliverables: Design transaction states (pending/processing/succeeded/failed/reversed), ledger/account
+    views, notifications and reviewer queue/detail/decision screens.
+  definitionOfDone: 10/10 operations pass; ledger entries immutable; retry idempotency and permissions tested; audit
+    trail captured; screens accepted.
+- id: S8
+  name: Financing decisions, publication and audit
+  endpointTarget: 3
+  operationIds:
+  - decideFinancingApplication
+  - publishInvestmentOpportunity
+  - listAuditEvents
+  goal: Authorized administrators can decide financing, publish opportunities and inspect audit activity.
+  backendDeliverables: Implement final 3 operations; policy-controlled financing decisions, publishing gates, audit
+    query/filtering, immutable events.
+  frontendDeliverables: Build financing decision UI, opportunity publication workflow and audit event list/detail/export
+    only if approved (no new API endpoint for export).
+  designerDeliverables: Design decision forms/reason codes, approval/rejection/request-information states, publication
+    checklist and read-only audit explorer.
+  definitionOfDone: 3/3 operations pass; permission segregation and audit completeness tested; release checklist
+    signed.

@@ -1,0 +1,10 @@
+extends:
+  - recommended
+rules:
+  operation-summary: error
+  operation-operationId: error
+  operation-4xx-response: error
+  no-ambiguous-paths: error
+  no-unused-components: warn
+  tag-description: warn
+  info-license-strict: off # The proprietary handoff does not supply a license URL or SPDX identifier.

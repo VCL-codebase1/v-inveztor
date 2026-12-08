@@ -1,0 +1,438 @@
+{
+  "contractVersion": "1.0.0",
+  "policy": "No runtime route may exist outside this allow-list. Registry changes require CTO approval.",
+  "endpoints": [
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts",
+      "operationId": "listFinancialAccounts",
+      "tag": "Ledger"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts/{accountId}/balance",
+      "operationId": "getAccountBalance",
+      "tag": "Ledger"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/accounts/{accountId}/entries",
+      "operationId": "listLedgerEntries",
+      "tag": "Ledger"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/audit-events",
+      "operationId": "listAuditEvents",
+      "tag": "Administration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/financing-applications/{applicationId}/decision",
+      "operationId": "decideFinancingApplication",
+      "tag": "Administration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/investment-opportunities/{opportunityId}/publish",
+      "operationId": "publishInvestmentOpportunity",
+      "tag": "Administration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/review-queues",
+      "operationId": "listReviewQueues",
+      "tag": "Administration"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/admin/review-queues/{queueItemId}",
+      "operationId": "getReviewQueueItem",
+      "tag": "Administration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/admin/verification-submissions/{submissionId}/decision",
+      "operationId": "decideVerificationSubmission",
+      "tag": "Administration"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/forgot-password",
+      "operationId": "requestPasswordReset",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/login",
+      "operationId": "login",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/logout",
+      "operationId": "logout",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/refresh",
+      "operationId": "refreshSession",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/register",
+      "operationId": "registerAccount",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/resend-verification",
+      "operationId": "resendVerification",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/reset-password",
+      "operationId": "resetPassword",
+      "tag": "Authentication"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/verify-email",
+      "operationId": "verifyEmail",
+      "tag": "Authentication"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/bids/{bidId}",
+      "operationId": "getBid",
+      "tag": "Invoice Bids"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/bids/{bidId}/accept",
+      "operationId": "acceptBid",
+      "tag": "Invoice Bids"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/bids/{bidId}/withdraw",
+      "operationId": "withdrawBid",
+      "tag": "Invoice Bids"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/credit-assessments",
+      "operationId": "listCreditAssessments",
+      "tag": "Credit"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/credit-assessments",
+      "operationId": "createCreditAssessment",
+      "tag": "Credit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/credit-assessments/{assessmentId}",
+      "operationId": "getCreditAssessment",
+      "tag": "Credit"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/financing-applications",
+      "operationId": "listFinancingApplications",
+      "tag": "Financing Applications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/financing-applications",
+      "operationId": "createFinancingApplication",
+      "tag": "Financing Applications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/financing-applications/{applicationId}",
+      "operationId": "getFinancingApplication",
+      "tag": "Financing Applications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/financing-applications/{applicationId}/submit",
+      "operationId": "submitFinancingApplication",
+      "tag": "Financing Applications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/financing-applications/{applicationId}/withdraw",
+      "operationId": "withdrawFinancingApplication",
+      "tag": "Financing Applications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/financing-products",
+      "operationId": "listFinancingProducts",
+      "tag": "Financing Applications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health",
+      "operationId": "getHealth",
+      "tag": "Health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/health/ready",
+      "operationId": "getReadiness",
+      "tag": "Health"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/investment-commitments",
+      "operationId": "listInvestmentCommitments",
+      "tag": "Investments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/investment-commitments/{commitmentId}",
+      "operationId": "getInvestmentCommitment",
+      "tag": "Investments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/investment-opportunities",
+      "operationId": "listInvestmentOpportunities",
+      "tag": "Investments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/investment-opportunities/{opportunityId}",
+      "operationId": "getInvestmentOpportunity",
+      "tag": "Investments"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/investment-opportunities/{opportunityId}/commitments",
+      "operationId": "createInvestmentCommitment",
+      "tag": "Investments"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invoices",
+      "operationId": "listInvoices",
+      "tag": "Invoices"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invoices",
+      "operationId": "createInvoice",
+      "tag": "Invoices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invoices/{invoiceId}",
+      "operationId": "getInvoice",
+      "tag": "Invoices"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/invoices/{invoiceId}",
+      "operationId": "updateInvoice",
+      "tag": "Invoices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invoices/{invoiceId}/bids",
+      "operationId": "listInvoiceBids",
+      "tag": "Invoice Bids"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invoices/{invoiceId}/bids",
+      "operationId": "createInvoiceBid",
+      "tag": "Invoice Bids"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/invoices/{invoiceId}/documents",
+      "operationId": "listInvoiceDocuments",
+      "tag": "Invoices"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invoices/{invoiceId}/documents",
+      "operationId": "attachInvoiceDocument",
+      "tag": "Invoices"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/invoices/{invoiceId}/submit",
+      "operationId": "submitInvoice",
+      "tag": "Invoices"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/notifications",
+      "operationId": "listNotifications",
+      "tag": "Notifications"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/notifications/{notificationId}/read",
+      "operationId": "markNotificationRead",
+      "tag": "Notifications"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations",
+      "operationId": "listOrganizations",
+      "tag": "Organizations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organizations",
+      "operationId": "createOrganization",
+      "tag": "Organizations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}",
+      "operationId": "getOrganization",
+      "tag": "Organizations"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organizations/{organizationId}",
+      "operationId": "updateOrganization",
+      "tag": "Organizations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/organizations/{organizationId}/members",
+      "operationId": "listOrganizationMembers",
+      "tag": "Organizations"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/organizations/{organizationId}/members/invitations",
+      "operationId": "inviteOrganizationMember",
+      "tag": "Organizations"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/organizations/{organizationId}/members/{memberId}",
+      "operationId": "removeOrganizationMember",
+      "tag": "Organizations"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/organizations/{organizationId}/members/{memberId}",
+      "operationId": "updateOrganizationMember",
+      "tag": "Organizations"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/purchase-orders",
+      "operationId": "listPurchaseOrders",
+      "tag": "Purchase Orders"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchase-orders",
+      "operationId": "createPurchaseOrder",
+      "tag": "Purchase Orders"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/purchase-orders/{purchaseOrderId}",
+      "operationId": "getPurchaseOrder",
+      "tag": "Purchase Orders"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/purchase-orders/{purchaseOrderId}",
+      "operationId": "updatePurchaseOrder",
+      "tag": "Purchase Orders"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchase-orders/{purchaseOrderId}/documents",
+      "operationId": "attachPurchaseOrderDocument",
+      "tag": "Purchase Orders"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/purchase-orders/{purchaseOrderId}/submit",
+      "operationId": "submitPurchaseOrder",
+      "tag": "Purchase Orders"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/transactions",
+      "operationId": "listTransactions",
+      "tag": "Transactions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/transactions/{transactionId}",
+      "operationId": "getTransaction",
+      "tag": "Transactions"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/transactions/{transactionId}/retry",
+      "operationId": "retryFailedTransaction",
+      "tag": "Transactions"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me",
+      "operationId": "getCurrentUser",
+      "tag": "Users"
+    },
+    {
+      "method": "PATCH",
+      "path": "/api/v1/users/me",
+      "operationId": "updateCurrentUser",
+      "tag": "Users"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/users/me/sessions",
+      "operationId": "listMySessions",
+      "tag": "Users"
+    },
+    {
+      "method": "DELETE",
+      "path": "/api/v1/users/me/sessions/{sessionId}",
+      "operationId": "revokeMySession",
+      "tag": "Users"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/verification/document-upload-intents",
+      "operationId": "createDocumentUploadIntent",
+      "tag": "Verification"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/verification/submissions",
+      "operationId": "listVerificationSubmissions",
+      "tag": "Verification"
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/verification/submissions",
+      "operationId": "submitVerification",
+      "tag": "Verification"
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/verification/submissions/{submissionId}",
+      "operationId": "getVerificationSubmission",
+      "tag": "Verification"
+    }
+  ]
+}

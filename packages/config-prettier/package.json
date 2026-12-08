@@ -1,0 +1,7 @@
+{
+  "name": "@v-inveztor/config-prettier",
+  "private": true,
+  "version": "0.1.0",
+  "exports": "./index.json",
+  "main": "./index.json"
+}

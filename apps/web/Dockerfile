@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
+WORKDIR /workspace
+ENV NEXT_TELEMETRY_DISABLED=1
+RUN npm install --global pnpm@10.34.9
+COPY pnpm-lock.yaml pnpm-workspace.yaml .npmrc ./
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch --store-dir /pnpm/store
+COPY . .
+RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --offline --frozen-lockfile --store-dir /pnpm/store
+RUN pnpm build:web
+
+FROM node:24.23.0-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
+WORKDIR /app
+ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 HOSTNAME=0.0.0.0 PORT=3000
+COPY --from=build --chown=node:node /workspace/apps/web/.next/standalone/ ./
+COPY --from=build --chown=node:node /workspace/apps/web/.next/static/ ./apps/web/.next/static/
+COPY --from=build --chown=node:node /workspace/apps/web/public/ ./apps/web/public/
+USER node
+EXPOSE 3000
+HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
+  CMD ["node", "-e", "fetch('http://127.0.0.1:'+process.env.PORT+'/').then(r=>{process.exitCode=r.ok?0:1}).catch(()=>{process.exitCode=1})"]
+CMD ["node", "apps/web/server.js"]
