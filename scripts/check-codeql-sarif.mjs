@@ -10,9 +10,13 @@ for (const file of reports) {
   assert.ok(Array.isArray(runs) && runs.length > 0, `No analysis runs in ${file}`);
   for (const run of runs) {
     assert.equal(run.tool.driver.name, 'CodeQL');
-    const rules = new Map((run.tool.driver.rules ?? []).map((rule) => [rule.id, rule]));
     for (const result of run.results ?? []) {
-      const rule = rules.get(result.ruleId);
+      const extensionIndex = result.rule?.toolComponent?.index;
+      const component =
+        extensionIndex === undefined || extensionIndex === -1
+          ? run.tool.driver
+          : run.tool.extensions?.[extensionIndex];
+      const rule = component?.rules?.find(({ id }) => id === result.ruleId);
       assert.ok(rule, `Missing CodeQL rule metadata for ${result.ruleId}`);
       const severity = Number(rule.properties?.['security-severity'] ?? 0);
       assert.ok(Number.isFinite(severity), `Invalid CodeQL severity for ${result.ruleId}`);

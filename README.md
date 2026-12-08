@@ -10,6 +10,8 @@ V-Inveztor is VethanCon Technologies' financing marketplace. This workspace prov
 
 ## Start locally
 
+For frontend work without NestJS or PostgreSQL, follow the [contract mock quickstart](docs/api/README.md#develop-against-the-contract).
+
 Clone the team Git repository, enter its checkout, and run:
 
 ```sh
@@ -46,6 +48,7 @@ pnpm test:e2e
 pnpm build
 pnpm openapi:lint
 pnpm openapi:check
+pnpm openapi:mock:check
 pnpm audit --audit-level high
 ```
 
