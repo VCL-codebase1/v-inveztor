@@ -15,9 +15,8 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store rm -rf node_modules \
   && pnpm --filter @v-inveztor/api install --prod --offline --frozen-lockfile --store-dir /pnpm/store
 
 FROM node:24.23.0-trixie-slim@sha256:83079001d4ca6bf276035aa1c7b819b9542fc87a858a4fdc52ccc014bbf92143 AS runtime
-# Runtime entry points call Node directly. Package managers are only needed during builds.
-RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
-    /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
+RUN --mount=type=bind,source=infrastructure/docker/prepare-node-runtime.sh,target=/tmp/prepare-node-runtime.sh \
+    sh /tmp/prepare-node-runtime.sh
 WORKDIR /app
 ENV NODE_ENV=production HOST=0.0.0.0 PORT=3001
 COPY --from=production-deps --chown=node:node /workspace/node_modules/ ./node_modules/
