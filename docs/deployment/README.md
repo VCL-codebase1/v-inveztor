@@ -22,13 +22,15 @@ The API image carries the compiled application and pruned production dependencie
 
 ## GitHub Actions
 
-`CI` runs on pull requests and pushes to `main`. GitHub jobs have read-only repository access. They use the version files and frozen lockfile.
+`CI` runs on pull requests targeting `dev` and `main` and pushes to both branches. GitHub jobs have read-only repository access. They use the version files and frozen lockfile.
 
-| Job                          | Gate                                                                                   |
-| ---------------------------- | -------------------------------------------------------------------------------------- |
-| `quality`                    | Format, lint, type checking, tests and production builds                               |
-| `contract`                   | Redocly, endpoint registry, generated outputs and oasdiff against release and Git base |
-| `dependency-audit`           | High or critical npm dependency findings                                               |
-| `integration-and-containers` | Compose startup, migrations, seed, Supertest, image builds and container health probes |
+| Job                          | Gate                                                                                                            |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `quality`                    | Format, lint, type checking, tests and production builds                                                        |
+| `contract`                   | Redocly, endpoint registry, generated outputs, mandatory oasdiff comparison and release report                  |
+| `dependency-audit`           | High or critical npm dependency findings                                                                        |
+| `integration-and-containers` | Compose startup, migrations, seed, Supertest with OpenAPI conformance, image builds and container health probes |
 
-The repository owner must configure branch protection and team ownership before requiring the checks. Deployment workflows, releases and credentials require an approved hosting, backup, observability and incident response plan. The current workflow only builds and locally exercises containers.
+Feature branches merge into `dev` after one approval and all four checks. Promote `dev` through a release PR into `main` with two approvals and the production baseline gate. Keep merge commits for releases and sync `main` into `dev` after promotion so the next release is based on the latest production branch. [API governance](../api/README.md) defines the approval process for breaking changes.
+
+The `staging` environment is reserved for `dev`, and `production` for `main` with a separate approval and self-approval disabled. Deployment jobs and credentials require an approved hosting target and release runbook. The current workflow builds and exercises containers on its CI runner.

@@ -2,8 +2,9 @@ name: CI
 
 on:
   pull_request:
+    branches: [dev, main]
   push:
-    branches: [main]
+    branches: [dev, main]
 
 permissions:
   contents: read
@@ -39,6 +40,9 @@ jobs:
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    permissions:
+      contents: read
+      deployments: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,14 +51,23 @@ jobs:
       - uses: ./.github/actions/setup
       - run: pnpm openapi:lint
       - run: pnpm openapi:check
-      - name: Check backward compatibility
+      - name: Produce API change report and enforce compatibility
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           bash infrastructure/scripts/install-oasdiff.sh "$RUNNER_TEMP/inveztor-bin"
           export PATH="$RUNNER_TEMP/inveztor-bin:$PATH"
-          pnpm openapi:diff
-          bash infrastructure/scripts/compare-base-contract.sh "$BASE_SHA"
+          node scripts/contract-gate.mjs "$RUNNER_TEMP/api-contract" "$PWD/contracts/generated/openapi.json"
+      - name: Upload API change report
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: api-contract-report
+          path: |
+            ${{ runner.temp }}/api-contract/contract-report.md
+            ${{ runner.temp }}/api-contract/structural-diff.json
+            ${{ runner.temp }}/api-contract/breaking-changes.json
+          if-no-files-found: ignore
 
   integration-and-containers:
     runs-on: ubuntu-24.04

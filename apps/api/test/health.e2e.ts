@@ -1,27 +1,17 @@
 import 'reflect-metadata';
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import Ajv2020 from 'ajv/dist/2020';
-import addFormats from 'ajv-formats';
 import request from 'supertest';
 import { AppModule } from '../src/app.module';
 import { API_ENV, parseEnvironment } from '../src/config/environment';
 import { DatabaseService } from '../src/database/database.service';
 import { configureHttp } from '../src/infrastructure/security/configure-http';
 
-const bundle = JSON.parse(readFileSync(resolve('../../contracts/generated/openapi.json'), 'utf8'));
-const validator = new Ajv2020({ strict: false });
-addFormats(validator);
-
-function expectSchema(name: string, body: unknown) {
-  const validate = validator.compile({
-    $ref: `#/components/schemas/${name}`,
-    components: bundle.components,
-  });
-  expect({ valid: validate(body), errors: validate.errors }).toEqual({ valid: true, errors: null });
-}
+import {
+  expectContractResponse,
+  expectRegisteredContractRoutes,
+  expectRuntimeCoverage,
+} from './openapi-conformance';
 
 let app: INestApplication;
 beforeAll(async () => {
@@ -47,15 +37,8 @@ afterAll(async () => {
   await app?.close();
 });
 
-test('exposes exactly the two approved foundation routes', () => {
-  const router = app.getHttpAdapter().getInstance().router;
-  const routes = router.stack.flatMap(
-    (layer: { route?: { path: string; methods: Record<string, boolean> } }) =>
-      layer.route
-        ? Object.keys(layer.route.methods).map((method) => `${method} ${layer.route?.path}`)
-        : [],
-  );
-  expect(routes.sort()).toEqual(['get /api/v1/health', 'get /api/v1/health/ready']);
+test('exposes only implemented operations registered in OpenAPI', () => {
+  expectRegisteredContractRoutes(app);
 });
 
 test('serves liveness with the approved schema, correlation and security headers', async () => {
@@ -68,13 +51,13 @@ test('serves liveness with the approved schema, correlation and security headers
     .expect('Access-Control-Allow-Origin', 'http://localhost:3000')
     .expect('X-Content-Type-Options', 'nosniff')
     .expect('Cache-Control', 'no-store');
-  expectSchema('HealthResponse', response.body);
+  expectContractResponse('getHealth', response);
   expect(response.body.meta.requestId).toBe('health-e2e');
 });
 
 test('readiness requires a reachable, migrated PostgreSQL database', async () => {
   const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(200);
-  expectSchema('ReadinessResponse', response.body);
+  expectContractResponse('getReadiness', response);
   expect(response.body.meta.requestId).toBe(response.headers['x-request-id']);
 });
 
@@ -87,7 +70,7 @@ test('readiness failures return a safe 503 while liveness remains available', as
       .get('/api/v1/health/ready')
       .expect(503)
       .expect('Retry-After', '5');
-    expectSchema('ErrorResponse', response.body);
+    expectContractResponse('getReadiness', response);
     expect(response.body.error.code).toBe('SERVICE_UNAVAILABLE');
     expect(response.text).not.toContain('hidden db error');
     await request(app.getHttpServer()).get('/api/v1/health').expect(200);
@@ -103,11 +86,23 @@ test('rejects invalid correlation IDs and keeps CORS closed to unlisted origins'
     .set('X-Request-Id', 'x'.repeat(129))
     .expect(400);
   expect(response.headers['access-control-allow-origin']).toBeUndefined();
-  expectSchema('ErrorResponse', response.body);
+  expectContractResponse('getHealth', response);
 });
 
 test('returns a safe error envelope for unknown routes', async () => {
   await request(app.getHttpServer()).get('/health').expect(404);
   const response = await request(app.getHttpServer()).get('/api/v1/unknown').expect(404);
-  expectSchema('ErrorResponse', response.body);
+  expect(response.body).toMatchObject({ success: false, error: { code: 'NOT_FOUND' } });
+});
+
+test('readiness rejects an invalid request ID using its documented 400 response', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health/ready')
+    .set('X-Request-Id', 'x'.repeat(129))
+    .expect(400);
+  expectContractResponse('getReadiness', response);
+});
+
+test('exercises the recorded runtime contract coverage', () => {
+  expectRuntimeCoverage();
 });

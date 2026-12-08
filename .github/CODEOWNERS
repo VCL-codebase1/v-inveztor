@@ -1,0 +1,16 @@
+# Contract, release policy, and implementation boundary owners
+/contracts/ @micha-tech @VCL-codebase1
+/contracts/governance/bootstrap-release.json @micha-tech
+/contracts/governance/compatibility-approvals.json @micha-tech
+/docs/decisions/ @micha-tech
+/.github/ @micha-tech @VCL-codebase1
+/scripts/ @micha-tech @VCL-codebase1
+/infrastructure/scripts/ @micha-tech @VCL-codebase1
+/redocly.yaml @micha-tech @VCL-codebase1
+/package.json @micha-tech @VCL-codebase1
+/pnpm-lock.yaml @micha-tech @VCL-codebase1
+/pnpm-workspace.yaml @micha-tech @VCL-codebase1
+/database/migrations/ @micha-tech @VCL-codebase1
+/apps/api/test/ @micha-tech @VCL-codebase1
+/packages/api-client/ @micha-tech @VCL-codebase1
+/packages/contracts/ @micha-tech @VCL-codebase1

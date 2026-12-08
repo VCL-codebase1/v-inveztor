@@ -1,0 +1,4 @@
+{
+  "getHealth": [200, 400],
+  "getReadiness": [200, 400, 503]
+}

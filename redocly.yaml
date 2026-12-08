@@ -3,6 +3,9 @@ extends:
 rules:
   operation-summary: error
   operation-operationId: error
+  operation-operationId-unique: error
+  operation-2xx-response: error
+  no-unresolved-refs: error
   operation-4xx-response: error
   no-ambiguous-paths: error
   no-unused-components: warn

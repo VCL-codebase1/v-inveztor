@@ -1,6 +1,6 @@
 # Contributing
 
-Use `main` as the integration branch. Open short-lived branches such as `feature/organization-memberships`, `fix/readiness-timeout`, `chore/update-tooling`, or `release/v1.1`. Write descriptive, imperative commits, for example `fix(api): bound readiness query time`.
+Use `dev` as the integration branch and `main` for production release PRs from `dev`. Branch from `dev` for short-lived work such as `feature/organization-memberships`, `fix/readiness-timeout`, `chore/update-tooling`, or `release/v1.1`. Write descriptive, imperative commits, for example `fix(api): bound readiness query time`.
 
 Open a pull request with the expected behavior, scope, validation commands, and links to decisions or approved changes. Ask the affected frontend/backend reviewers to check the change. Include deployment and recovery notes for schema changes. Use the PR checklist and keep changes small enough for meaningful review.
 
