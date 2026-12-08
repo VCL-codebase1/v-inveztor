@@ -5,8 +5,9 @@
 | `pnpm test`                       | Nest configuration and request validation, React shell and retry UI, typed API request behavior, and the preserved contract baseline |
 | `pnpm db:migrate --test`          | Applies SQL to a disposable database whose name ends in `_test`                                                                      |
 | `pnpm test:e2e`                   | Nest boot, actual PostgreSQL readiness, contract response validation, runtime route inventory, and error/header/CORS behavior        |
-| `pnpm openapi:lint`               | Redocly and the complete operation registry                                                                                          |
+| `pnpm openapi:lint`               | Redocly and agreement between OpenAPI, the endpoint inventory, sprint plan, test matrix, and runtime coverage entries                |
 | `pnpm openapi:check`              | Byte-level regeneration of the bundle and TypeScript declarations                                                                    |
+| `pnpm openapi:mock:check`         | Mock HTTP liveness, response schema and selection of a documented readiness error                                                    |
 | `pnpm openapi:diff`               | Semantic compatibility against the approved release baseline, or a supplied baseline file                                            |
 | `pnpm typecheck` and `pnpm build` | Next route types, app and client types, and production builds                                                                        |
 

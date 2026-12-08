@@ -11,6 +11,7 @@
 /infrastructure/scripts/ @micha-tech @VCL-codebase1
 /infrastructure/performance/ @micha-tech @VCL-codebase1
 /redocly.yaml @micha-tech @VCL-codebase1
+/health.arazzo.yaml @micha-tech @VCL-codebase1
 /package.json @micha-tech @VCL-codebase1
 /pnpm-lock.yaml @micha-tech @VCL-codebase1
 /pnpm-workspace.yaml @micha-tech @VCL-codebase1
