@@ -1,0 +1,55 @@
+import Image from "next/image";
+import { Button } from "@/components/ui/Button";
+import { Container } from "@/components/ui/Container";
+import { CreditGauge } from "@/components/ui/CreditGauge";
+
+export function VeriChek() {
+  return (
+    <section className="insight" aria-labelledby="insight-title">
+      <Image
+        src="/images/finance-desk.jpg"
+        alt=""
+        fill
+        sizes="100vw"
+        className="insight__photo"
+      />
+      <div className="insight__shade" />
+      <div className="insight__orb" aria-hidden="true" />
+      <Container className="insight__grid">
+        <div>
+          <p className="type-eyebrow">Financial intelligence</p>
+          <h2 id="insight-title" className="type-display">
+            Make your next financial
+            <br />
+            move with more
+            <br />
+            insight.
+          </h2>
+          <p className="insight__copy">
+            VERI-CHEK is an integrated automated credit assessment and financial
+            intelligence module that enables SMEs, corporates and financiers to
+            evaluate financial health, creditworthiness and borrowing capacity.
+          </p>
+          <div className="insight__stats">
+            <div>
+              <strong>740/1,000</strong>
+              <span>Illustrative score</span>
+            </div>
+            <div>
+              <strong>5</strong>
+              <span>Assessment indicators</span>
+            </div>
+            <div>
+              <strong>360°</strong>
+              <span>Financial profile view</span>
+            </div>
+          </div>
+          <Button href="/creditcheck" arrow>
+            Explore Veri-chek
+          </Button>
+        </div>
+        <CreditGauge value={550} />
+      </Container>
+    </section>
+  );
+}
