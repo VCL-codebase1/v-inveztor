@@ -1,6 +1,6 @@
 import 'reflect-metadata';
 import assert from 'node:assert/strict';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { verify } from '@node-rs/argon2';
 import type { INestApplication } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -12,6 +12,7 @@ import { DatabaseService } from '../src/database/database.service';
 import { configureHttp } from '../src/infrastructure/security/configure-http';
 import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
 import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
+import { logoutAttemptsPerSource } from '../src/modules/authentication/logout/logout-rate.guard';
 import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/refresh-rate.guard';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
@@ -35,6 +36,7 @@ function registrationInput() {
 const registerPath = '/api/v1/auth/register';
 const loginPath = '/api/v1/auth/login';
 const refreshPath = '/api/v1/auth/refresh';
+const logoutPath = '/api/v1/auth/logout';
 
 async function startApi(url: string, mode: 'test' | 'production') {
   const config = parseEnvironment({
@@ -671,6 +673,195 @@ describe('Sprint 1 session refresh', () => {
         .expect(429);
       expectContractResponse('refreshSession', response);
     } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 logout', () => {
+  let logoutApp: INestApplication;
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    logoutApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await logoutApp?.close();
+  });
+
+  async function newSessions() {
+    const input = registrationInput();
+    const registered = await request(logoutApp.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    const loggedIn = await request(logoutApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: input.email, password: input.password })
+      .expect(200);
+    return { current: loggedIn.body.data, other: registered.body.data };
+  }
+
+  function logout(token: string, requestId = 'logout-e2e') {
+    return request(logoutApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Request-Id', requestId);
+  }
+
+  function refresh(refreshToken: string) {
+    return request(logoutApp.getHttpServer()).post(refreshPath).send({ refreshToken });
+  }
+
+  test('returns an empty 204, revokes both credentials of the current session and audits it', async () => {
+    const { current, other } = await newSessions();
+    const response = await request(logoutApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `bEaReR ${current.accessToken}`)
+      .set('X-Request-Id', 'logout-success')
+      .expect(204)
+      .expect('X-Request-Id', 'logout-success')
+      .expect('Cache-Control', 'no-store');
+    expect(response.text).toBe('');
+    expect(response.headers['content-type']).toBeUndefined();
+    expectContractResponse('logout', response);
+
+    const expiredRefresh = await refresh(current.refreshToken).expect(401);
+    expectContractResponse('refreshSession', expiredRefresh);
+    const remaining = await refresh(other.refreshToken).expect(200);
+    expectContractResponse('refreshSession', remaining);
+    const repeated = await logout(current.accessToken)
+      .expect(401)
+      .expect('WWW-Authenticate', 'Bearer');
+    expectContractResponse('logout', repeated);
+
+    const audit = await database.query(
+      `SELECT s.revoked_at IS NOT NULL AS revoked, a.action, a.result
+       FROM public.identity_sessions s
+       JOIN public.identity_audit_events a ON a.target_user_id = s.user_id AND a.actor_user_id = s.user_id
+       WHERE s.access_token_digest = $1 AND a.request_id = $2`,
+      [digest(current.accessToken), 'logout-success'],
+    );
+    expect(audit.rows).toEqual([
+      { revoked: true, action: 'session.logged_out', result: 'success' },
+    ]);
+  });
+
+  test('rejects a missing, malformed, unknown or wrong token type with the same Bearer challenge', async () => {
+    const { current } = await newSessions();
+    const headers = [
+      undefined,
+      'Basic Zm9vOmJhcg==',
+      'Bearer malformed',
+      `Bearer ${randomBytes(32).toString('base64url')}`,
+      `Bearer ${current.refreshToken}`,
+    ];
+    let errorBody: unknown;
+    for (const authorization of headers) {
+      const operation = request(logoutApp.getHttpServer())
+        .post(logoutPath)
+        .set('X-Request-Id', 'logout-unauthorized');
+      if (authorization) operation.set('Authorization', authorization);
+      const response = await operation.expect(401).expect('WWW-Authenticate', 'Bearer');
+      expectContractResponse('logout', response);
+      errorBody ??= response.body;
+      expect(response.body).toEqual(errorBody);
+    }
+    const valid = await logout(current.accessToken).expect(204);
+    expectContractResponse('logout', valid);
+  });
+
+  test('rejects expired or superseded access tokens without revoking the current refresh session', async () => {
+    const { current } = await newSessions();
+    await database.query(
+      `UPDATE public.identity_sessions
+       SET created_at = now() - interval '1 hour', access_expires_at = now() - interval '1 second'
+       WHERE access_token_digest = $1`,
+      [digest(current.accessToken)],
+    );
+    const expired = await logout(current.accessToken).expect(401);
+    expectContractResponse('logout', expired);
+    const rotated = await refresh(current.refreshToken).expect(200);
+    expectContractResponse('refreshSession', rotated);
+    const superseded = await logout(current.accessToken).expect(401);
+    expectContractResponse('logout', superseded);
+    const loggedOut = await logout(rotated.body.data.accessToken).expect(204);
+    expectContractResponse('logout', loggedOut);
+  });
+
+  test('rejects a request body and ineligible account without mutating either session', async () => {
+    const { current, other } = await newSessions();
+    const body = await logout(current.accessToken)
+      .send({ accessToken: other.accessToken })
+      .expect(400);
+    expectContractResponse('logout', body);
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      current.user.id,
+    ]);
+    const suspended = await logout(current.accessToken).expect(403);
+    expectContractResponse('logout', suspended);
+    const active = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [current.user.id],
+    );
+    expect(active.rowCount).toBe(2);
+  });
+
+  test('revokes a session at most once when logout requests race', async () => {
+    const { current } = await newSessions();
+    const responses = await Promise.all([
+      logout(current.accessToken, 'logout-race-a'),
+      logout(current.accessToken, 'logout-race-b'),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([204, 401]);
+    for (const response of responses) expectContractResponse('logout', response);
+    const audit = await database.query(
+      "SELECT 1 FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'session.logged_out'",
+      [current.user.id],
+    );
+    expect(audit.rowCount).toBe(1);
+  });
+
+  test('serializes a concurrent refresh and logout of the same session', async () => {
+    const { current } = await newSessions();
+    const [loggedOut, rotated] = await Promise.all([
+      logout(current.accessToken, 'logout-refresh-race'),
+      refresh(current.refreshToken),
+    ]);
+    expectContractResponse('logout', loggedOut);
+    expectContractResponse('refreshSession', rotated);
+    if (rotated.status === 200) {
+      expect(loggedOut.status).toBe(401);
+      const replacement = await logout(rotated.body.data.accessToken).expect(204);
+      expectContractResponse('logout', replacement);
+    } else {
+      expect([loggedOut.status, rotated.status]).toEqual([204, 401]);
+    }
+  });
+
+  test('returns a safe contract error on persistence failure and limits requests by connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'revokeAccessSession')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const response = await request(isolated.getHttpServer())
+        .post(logoutPath)
+        .set('Authorization', `Bearer ${randomBytes(32).toString('base64url')}`)
+        .expect(500);
+      expectContractResponse('logout', response);
+      expect(response.text).not.toContain('private database error');
+
+      for (let attempt = 1; attempt < logoutAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(logoutPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt}`)
+          .expect(401);
+      }
+      const limited = await request(isolated.getHttpServer()).post(logoutPath).expect(429);
+      expectContractResponse('logout', limited);
+    } finally {
+      fault.mockRestore();
       await isolated.close();
     }
   });
