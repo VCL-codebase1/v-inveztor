@@ -31,7 +31,7 @@ Backend developers run `pnpm dev:api` with the [local database setup](../../READ
 3. Add executable Supertest cases for implemented operations and update the runtime coverage inventory in the same change. Validate status, content type and body against the operation’s actual OpenAPI response. Exercise request validation, required fields, unsuccessful responses, and resource-level authentication and authorization where applicable.
 4. Review the CI contract summary and download its structural diff for component changes. Identify compatibility in the PR description and describe behavior, authorization, or other changes that automated tooling cannot infer. A change with no contract impact leaves the source and artifacts clean.
 
-The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration login, session refresh, and logout operations. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
+The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration, login, session refresh, logout, and password reset request operations. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
 
 ## S1 registration
 
@@ -56,6 +56,12 @@ Production refresh returns `403` by default. Enable it with `REFRESH_ENABLED=tru
 ## S1 logout
 
 Send `POST /api/v1/auth/logout` with the current access token as a bearer credential and an empty request body. A successful request returns `204` with an empty response and revokes the session and its refresh token in the same transaction as the audit event. Other sessions stay active. A missing, invalid, expired, or revoked access token returns `401` and a Bearer challenge. An otherwise valid token for a suspended or closed account returns `403`. The endpoint shares the authentication concurrency cap and limits requests by connection source.
+
+## S1 password reset requests
+
+Submit the account email to `POST /api/v1/auth/forgot-password`. Well-formed requests within rate limits receive the same `202 MessageResponse` for eligible, unknown, and ineligible accounts. The service stores a request ID and timestamp for each accepted request. It attaches a delivery target only for an active account with a verified email. Use that user reference to recheck the account and its current email at delivery time. Unknown addresses are never persisted, and intake never creates a reset token or changes a password or session.
+
+The database records are durable intake for a future delivery worker. This slice has no mail delivery. Production intake returns `403` by default. Enable `PASSWORD_RESET_REQUEST_ENABLED=true` after the recovery policy, mail provider and worker, reset-token lifecycle, intake retention, and shared rate limits are approved. The application currently limits requests per connection source and normalized email in each process.
 
 ## Branch baselines
 
