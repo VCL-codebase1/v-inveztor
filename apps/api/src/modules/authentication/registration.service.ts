@@ -1,43 +1,24 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
-import { ConflictException, HttpException, HttpStatus, Injectable } from '@nestjs/common';
-import { Algorithm, hash } from '@node-rs/argon2';
+import { randomUUID } from 'node:crypto';
+import { ConflictException, Injectable } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
 import { DatabaseService } from '../../database/database.service';
+import { AuthenticationCapacity } from './authentication-capacity.service';
+import { hashPassword, issueSession } from './credentials';
 import type { RegisterDto } from './register.dto';
-
-const accessLifetimeSeconds = 10 * 60;
-const refreshLifetimeSeconds = 7 * 24 * 60 * 60;
-const maximumConcurrentRegistrations = 4;
-
-function issueToken() {
-  const value = randomBytes(32).toString('base64url');
-  return { value, digest: createHash('sha256').update(value).digest('hex') };
-}
 
 @Injectable()
 export class RegistrationService {
-  private activeRegistrations = 0;
-
-  constructor(private readonly database: DatabaseService) {}
+  constructor(
+    private readonly database: DatabaseService,
+    private readonly capacity: AuthenticationCapacity,
+  ) {}
 
   async register(
     payload: RegisterDto,
     requestId: string,
   ): Promise<components['schemas']['AuthSessionResponse']> {
-    if (this.activeRegistrations >= maximumConcurrentRegistrations) {
-      throw new HttpException('Registration capacity reached', HttpStatus.TOO_MANY_REQUESTS);
-    }
-
-    this.activeRegistrations++;
-    try {
-      const passwordHash = await hash(payload.password, {
-        algorithm: Algorithm.Argon2id,
-        memoryCost: 19_456,
-        timeCost: 2,
-        parallelism: 1,
-      });
-      const access = issueToken();
-      const refresh = issueToken();
+    return this.capacity.run(async () => {
+      const passwordHash = await hashPassword(payload.password);
       const now = new Date();
       const user: components['schemas']['User'] = {
         id: randomUUID(),
@@ -50,31 +31,20 @@ export class RegistrationService {
         createdAt: now.toISOString(),
         updatedAt: now.toISOString(),
       };
+      const session = issueSession(user.id, now);
       const created = await this.database.createRegisteredAccount({
         user,
         passwordHash,
-        sessionId: randomUUID(),
-        accessDigest: access.digest,
-        refreshDigest: refresh.digest,
-        accessExpiresAt: new Date(now.getTime() + accessLifetimeSeconds * 1000),
-        refreshExpiresAt: new Date(now.getTime() + refreshLifetimeSeconds * 1000),
+        session: session.record,
         requestId,
       });
       if (!created) throw new ConflictException();
 
       return {
         success: true,
-        data: {
-          accessToken: access.value,
-          refreshToken: refresh.value,
-          tokenType: 'Bearer',
-          expiresIn: accessLifetimeSeconds,
-          user,
-        },
+        data: { ...session.credentials, user },
         meta: { requestId },
       };
-    } finally {
-      this.activeRegistrations--;
-    }
+    });
   }
 }
