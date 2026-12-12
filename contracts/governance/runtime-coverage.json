@@ -1,4 +1,14 @@
 {
+  "getCurrentUser": [200, 400, 401, 403, 429, 500],
   "getHealth": [200, 400],
-  "getReadiness": [200, 400, 503]
+  "getReadiness": [200, 400, 503],
+  "login": [200, 400, 401, 403, 429, 500],
+  "logout": [204, 400, 401, 403, 429, 500],
+  "refreshSession": [200, 400, 401, 403, 429, 500],
+  "registerAccount": [201, 400, 403, 409, 429, 500],
+  "requestPasswordReset": [202, 400, 403, 429, 500],
+  "resendVerification": [202, 400, 403, 429, 500],
+  "resetPassword": [200, 400, 401, 403, 429, 500],
+  "updateCurrentUser": [200, 400, 401, 403, 422, 429, 500],
+  "verifyEmail": [200, 400, 401, 403, 429, 500]
 }

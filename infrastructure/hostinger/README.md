@@ -1,0 +1,52 @@
+# Hostinger staging
+
+The VPS host Caddy service terminates HTTPS on ports 80 and 443. The Docker stack publishes Next.js on loopback port 3040 and NestJS on loopback port 3041. It forwards `/api/v1/*` to NestJS and all other requests to Next.js. Next.js can call NestJS through Docker DNS. PostgreSQL has a private network and a persistent volume. A one-shot service applies migrations and grants the API role access before NestJS starts.
+
+## First deployment
+
+1. Verify the VPS SSH host key with the hosting console. Confirm Docker Engine and Compose v2, the address and configuration of the existing Caddy service, and that loopback ports 3040 and 3041 are available.
+2. In the DNS zone for `vcglengineering.tech`, add an A record named `inveztor-staging` pointing to `76.13.62.161`. Verify that `inveztor-staging.vcglengineering.tech` resolves. The host Caddy configuration already serves other products. Add a separate site for this hostname and reload the existing Caddy service after validation. Restrict SSH to the deployment team through the VPS firewall or approved access path.
+3. Check out the approved staging revision on the VPS. Copy `staging.env.example` to a deployment directory outside the checkout and restrict it to the deployment account. Set the staging hostname and three distinct passwords. Use URL-safe passwords for Compose interpolation, for example hex generated with `openssl rand -hex 32`. The initialization script uses these values when PostgreSQL initializes a fresh volume. Rotate existing role passwords in PostgreSQL before changing the corresponding service credentials.
+4. From the repository root, validate the Compose model, build the release, and check the services. Keep the revision and deployment evidence in the API register.
+
+```sh
+docker compose --env-file /etc/inveztor/staging.env -f infrastructure/hostinger/compose.yaml config --quiet
+docker compose --env-file /etc/inveztor/staging.env -f infrastructure/hostinger/compose.yaml up --build --detach --wait
+docker compose --env-file /etc/inveztor/staging.env -f infrastructure/hostinger/compose.yaml ps -a
+```
+
+Install the staging `Caddyfile` site block in the host Caddy configuration. Validate the complete configuration with `caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile` before reloading.
+
+Confirm the migration service exited with code zero and the API reports healthy. Verify HTTPS on the frontend and check that a request to `/api/v1/users/me` without a session reaches the API and returns `401`. Docker uses readiness on the private network. Caddy keeps the health routes internal.
+
+Configure an encrypted off-VPS backup and verify a restore before staging holds data the team needs to retain. Keep the database volume and Caddy's certificate data across restarts.
+
+The identity email worker is pending. Registration, login and refresh flags are available for controlled staging checks. Before enabling them for shared staging use, verify that the API's connection-source limiter sees the intended client addresses behind Caddy. This configuration leaves the application's existing proxy trust behavior in place.
+
+## Promote from GitHub Actions
+
+The **Promote to staging** workflow is a manual dispatch. Select `dev` and supply a full commit SHA. Only `micha-tech` can dispatch or rerun a promotion. The workflow requires a successful `dev` push CI run for that exact SHA, including all four required jobs. It serializes deployments and checks HTTPS and authenticated-route handling after the VPS starts the containers.
+
+GitHub requires the workflow file to exist on the default branch (`main`) before offering manual dispatch. Land it through the normal `dev` and `main` review process. Keep the GitHub `staging` environment limited to `dev`. If you add a required reviewer and prevent self-review, name a reviewer other than the person who dispatches the workflow.
+
+### Connect the VPS once
+
+A VPS administrator installs the reviewed Compose file, bootstrap script, and both deployment scripts as root-owned files. The server uses the existing `/etc/inveztor/staging.env` and the existing host Caddy site.
+
+```sh
+install -d -m 0755 /etc/inveztor/staging-stack
+install -m 0644 infrastructure/hostinger/compose.yaml /etc/inveztor/staging-stack/compose.yaml
+install -m 0755 infrastructure/hostinger/postgres-init.sh /etc/inveztor/staging-stack/postgres-init.sh
+install -m 0755 infrastructure/hostinger/scripts/deploy-staging.sh /usr/local/sbin/inveztor-deploy-staging
+install -m 0755 infrastructure/hostinger/scripts/staging-ssh.sh /usr/local/sbin/inveztor-staging-ssh
+```
+
+- Create a dedicated `inveztor-deploy` SSH account with a locked password and no Docker group membership. Generate a dedicated staging SSH key. In that account's authorized keys file, prefix its public key with `restrict,command="/usr/local/sbin/inveztor-staging-ssh"`. Keep a regular shell for OpenSSH to invoke the forced command.
+- Use `visudo` to grant that account only `inveztor-deploy ALL=(root) NOPASSWD: /usr/local/sbin/inveztor-deploy-staging *`. The script rejects extra arguments and validates that the commit exists in `dev`. Retain root ownership and write permissions on the script, the static Compose file, and the environment file.
+- A GitHub repository administrator adds `STAGING_SSH_PRIVATE_KEY` and `STAGING_SSH_KNOWN_HOSTS` to the **staging** environment. Verify the VPS host key through the Hostinger console before recording the known-hosts entry. Use a separate SSH key and trust record for any production workflow.
+
+### Deploy and recover
+
+The VPS exports the requested commit, builds SHA-tagged web, API, and migration images, applies migrations and starts the containers. The root-owned Compose file on the VPS defines the services and host ports. Changes to that file or the Caddy configuration go through an explicit host update. This workflow checks infrastructure health and the protected profile endpoint. Run the Sprint 1 browser and email acceptance tests separately until staging has test accounts and a mail delivery worker.
+
+A failed image build leaves the running containers in place. If startup fails after a migration, review the workflow and VPS logs and check database compatibility before redeploying a previous green SHA. Use forward-compatible migrations so the prior application image can be restored with the current database schema.

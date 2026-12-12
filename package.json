@@ -28,11 +28,15 @@
     "openapi:bundle": "redocly bundle contracts/openapi/openapi.yaml --output contracts/generated/openapi.json",
     "openapi:generate": "pnpm openapi:bundle && openapi-typescript contracts/generated/openapi.json -o packages/contracts/generated/schema.d.ts",
     "openapi:diff": "node scripts/openapi-diff.mjs",
-    "openapi:check": "node scripts/check-generated.mjs"
+    "openapi:check": "node scripts/check-generated.mjs",
+    "openapi:mock": "pnpm openapi:check && node scripts/openapi-mock.mjs",
+    "openapi:mock:check": "node scripts/openapi-mock.mjs --verify"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@hono/node-server": "2.1.11",
     "@redocly/cli": "2.88.0",
+    "@scalar/mock-server": "0.21.14",
     "@types/node": "24.19.4",
     "@v-inveztor/config-eslint": "workspace:*",
     "@v-inveztor/config-prettier": "workspace:*",

@@ -1,6 +1,6 @@
 # V-Inveztor
 
-V-Inveztor is VethanCon Technologies' financing marketplace. This workspace provides the web shell, API bootstrap, PostgreSQL lifecycle, and the approved V1 API contract. The API currently serves the two foundation operations, `GET /api/v1/health` and `GET /api/v1/health/ready`. The contract keeps all 72 operations available for implementation planning and client generation.
+V-Inveztor is VethanCon Technologies' financing marketplace. This workspace provides the web shell, API bootstrap, PostgreSQL lifecycle, and the approved V1 API contract. The API serves liveness and readiness, and supports Sprint 1 account registration, login, session refresh, logout, password reset intake and confirmation, and email verification in local development. The contract keeps all 72 operations available for implementation planning and client generation.
 
 ## Prerequisites
 
@@ -9,6 +9,8 @@ V-Inveztor is VethanCon Technologies' financing marketplace. This workspace prov
 - oasdiff **1.42.0** for compatibility checks. The optional commands below install it for the current shell.
 
 ## Start locally
+
+For frontend work without NestJS or PostgreSQL, follow the [contract mock quickstart](docs/api/README.md#develop-against-the-contract).
 
 Clone the team Git repository, enter its checkout, and run:
 
@@ -46,6 +48,7 @@ pnpm test:e2e
 pnpm build
 pnpm openapi:lint
 pnpm openapi:check
+pnpm openapi:mock:check
 pnpm audit --audit-level high
 ```
 

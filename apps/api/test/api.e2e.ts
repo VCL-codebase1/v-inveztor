@@ -1,0 +1,1923 @@
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { verify } from '@node-rs/argon2';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { API_ENV, parseEnvironment } from '../src/config/environment';
+import { DatabaseService } from '../src/database/database.service';
+import { configureHttp } from '../src/infrastructure/security/configure-http';
+import { accessSessionAttemptsPerSource } from '../src/modules/authentication/access-session-rate.guard';
+import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
+import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
+import { logoutAttemptsPerSource } from '../src/modules/authentication/logout/logout-rate.guard';
+import { passwordResetRequestsPerSource } from '../src/modules/authentication/password-reset-request/password-reset-request-rate.guard';
+import { passwordResetRequestsPerEmail } from '../src/modules/authentication/password-reset-request/password-reset-request.service';
+import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/refresh-rate.guard';
+import { resetPasswordAttemptsPerSource } from '../src/modules/authentication/reset-password/reset-password-rate.guard';
+import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
+
+import { verificationResendsPerSource } from '../src/modules/authentication/resend-verification/resend-verification-rate.guard';
+import { verificationResendsPerEmail } from '../src/modules/authentication/resend-verification/resend-verification.service';
+import { verifyEmailAttemptsPerSource } from '../src/modules/authentication/verify-email/verify-email-rate.guard';
+
+import {
+  expectContractResponse,
+  expectRegisteredContractRoutes,
+  expectRuntimeCoverage,
+} from './openapi-conformance';
+
+let app: INestApplication;
+let database: Pool;
+let testDatabaseUrl: string;
+const registrationEmails: string[] = [];
+const passwordResetRequestIds: string[] = [];
+const verificationResendRequestIds: string[] = [];
+
+function registrationInput() {
+  const email = `registration-${randomUUID()}@example.test`;
+  registrationEmails.push(email);
+  return { email, password: randomUUID(), firstName: 'Test', lastName: 'Developer' };
+}
+
+const registerPath = '/api/v1/auth/register';
+const loginPath = '/api/v1/auth/login';
+const refreshPath = '/api/v1/auth/refresh';
+const logoutPath = '/api/v1/auth/logout';
+const forgotPasswordPath = '/api/v1/auth/forgot-password';
+const resendVerificationPath = '/api/v1/auth/resend-verification';
+const resetPasswordPath = '/api/v1/auth/reset-password';
+
+async function startApi(url: string, mode: 'test' | 'production') {
+  const config = parseEnvironment({
+    NODE_ENV: mode,
+    DATABASE_URL: url,
+    CORS_ORIGINS: 'http://localhost:3000',
+  });
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(API_ENV)
+    .useValue(config)
+    .compile();
+  const application = module.createNestApplication({ logger: false });
+  configureHttp(application, config);
+  await application.init();
+  return application;
+}
+beforeAll(async () => {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url || !new URL(url).pathname.endsWith('_test')) {
+    throw new Error('Configure TEST_DATABASE_URL with a migrated database ending in _test');
+  }
+  testDatabaseUrl = url;
+  database = new Pool({ connectionString: url });
+  app = await startApi(url, 'test');
+});
+
+afterAll(async () => {
+  try {
+    if (database) {
+      await database.query(
+        'DELETE FROM public.identity_verification_resend_requests WHERE request_id = ANY($1)',
+        [verificationResendRequestIds],
+      );
+      await database.query(
+        'DELETE FROM public.identity_password_reset_requests WHERE request_id = ANY($1)',
+        [passwordResetRequestIds],
+      );
+      const selectUsers = '(SELECT id FROM public.identity_users WHERE email = ANY($1))';
+      await database.query(
+        `DELETE FROM public.identity_audit_events WHERE target_user_id IN ${selectUsers}`,
+        [registrationEmails],
+      );
+      await database.query(`DELETE FROM public.identity_sessions WHERE user_id IN ${selectUsers}`, [
+        registrationEmails,
+      ]);
+      await database.query('DELETE FROM public.identity_users WHERE email = ANY($1)', [
+        registrationEmails,
+      ]);
+    }
+  } finally {
+    await Promise.all([app?.close(), database?.end()]);
+  }
+});
+
+test('exposes only implemented operations registered in OpenAPI', () => {
+  expectRegisteredContractRoutes(app);
+});
+
+test('serves liveness with the approved schema, correlation and security headers', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health')
+    .set('Origin', 'http://localhost:3000')
+    .set('X-Request-Id', 'health-e2e')
+    .expect(200)
+    .expect('X-Request-Id', 'health-e2e')
+    .expect('Access-Control-Allow-Origin', 'http://localhost:3000')
+    .expect('X-Content-Type-Options', 'nosniff')
+    .expect('Cache-Control', 'no-store');
+  expectContractResponse('getHealth', response);
+  expect(response.body.meta.requestId).toBe('health-e2e');
+});
+
+test('readiness requires a reachable, migrated PostgreSQL database', async () => {
+  const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(200);
+  expectContractResponse('getReadiness', response);
+  expect(response.body.meta.requestId).toBe(response.headers['x-request-id']);
+});
+
+test('readiness failures return a safe 503 while liveness remains available', async () => {
+  const check = jest
+    .spyOn(app.get(DatabaseService), 'checkReadiness')
+    .mockRejectedValueOnce(new Error('hidden db error'));
+  try {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect(503)
+      .expect('Retry-After', '5');
+    expectContractResponse('getReadiness', response);
+    expect(response.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(response.text).not.toContain('hidden db error');
+    await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+  } finally {
+    check.mockRestore();
+  }
+});
+
+test('rejects invalid correlation IDs and keeps CORS closed to unlisted origins', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health')
+    .set('Origin', 'https://unlisted.example')
+    .set('X-Request-Id', 'x'.repeat(129))
+    .expect(400);
+  expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  expectContractResponse('getHealth', response);
+});
+
+test('returns a safe error envelope for unknown routes', async () => {
+  await request(app.getHttpServer()).get('/health').expect(404);
+  const response = await request(app.getHttpServer()).get('/api/v1/unknown').expect(404);
+  expect(response.body).toMatchObject({ success: false, error: { code: 'NOT_FOUND' } });
+});
+
+test('readiness rejects an invalid request ID using its documented 400 response', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health/ready')
+    .set('X-Request-Id', 'x'.repeat(129))
+    .expect(400);
+  expectContractResponse('getReadiness', response);
+});
+
+test('registration uses the contracted response and persists only derived credentials', async () => {
+  const payload = registrationInput();
+  const requestId = 'registration-e2e';
+  const response = await request(app.getHttpServer())
+    .post(registerPath)
+    .set('X-Request-Id', requestId)
+    .send({ ...payload, phoneNumber: '+2348012345678' })
+    .expect(201)
+    .expect('X-Request-Id', requestId)
+    .expect('Cache-Control', 'no-store');
+  expectContractResponse('registerAccount', response);
+  expect(response.body.meta.requestId).toBe(requestId);
+  const { user, accessToken, refreshToken, expiresIn } = response.body.data;
+  expect(user).toMatchObject({
+    email: payload.email,
+    phoneNumber: '+2348012345678',
+    status: 'pending_verification',
+    emailVerified: false,
+  });
+  expect(accessToken).not.toBe(refreshToken);
+  expect(response.text).not.toContain(payload.password);
+
+  const result = await database.query<{
+    password_hash: string;
+    access_token_digest: string;
+    refresh_token_digest: string;
+    access_lifetime: number;
+    action: string;
+    request_id: string;
+  }>(
+    `SELECT u.password_hash, s.access_token_digest, s.refresh_token_digest,
+       EXTRACT(EPOCH FROM s.access_expires_at - s.created_at)::integer AS access_lifetime,
+       a.action, a.request_id
+       FROM public.identity_users u
+       JOIN public.identity_sessions s ON s.user_id = u.id
+       JOIN public.identity_audit_events a ON a.target_user_id = u.id AND a.actor_user_id = u.id
+       WHERE u.id = $1`,
+    [user.id],
+  );
+  expect(result.rows).toHaveLength(1);
+  const [stored] = result.rows;
+  assert.ok(stored);
+  expect(stored.password_hash).toMatch(/^\$argon2id\$/);
+  await expect(verify(stored.password_hash, payload.password)).resolves.toBe(true);
+  expect(stored.access_token_digest).toBe(createHash('sha256').update(accessToken).digest('hex'));
+  expect(stored.refresh_token_digest).toBe(createHash('sha256').update(refreshToken).digest('hex'));
+  expect(stored.access_lifetime).toBe(expiresIn);
+  expect(stored.action).toBe('account.registered');
+  expect(stored.request_id).toBe(requestId);
+});
+
+test('registration rejects missing, additional and invalid values', async () => {
+  const payload = registrationInput();
+  for (const invalid of [
+    { ...payload, firstName: undefined },
+    { ...payload, role: 'administrator' },
+    { ...payload, phoneNumber: null },
+    { ...payload, email: 'exämple@example.test' },
+    { ...payload, password: 'short' },
+  ]) {
+    const response = await request(app.getHttpServer())
+      .post(registerPath)
+      .send(invalid)
+      .expect(400);
+    expectContractResponse('registerAccount', response);
+  }
+  const result = await database.query('SELECT 1 FROM public.identity_users WHERE email = $1', [
+    payload.email,
+  ]);
+  expect(result.rowCount).toBe(0);
+});
+
+test('concurrent registration of the same email produces one session and audit record', async () => {
+  const payload = registrationInput();
+  const responses = await Promise.all([
+    request(app.getHttpServer()).post(registerPath).send(payload),
+    request(app.getHttpServer())
+      .post(registerPath)
+      .send({ ...payload, email: payload.email.toUpperCase() }),
+  ]);
+  expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+  for (const response of responses) expectContractResponse('registerAccount', response);
+
+  const result = await database.query(
+    `SELECT 1 FROM public.identity_users u
+     JOIN public.identity_sessions s ON s.user_id = u.id
+     JOIN public.identity_audit_events a ON a.target_user_id = u.id
+     WHERE lower(u.email) = $1`,
+    [payload.email],
+  );
+  expect(result.rowCount).toBe(1);
+});
+
+test('registration is disabled by default in production', async () => {
+  const production = await startApi(testDatabaseUrl, 'production');
+  try {
+    const response = await request(production.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(403);
+    expectContractResponse('registerAccount', response);
+  } finally {
+    await production.close();
+  }
+});
+
+test('registration returns a safe contract error on persistence failure', async () => {
+  const failure = jest
+    .spyOn(app.get(DatabaseService), 'createRegisteredAccount')
+    .mockRejectedValueOnce(new Error('private storage error'));
+  try {
+    const response = await request(app.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(500);
+    expectContractResponse('registerAccount', response);
+    expect(response.text).not.toContain('private storage error');
+  } finally {
+    failure.mockRestore();
+  }
+});
+
+test('registration limits requests from the same connection source', async () => {
+  const isolated = await startApi(testDatabaseUrl, 'test');
+  try {
+    for (let attempt = 0; attempt < registrationAttemptsPerSource; attempt++) {
+      await request(isolated.getHttpServer())
+        .post(registerPath)
+        .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+        .send({})
+        .expect(400);
+    }
+    const response = await request(isolated.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(429);
+    expectContractResponse('registerAccount', response);
+  } finally {
+    await isolated.close();
+  }
+});
+
+describe('Sprint 1 login', () => {
+  async function registerLoginAccount() {
+    const input = registrationInput();
+    const registration = await request(app.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    return { input, session: registration.body.data };
+  }
+
+  test('signs in with a case-insensitive email and persists an audited session', async () => {
+    const { input, session } = await registerLoginAccount();
+    const requestId = 'login-e2e';
+    const response = await request(app.getHttpServer())
+      .post(loginPath)
+      .set('X-Request-Id', requestId)
+      .send({ identifier: input.email.toUpperCase(), password: input.password })
+      .expect(200)
+      .expect('X-Request-Id', requestId)
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('login', response);
+    expect(response.body.meta.requestId).toBe(requestId);
+    const loggedIn = response.body.data;
+    expect(loggedIn.user).toEqual(session.user);
+    expect(loggedIn.accessToken).not.toBe(session.accessToken);
+    expect(loggedIn.refreshToken).not.toBe(session.refreshToken);
+    expect(response.text).not.toContain(input.password);
+
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+    const result = await database.query(
+      `SELECT s.refresh_token_digest, a.action, a.result, a.request_id
+       FROM public.identity_sessions s
+       JOIN public.identity_audit_events a ON a.actor_user_id = s.user_id AND a.target_user_id = s.user_id
+       WHERE s.user_id = $1 AND s.access_token_digest = $2 AND a.request_id = $3`,
+      [session.user.id, digest(loggedIn.accessToken), requestId],
+    );
+    expect(result.rows).toEqual([
+      {
+        refresh_token_digest: digest(loggedIn.refreshToken),
+        action: 'account.logged_in',
+        result: 'success',
+        request_id: requestId,
+      },
+    ]);
+    const previous = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE access_token_digest = $1',
+      [digest(session.accessToken)],
+    );
+    expect(previous.rowCount).toBe(1);
+  });
+
+  test('uses the same 401 for wrong credentials, a missing account and disabled account states', async () => {
+    const { input, session } = await registerLoginAccount();
+    const check = (identifier: string, password: string) =>
+      request(app.getHttpServer())
+        .post(loginPath)
+        .set('X-Request-Id', 'login-rejected')
+        .send({ identifier, password })
+        .expect(401);
+    const wrong = await check(input.email, randomUUID());
+    const missing = await check(registrationInput().email, input.password);
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      session.user.id,
+    ]);
+    const suspended = await check(input.email, input.password);
+    await database.query("UPDATE public.identity_users SET status = 'closed' WHERE id = $1", [
+      session.user.id,
+    ]);
+    const closed = await check(input.email, input.password);
+    for (const response of [wrong, missing, suspended, closed]) {
+      expectContractResponse('login', response);
+      expect(response.body).toEqual(wrong.body);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1',
+      [session.user.id],
+    );
+    expect(result.rowCount).toBe(1);
+  });
+
+  test('checks credential and account state again before inserting a session', async () => {
+    const { input, session } = await registerLoginAccount();
+    const service = app.get(DatabaseService);
+    const createSession = service.createLoginSession.bind(service);
+    const change = jest
+      .spyOn(service, 'createLoginSession')
+      .mockImplementationOnce(async (...args) => {
+        await database.query(
+          "UPDATE public.identity_users SET status = 'suspended' WHERE id = $1",
+          [session.user.id],
+        );
+        return createSession(...args);
+      });
+    try {
+      const response = await request(app.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: input.email, password: input.password })
+        .expect(401);
+      expectContractResponse('login', response);
+      const result = await database.query(
+        "SELECT 1 FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'account.logged_in'",
+        [session.user.id],
+      );
+      expect(result.rowCount).toBe(0);
+    } finally {
+      change.mockRestore();
+    }
+  });
+
+  test('rejects missing, additional and non-string login fields', async () => {
+    for (const input of [
+      { identifier: 'local@example.test' },
+      { identifier: 'local@example.test', password: 42 },
+      { identifier: 'local@example.test', password: randomUUID(), extra: true },
+    ]) {
+      const response = await request(app.getHttpServer()).post(loginPath).send(input).expect(400);
+      expectContractResponse('login', response);
+    }
+  });
+
+  test('keeps login disabled by default in production', async () => {
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const response = await request(production.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: 'local@example.test', password: randomUUID() })
+        .expect(403);
+      expectContractResponse('login', response);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe contract error if credential storage is unavailable', async () => {
+    const failure = jest
+      .spyOn(app.get(DatabaseService), 'findLoginAccount')
+      .mockRejectedValueOnce(new Error('private storage error'));
+    try {
+      const response = await request(app.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: 'local@example.test', password: randomUUID() })
+        .expect(500);
+      expectContractResponse('login', response);
+      expect(response.text).not.toContain('private storage error');
+    } finally {
+      failure.mockRestore();
+    }
+  });
+
+  test('bounds retries for one normalized identifier and for the connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const identifier = registrationInput().email;
+    const password = randomUUID();
+    try {
+      for (let attempt = 0; attempt < loginAttemptsPerIdentifier; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(loginPath)
+          .send({ identifier, password })
+          .expect(401);
+      }
+      const locked = await request(isolated.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: identifier.toUpperCase(), password })
+        .expect(429);
+      expectContractResponse('login', locked);
+
+      for (
+        let attempt = loginAttemptsPerIdentifier + 1;
+        attempt < loginAttemptsPerSource;
+        attempt++
+      ) {
+        await request(isolated.getHttpServer())
+          .post(loginPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const limited = await request(isolated.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: registrationInput().email, password })
+        .expect(429);
+      expectContractResponse('login', limited);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 session refresh', () => {
+  let refreshApp: INestApplication;
+
+  beforeAll(async () => {
+    refreshApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await refreshApp?.close();
+  });
+
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  async function newSession(fromLogin = false) {
+    const input = registrationInput();
+    const registered = await request(refreshApp.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    if (!fromLogin) return registered.body.data;
+    const loggedIn = await request(refreshApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: input.email, password: input.password })
+      .expect(200);
+    return loggedIn.body.data;
+  }
+
+  function refresh(refreshToken: string, requestId = 'refresh-e2e') {
+    return request(refreshApp.getHttpServer())
+      .post(refreshPath)
+      .set('X-Request-Id', requestId)
+      .send({ refreshToken });
+  }
+
+  test('rotates a login session in place, preserves absolute expiry and audits the change', async () => {
+    const original = await newSession(true);
+    const before = await database.query(
+      `SELECT id, refresh_expires_at FROM public.identity_sessions WHERE refresh_token_digest = $1`,
+      [digest(original.refreshToken)],
+    );
+    expect(before.rowCount).toBe(1);
+    const response = await refresh(original.refreshToken)
+      .expect(200)
+      .expect('X-Request-Id', 'refresh-e2e')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('refreshSession', response);
+    expect(response.body.meta.requestId).toBe('refresh-e2e');
+    const rotated = response.body.data;
+    expect(rotated.user).toEqual(original.user);
+    expect(rotated.expiresIn).toBe(600);
+    expect(rotated.refreshToken).not.toBe(original.refreshToken);
+    expect(rotated.accessToken).not.toBe(original.accessToken);
+
+    const after = await database.query(
+      `SELECT s.id, s.access_token_digest, s.refresh_expires_at, h.refresh_token_digest AS consumed, a.action
+       FROM public.identity_sessions s
+       JOIN public.identity_refresh_token_history h ON h.session_id = s.id
+       JOIN public.identity_audit_events a ON a.target_user_id = s.user_id
+       WHERE s.refresh_token_digest = $1 AND a.request_id = $2`,
+      [digest(rotated.refreshToken), 'refresh-e2e'],
+    );
+    expect(after.rows).toEqual([
+      {
+        ...before.rows[0],
+        access_token_digest: digest(rotated.accessToken),
+        consumed: digest(original.refreshToken),
+        action: 'session.refreshed',
+      },
+    ]);
+  });
+
+  test('caps the new access expiry at the original refresh lifetime', async () => {
+    const original = await newSession();
+    const before = await database.query(
+      `UPDATE public.identity_sessions
+       SET access_expires_at = now() + interval '30 seconds',
+           refresh_expires_at = now() + interval '2 minutes'
+       WHERE refresh_token_digest = $1 RETURNING id, refresh_expires_at`,
+      [digest(original.refreshToken)],
+    );
+    const response = await refresh(original.refreshToken, 'refresh-near-expiry').expect(200);
+    expectContractResponse('refreshSession', response);
+    expect(response.body.data.expiresIn).toBeGreaterThan(0);
+    expect(response.body.data.expiresIn).toBeLessThan(120);
+    const after = await database.query(
+      `SELECT refresh_expires_at, access_expires_at < refresh_expires_at AS capped
+       FROM public.identity_sessions WHERE id = $1`,
+      [before.rows[0].id],
+    );
+    expect(after.rows).toEqual([
+      { refresh_expires_at: before.rows[0].refresh_expires_at, capped: true },
+    ]);
+  });
+
+  test('rejects concurrent replay exactly once and revokes only the affected session', async () => {
+    const original = await newSession(true);
+    const [first, second] = await Promise.all([
+      refresh(original.refreshToken, 'refresh-race-a'),
+      refresh(original.refreshToken, 'refresh-race-b'),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([200, 401]);
+    expectContractResponse('refreshSession', first);
+    expectContractResponse('refreshSession', second);
+    const successful = first.status === 200 ? first : second;
+    const rejected = first.status === 401 ? first : second;
+    const replay = await refresh(successful.body.data.refreshToken).expect(401);
+    expectContractResponse('refreshSession', replay);
+    const state = await database.query(
+      `SELECT s.revoked_at IS NOT NULL AS revoked, a.action, a.result
+       FROM public.identity_sessions s
+       JOIN public.identity_audit_events a ON a.target_user_id = s.user_id
+       WHERE s.refresh_token_digest = $1 AND a.request_id = $2`,
+      [digest(successful.body.data.refreshToken), rejected.headers['x-request-id']],
+    );
+    expect(state.rows).toEqual([
+      { revoked: true, action: 'session.refresh_reused', result: 'revoked' },
+    ]);
+    const active = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [original.user.id],
+    );
+    expect(active.rowCount).toBe(1);
+  });
+
+  test('rejects unknown, expired and suspended sessions with the same response', async () => {
+    const original = await newSession();
+    const suspended = await newSession();
+    await database.query(
+      `UPDATE public.identity_sessions SET created_at = now() - interval '2 days',
+       access_expires_at = now() - interval '1 day', refresh_expires_at = now() - interval '1 second'
+       WHERE refresh_token_digest = $1`,
+      [digest(original.refreshToken)],
+    );
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      suspended.user.id,
+    ]);
+    const responses = [];
+    for (const token of [randomUUID(), original.refreshToken, suspended.refreshToken]) {
+      responses.push(await refresh(token, 'refresh-unauthorized').expect(401));
+    }
+    for (const response of responses) {
+      expectContractResponse('refreshSession', response);
+      expect(response.body).toEqual(responses[0]?.body);
+    }
+  });
+
+  test('rejects invalid payloads and keeps production refresh disabled by default', async () => {
+    for (const body of [{}, { refreshToken: 25 }, { refreshToken: randomUUID(), extra: true }]) {
+      const invalid = await request(refreshApp.getHttpServer())
+        .post(refreshPath)
+        .send(body)
+        .expect(400);
+      expectContractResponse('refreshSession', invalid);
+    }
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const disabled = await request(production.getHttpServer())
+        .post(refreshPath)
+        .send({ refreshToken: randomUUID() })
+        .expect(403);
+      expectContractResponse('refreshSession', disabled);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe contract error on database failure', async () => {
+    const fault = jest
+      .spyOn(refreshApp.get(DatabaseService), 'rotateRefreshSession')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const response = await refresh(randomUUID()).expect(500);
+      expectContractResponse('refreshSession', response);
+      expect(response.text).not.toContain('private database error');
+    } finally {
+      fault.mockRestore();
+    }
+  });
+
+  test('limits refresh attempts by connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    try {
+      for (let attempt = 0; attempt < refreshAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(refreshPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const response = await request(isolated.getHttpServer())
+        .post(refreshPath)
+        .send({ refreshToken: randomUUID() })
+        .expect(429);
+      expectContractResponse('refreshSession', response);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 logout', () => {
+  let logoutApp: INestApplication;
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    logoutApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await logoutApp?.close();
+  });
+
+  async function newSessions() {
+    const input = registrationInput();
+    const registered = await request(logoutApp.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    const loggedIn = await request(logoutApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: input.email, password: input.password })
+      .expect(200);
+    return { current: loggedIn.body.data, other: registered.body.data };
+  }
+
+  function logout(token: string, requestId = 'logout-e2e') {
+    return request(logoutApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `Bearer ${token}`)
+      .set('X-Request-Id', requestId);
+  }
+
+  function refresh(refreshToken: string) {
+    return request(logoutApp.getHttpServer()).post(refreshPath).send({ refreshToken });
+  }
+
+  test('returns an empty 204, revokes both credentials of the current session and audits it', async () => {
+    const { current, other } = await newSessions();
+    const response = await request(logoutApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `bEaReR ${current.accessToken}`)
+      .set('X-Request-Id', 'logout-success')
+      .expect(204)
+      .expect('X-Request-Id', 'logout-success')
+      .expect('Cache-Control', 'no-store');
+    expect(response.text).toBe('');
+    expect(response.headers['content-type']).toBeUndefined();
+    expectContractResponse('logout', response);
+
+    const expiredRefresh = await refresh(current.refreshToken).expect(401);
+    expectContractResponse('refreshSession', expiredRefresh);
+    const remaining = await refresh(other.refreshToken).expect(200);
+    expectContractResponse('refreshSession', remaining);
+    const repeated = await logout(current.accessToken)
+      .expect(401)
+      .expect('WWW-Authenticate', 'Bearer');
+    expectContractResponse('logout', repeated);
+
+    const audit = await database.query(
+      `SELECT s.revoked_at IS NOT NULL AS revoked, a.action, a.result
+       FROM public.identity_sessions s
+       JOIN public.identity_audit_events a ON a.target_user_id = s.user_id AND a.actor_user_id = s.user_id
+       WHERE s.access_token_digest = $1 AND a.request_id = $2`,
+      [digest(current.accessToken), 'logout-success'],
+    );
+    expect(audit.rows).toEqual([
+      { revoked: true, action: 'session.logged_out', result: 'success' },
+    ]);
+  });
+
+  test('rejects a missing, malformed, unknown or wrong token type with the same Bearer challenge', async () => {
+    const { current } = await newSessions();
+    const headers = [
+      undefined,
+      'Basic Zm9vOmJhcg==',
+      'Bearer malformed',
+      `Bearer ${randomBytes(32).toString('base64url')}`,
+      `Bearer ${current.refreshToken}`,
+    ];
+    let errorBody: unknown;
+    for (const authorization of headers) {
+      const operation = request(logoutApp.getHttpServer())
+        .post(logoutPath)
+        .set('X-Request-Id', 'logout-unauthorized');
+      if (authorization) operation.set('Authorization', authorization);
+      const response = await operation.expect(401).expect('WWW-Authenticate', 'Bearer');
+      expectContractResponse('logout', response);
+      errorBody ??= response.body;
+      expect(response.body).toEqual(errorBody);
+    }
+    const valid = await logout(current.accessToken).expect(204);
+    expectContractResponse('logout', valid);
+  });
+
+  test('rejects expired or superseded access tokens without revoking the current refresh session', async () => {
+    const { current } = await newSessions();
+    await database.query(
+      `UPDATE public.identity_sessions
+       SET created_at = now() - interval '1 hour', access_expires_at = now() - interval '1 second'
+       WHERE access_token_digest = $1`,
+      [digest(current.accessToken)],
+    );
+    const expired = await logout(current.accessToken).expect(401);
+    expectContractResponse('logout', expired);
+    const rotated = await refresh(current.refreshToken).expect(200);
+    expectContractResponse('refreshSession', rotated);
+    const superseded = await logout(current.accessToken).expect(401);
+    expectContractResponse('logout', superseded);
+    const loggedOut = await logout(rotated.body.data.accessToken).expect(204);
+    expectContractResponse('logout', loggedOut);
+  });
+
+  test('rejects a request body and ineligible account without mutating either session', async () => {
+    const { current, other } = await newSessions();
+    const body = await logout(current.accessToken)
+      .send({ accessToken: other.accessToken })
+      .expect(400);
+    expectContractResponse('logout', body);
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      current.user.id,
+    ]);
+    const suspended = await logout(current.accessToken).expect(403);
+    expectContractResponse('logout', suspended);
+    const active = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [current.user.id],
+    );
+    expect(active.rowCount).toBe(2);
+  });
+
+  test('revokes a session at most once when logout requests race', async () => {
+    const { current } = await newSessions();
+    const responses = await Promise.all([
+      logout(current.accessToken, 'logout-race-a'),
+      logout(current.accessToken, 'logout-race-b'),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([204, 401]);
+    for (const response of responses) expectContractResponse('logout', response);
+    const audit = await database.query(
+      "SELECT 1 FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'session.logged_out'",
+      [current.user.id],
+    );
+    expect(audit.rowCount).toBe(1);
+  });
+
+  test('serializes a concurrent refresh and logout of the same session', async () => {
+    const { current } = await newSessions();
+    const [loggedOut, rotated] = await Promise.all([
+      logout(current.accessToken, 'logout-refresh-race'),
+      refresh(current.refreshToken),
+    ]);
+    expectContractResponse('logout', loggedOut);
+    expectContractResponse('refreshSession', rotated);
+    if (rotated.status === 200) {
+      expect(loggedOut.status).toBe(401);
+      const replacement = await logout(rotated.body.data.accessToken).expect(204);
+      expectContractResponse('logout', replacement);
+    } else {
+      expect([loggedOut.status, rotated.status]).toEqual([204, 401]);
+    }
+  });
+
+  test('returns a safe contract error on persistence failure and limits requests by connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'revokeAccessSession')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const response = await request(isolated.getHttpServer())
+        .post(logoutPath)
+        .set('Authorization', `Bearer ${randomBytes(32).toString('base64url')}`)
+        .expect(500);
+      expectContractResponse('logout', response);
+      expect(response.text).not.toContain('private database error');
+
+      for (let attempt = 1; attempt < logoutAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(logoutPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt}`)
+          .expect(401);
+      }
+      const limited = await request(isolated.getHttpServer()).post(logoutPath).expect(429);
+      expectContractResponse('logout', limited);
+    } finally {
+      fault.mockRestore();
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 password reset requests', () => {
+  let resetApp: INestApplication;
+
+  beforeAll(async () => {
+    resetApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await resetApp?.close();
+  });
+
+  function newRequestId() {
+    const requestId = randomUUID();
+    passwordResetRequestIds.push(requestId);
+    return requestId;
+  }
+
+  function reset(email: string, requestId: string, target = resetApp) {
+    return request(target.getHttpServer())
+      .post(forgotPasswordPath)
+      .set('X-Request-Id', requestId)
+      .send({ email });
+  }
+
+  async function createAccount(status: 'active' | 'suspended' | 'pending_verification') {
+    const account = registrationInput();
+    const registration = await request(resetApp.getHttpServer())
+      .post(registerPath)
+      .send(account)
+      .expect(201);
+    const { id } = registration.body.data.user;
+    await database.query(
+      'UPDATE public.identity_users SET status = $2, email_verified = $3 WHERE id = $1',
+      [id, status, status !== 'pending_verification'],
+    );
+    return { id, ...account };
+  }
+
+  test('returns the same 202 for all eligible and ineligible inputs, with one durable receipt per request', async () => {
+    const active = await createAccount('active');
+    const pending = await createAccount('pending_verification');
+    const suspended = await createAccount('suspended');
+    const unknown = registrationInput();
+    const requestId = newRequestId();
+
+    let expectedBody: unknown;
+    for (const email of [
+      active.email.toUpperCase(),
+      pending.email,
+      suspended.email,
+      unknown.email,
+    ]) {
+      const response = await reset(email, requestId)
+        .expect(202)
+        .expect('X-Request-Id', requestId)
+        .expect('Cache-Control', 'no-store');
+      expectContractResponse('requestPasswordReset', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+      expect(response.text).not.toContain(email);
+    }
+
+    const persisted = await database.query(
+      'SELECT user_id FROM public.identity_password_reset_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(persisted.rows).toHaveLength(4);
+    expect(persisted.rows.filter(({ user_id }) => user_id !== null)).toEqual([
+      { user_id: active.id },
+    ]);
+  });
+
+  test('leaves the original password and issued session usable after a reset request', async () => {
+    const active = await createAccount('active');
+    const before = await database.query(
+      'SELECT id FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [active.id],
+    );
+    expect(before.rowCount).toBe(1);
+    const response = await reset(active.email, newRequestId()).expect(202);
+    expectContractResponse('requestPasswordReset', response);
+
+    const signedIn = await request(resetApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: active.email, password: active.password })
+      .expect(200);
+    expectContractResponse('login', signedIn);
+    const existing = await database.query(
+      'SELECT id FROM public.identity_sessions WHERE id = $1 AND revoked_at IS NULL',
+      [before.rows[0].id],
+    );
+    expect(existing.rows).toEqual(before.rows);
+  });
+
+  test('rejects invalid payloads without recording an intake row', async () => {
+    const requestId = newRequestId();
+    for (const body of [
+      {},
+      { email: 'invalid' },
+      { email: 25 },
+      { email: 'local@example.test', extra: true },
+    ]) {
+      const response = await request(resetApp.getHttpServer())
+        .post(forgotPasswordPath)
+        .set('X-Request-Id', requestId)
+        .send(body)
+        .expect(400);
+      expectContractResponse('requestPasswordReset', response);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_password_reset_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  test('keeps production intake disabled and returns a safe error if storage fails', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const production = await startApi(testDatabaseUrl, 'production');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'queuePasswordResetRequest')
+      .mockRejectedValueOnce(new Error('private database error'));
+    const email = registrationInput().email;
+    try {
+      const disabled = await reset(email, newRequestId(), production).expect(403);
+      expectContractResponse('requestPasswordReset', disabled);
+      const failed = await reset(email, newRequestId(), isolated).expect(500);
+      expectContractResponse('requestPasswordReset', failed);
+      expect(failed.text).not.toContain('private database error');
+    } finally {
+      fault.mockRestore();
+      await Promise.all([isolated.close(), production.close()]);
+    }
+  });
+
+  test('bounds repeated requests by normalized email and connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const email = registrationInput().email;
+    try {
+      for (let attempt = 0; attempt < passwordResetRequestsPerEmail; attempt++) {
+        const accepted = await reset(email, newRequestId(), isolated).expect(202);
+        expectContractResponse('requestPasswordReset', accepted);
+      }
+      const repeated = await reset(email.toUpperCase(), newRequestId(), isolated).expect(429);
+      expectContractResponse('requestPasswordReset', repeated);
+      for (
+        let attempt = passwordResetRequestsPerEmail + 1;
+        attempt < passwordResetRequestsPerSource;
+        attempt++
+      ) {
+        await request(isolated.getHttpServer())
+          .post(forgotPasswordPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const source = await reset(registrationInput().email, newRequestId(), isolated).expect(429);
+      expectContractResponse('requestPasswordReset', source);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 password reset confirmation', () => {
+  let confirmApp: INestApplication;
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    confirmApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await confirmApp?.close();
+  });
+
+  async function openRecovery() {
+    const input = registrationInput();
+    const registered = await request(confirmApp.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    const { id } = registered.body.data.user;
+    await database.query(
+      "UPDATE public.identity_users SET status = 'active', email_verified = true WHERE id = $1",
+      [id],
+    );
+    return { ...input, id, session: registered.body.data };
+  }
+
+  async function intake(account: { id: string; email: string }) {
+    const requestId = randomUUID();
+    passwordResetRequestIds.push(requestId);
+    await request(confirmApp.getHttpServer())
+      .post(forgotPasswordPath)
+      .set('X-Request-Id', requestId)
+      .send({ email: account.email })
+      .expect(202);
+    const receipts = await database.query<{ id: string }>(
+      'SELECT id FROM public.identity_password_reset_requests WHERE request_id = $1 AND user_id = $2',
+      [requestId, account.id],
+    );
+    const [receipt] = receipts.rows;
+    assert.ok(receipt);
+    return receipt.id;
+  }
+
+  async function issue(account: { id: string; email: string }, expired = false) {
+    const token = randomBytes(32).toString('base64url');
+    const receiptId = await intake(account);
+    const issued = new Date(Date.now() - 120_000);
+    const expires = new Date(Date.now() + (expired ? -1000 : 300_000));
+    await database.query(
+      `INSERT INTO public.identity_password_reset_tokens
+           (token_digest, password_reset_request_id, recipient_email_digest, issued_at, expires_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+      [digest(token), receiptId, digest(account.email), issued, expires],
+    );
+    return token;
+  }
+
+  function confirm(token: string, newPassword = randomUUID(), requestId = 'password-reset-e2e') {
+    return request(confirmApp.getHttpServer())
+      .post(resetPasswordPath)
+      .set('X-Request-Id', requestId)
+      .send({ token, newPassword });
+  }
+
+  test('consumes one digest, changes the password, revokes sessions, and supersedes older intake', async () => {
+    const account = await openRecovery();
+    const anotherSession = await request(confirmApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: account.email, password: account.password })
+      .expect(200);
+    const token = await issue(account);
+    const other = await issue(account);
+    const waiting = await intake(account);
+    const newPassword = randomUUID();
+
+    const response = await confirm(token, newPassword)
+      .expect(200)
+      .expect('X-Request-Id', 'password-reset-e2e')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('resetPassword', response);
+    expect(response.body.meta.requestId).toBe('password-reset-e2e');
+    expect(response.text).not.toContain(token);
+    expect(response.text).not.toContain(newPassword);
+
+    const audit = await database.query(
+      `SELECT t.consumed_at IS NOT NULL AS consumed, a.action, a.result
+       FROM public.identity_password_reset_tokens t
+       JOIN public.identity_password_reset_requests r ON r.id = t.password_reset_request_id
+       JOIN public.identity_audit_events a ON a.target_user_id = r.user_id AND a.actor_user_id = r.user_id
+       WHERE t.token_digest = $1 AND a.request_id = $2`,
+      [digest(token), 'password-reset-e2e'],
+    );
+    expect(audit.rows).toEqual([
+      { consumed: true, action: 'account.password_reset', result: 'success' },
+    ]);
+    const outstanding = await database.query(
+      'SELECT invalidated_at IS NOT NULL AS superseded FROM public.identity_password_reset_requests WHERE id = $1',
+      [waiting],
+    );
+    expect(outstanding.rows).toEqual([{ superseded: true }]);
+    const sessions = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [account.id],
+    );
+    expect(sessions.rowCount).toBe(0);
+
+    for (const denied of [token, other]) {
+      const replay = await confirm(denied).expect(401);
+      expectContractResponse('resetPassword', replay);
+    }
+    for (const original of [account.session, anotherSession.body.data]) {
+      await request(confirmApp.getHttpServer())
+        .post(refreshPath)
+        .send({ refreshToken: original.refreshToken })
+        .expect(401);
+    }
+    await request(confirmApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: account.email, password: account.password })
+      .expect(401);
+    await request(confirmApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: account.email, password: newPassword })
+      .expect(200);
+  });
+
+  test('allows one winner for concurrent confirmation of the same token', async () => {
+    const account = await openRecovery();
+    const token = await issue(account);
+    const candidates = [randomUUID(), randomUUID()] as const;
+    const responses = await Promise.all(
+      candidates.map((password) => confirm(token, password, randomUUID())),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 401]);
+    for (const response of responses) expectContractResponse('resetPassword', response);
+    const result = await database.query<{ password_hash: string }>(
+      'SELECT password_hash FROM public.identity_users WHERE id = $1',
+      [account.id],
+    );
+    const row = result.rows[0];
+    const successfulIndex = responses[0]?.status === 200 ? 0 : 1;
+    assert.ok(row);
+    await expect(verify(row.password_hash, candidates[successfulIndex])).resolves.toBe(true);
+    const audit = await database.query(
+      "SELECT 1 FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'account.password_reset'",
+      [account.id],
+    );
+    expect(audit.rowCount).toBe(1);
+  });
+
+  test('uses the same error for unknown, expired, and changed-recipient tokens', async () => {
+    const account = await openRecovery();
+    const expired = await issue(account, true);
+    const changed = await issue(account);
+    const differentEmail = registrationInput().email;
+    await database.query('UPDATE public.identity_users SET email = $2 WHERE id = $1', [
+      account.id,
+      differentEmail,
+    ]);
+    let expectedBody: unknown;
+    for (const token of [randomUUID(), expired, changed]) {
+      const response = await confirm(token, randomUUID(), 'password-reset-rejected').expect(401);
+      expectContractResponse('resetPassword', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+    }
+  });
+
+  test('rejects malformed requests and keeps production confirmation disabled', async () => {
+    for (const payload of [
+      {},
+      { token: '', newPassword: 'short' },
+      { token: 5, newPassword: randomUUID() },
+    ]) {
+      const response = await request(confirmApp.getHttpServer())
+        .post(resetPasswordPath)
+        .send(payload)
+        .expect(400);
+      expectContractResponse('resetPassword', response);
+    }
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const response = await request(production.getHttpServer())
+        .post(resetPasswordPath)
+        .send({ token: randomUUID(), newPassword: randomUUID() })
+        .expect(403);
+      expectContractResponse('resetPassword', response);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe error on storage failure and rate-limits attempts by connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'findPasswordResetTarget')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const response = await request(isolated.getHttpServer())
+        .post(resetPasswordPath)
+        .send({ token: randomUUID(), newPassword: randomUUID() })
+        .expect(500);
+      expectContractResponse('resetPassword', response);
+      expect(response.text).not.toContain('private database error');
+      for (let attempt = 1; attempt < resetPasswordAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(resetPasswordPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const limited = await request(isolated.getHttpServer())
+        .post(resetPasswordPath)
+        .send({ token: randomUUID(), newPassword: randomUUID() })
+        .expect(429);
+      expectContractResponse('resetPassword', limited);
+    } finally {
+      fault.mockRestore();
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 email verification', () => {
+  let verificationApp: INestApplication;
+  const path = '/api/v1/auth/verify-email';
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    verificationApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await verificationApp?.close();
+  });
+
+  async function register() {
+    const payload = registrationInput();
+    const registration = await request(verificationApp.getHttpServer())
+      .post(registerPath)
+      .send(payload)
+      .expect(201);
+    return { ...payload, id: registration.body.data.user.id };
+  }
+
+  async function issue(user: { id: string; email: string }, expired = false) {
+    const token = randomBytes(32).toString('base64url');
+    await database.query(
+      `INSERT INTO public.identity_email_verification_tokens
+        (token_digest, user_id, recipient_email_digest, issued_at, expires_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        digest(token),
+        user.id,
+        digest(user.email),
+        new Date(Date.now() - 60_000),
+        new Date(Date.now() + (expired ? -1000 : 300_000)),
+      ],
+    );
+    return token;
+  }
+
+  function verifyToken(token: string, requestId = 'verify-email-e2e') {
+    return request(verificationApp.getHttpServer())
+      .post(path)
+      .set('X-Request-Id', requestId)
+      .send({ token });
+  }
+
+  test('consumes a token once, activates the account and retires sibling tokens', async () => {
+    const user = await register();
+    const token = await issue(user);
+    const sibling = await issue(user);
+    const responses = await Promise.all([
+      verifyToken(token, 'verify-email-race-a'),
+      verifyToken(token, 'verify-email-race-b'),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 401]);
+    for (const response of responses) expectContractResponse('verifyEmail', response);
+    const issued = responses.find(({ status }) => status === 200);
+    assert.ok(issued);
+    expect(issued.body.meta.requestId).toBe(issued.headers['x-request-id']);
+    expect(issued.headers['cache-control']).toBe('no-store');
+    expect(issued.text).not.toContain(token);
+    expectContractResponse('verifyEmail', await verifyToken(sibling).expect(401));
+
+    const account = await database.query(
+      'SELECT status, email_verified FROM public.identity_users WHERE id = $1',
+      [user.id],
+    );
+    expect(account.rows).toEqual([{ status: 'active', email_verified: true }]);
+    const tokens = await database.query(
+      `SELECT token_digest, consumed_at IS NOT NULL AS consumed, invalidated_at IS NOT NULL AS invalidated
+       FROM public.identity_email_verification_tokens WHERE user_id = $1`,
+      [user.id],
+    );
+    expect(tokens.rows).toEqual(
+      expect.arrayContaining([
+        { token_digest: digest(token), consumed: true, invalidated: false },
+        { token_digest: digest(sibling), consumed: false, invalidated: true },
+      ]),
+    );
+    expect(tokens.rowCount).toBe(2);
+    const audit = await database.query(
+      'SELECT action, request_id FROM public.identity_audit_events WHERE target_user_id = $1 AND actor_user_id = $1 AND action = $2',
+      [user.id, 'account.email_verified'],
+    );
+    expect(audit.rows).toEqual([
+      { action: 'account.email_verified', request_id: issued.headers['x-request-id'] },
+    ]);
+  });
+
+  test('gives unknown, expired, changed-recipient and suspended cases the same 401', async () => {
+    const user = await register();
+    const expired = await issue(user, true);
+    const changed = await issue(user);
+    const suspended = await register();
+    const ineligible = await issue(suspended);
+    await database.query('UPDATE public.identity_users SET email = $2 WHERE id = $1', [
+      user.id,
+      registrationInput().email,
+    ]);
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      suspended.id,
+    ]);
+    let expectedBody: unknown;
+    for (const token of [randomUUID(), expired, changed, ineligible]) {
+      const response = await verifyToken(token).expect(401);
+      expectContractResponse('verifyEmail', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_email_verification_tokens WHERE user_id = ANY($1) AND consumed_at IS NOT NULL',
+      [[user.id, suspended.id]],
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  test('rejects malformed input and disables verification in production by default', async () => {
+    for (const body of [{}, { token: 4 }, { token: randomUUID(), extra: true }]) {
+      const response = await request(verificationApp.getHttpServer())
+        .post(path)
+        .send(body)
+        .expect(400);
+      expectContractResponse('verifyEmail', response);
+    }
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const response = await request(production.getHttpServer())
+        .post(path)
+        .send({ token: randomUUID() })
+        .expect(403);
+      expectContractResponse('verifyEmail', response);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe storage error and bounds attempts by source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'consumeEmailVerificationToken')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const failure = await request(isolated.getHttpServer())
+        .post(path)
+        .send({ token: randomUUID() })
+        .expect(500);
+      expectContractResponse('verifyEmail', failure);
+      expect(failure.text).not.toContain('private database error');
+      for (let attempt = 1; attempt < verifyEmailAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(path)
+          .set('X-Forwarded-For', `192.0.2.${attempt}`)
+          .send({})
+          .expect(400);
+      }
+      const limited = await request(isolated.getHttpServer())
+        .post(path)
+        .send({ token: randomUUID() })
+        .expect(429);
+      expectContractResponse('verifyEmail', limited);
+    } finally {
+      fault.mockRestore();
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 verification resend', () => {
+  let resendApp: INestApplication;
+
+  beforeAll(async () => {
+    resendApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await resendApp?.close();
+  });
+
+  function newRequestId() {
+    const requestId = randomUUID();
+    verificationResendRequestIds.push(requestId);
+    return requestId;
+  }
+
+  function resend(email: string, requestId: string, target = resendApp) {
+    return request(target.getHttpServer())
+      .post(resendVerificationPath)
+      .set('X-Request-Id', requestId)
+      .send({ email });
+  }
+
+  async function createAccount(status: 'active' | 'suspended' | 'pending_verification') {
+    const account = registrationInput();
+    const registration = await request(resendApp.getHttpServer())
+      .post(registerPath)
+      .send(account)
+      .expect(201);
+    const { id } = registration.body.data.user;
+    await database.query(
+      'UPDATE public.identity_users SET status = $2, email_verified = $3 WHERE id = $1',
+      [id, status, status !== 'pending_verification'],
+    );
+    return { id, ...account };
+  }
+
+  test('returns the same 202 for all eligible and ineligible inputs, with one durable receipt per request', async () => {
+    const active = await createAccount('active');
+    const pending = await createAccount('pending_verification');
+    const suspended = await createAccount('suspended');
+    const unknown = registrationInput();
+    const requestId = newRequestId();
+
+    let expectedBody: unknown;
+    for (const email of [
+      active.email.toUpperCase(),
+      pending.email,
+      suspended.email,
+      unknown.email,
+    ]) {
+      const response = await resend(email, requestId)
+        .expect(202)
+        .expect('X-Request-Id', requestId)
+        .expect('Cache-Control', 'no-store');
+      expectContractResponse('resendVerification', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+      expect(response.text).not.toContain(email);
+    }
+
+    const persisted = await database.query(
+      'SELECT user_id FROM public.identity_verification_resend_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(persisted.rows).toHaveLength(4);
+    expect(persisted.rows.filter(({ user_id }) => user_id !== null)).toEqual([
+      { user_id: pending.id },
+    ]);
+  });
+
+  test('leaves a previously issued verification token usable', async () => {
+    const pending = await createAccount('pending_verification');
+    const token = randomBytes(32).toString('base64url');
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+    await database.query(
+      `INSERT INTO public.identity_email_verification_tokens
+         (token_digest, user_id, recipient_email_digest, issued_at, expires_at)
+       VALUES ($1, $2, $3, now(), now() + interval '5 minutes')`,
+      [digest(token), pending.id, digest(pending.email)],
+    );
+    expectContractResponse(
+      'resendVerification',
+      await resend(pending.email, newRequestId()).expect(202),
+    );
+    const verification = await request(resendApp.getHttpServer())
+      .post('/api/v1/auth/verify-email')
+      .send({ token })
+      .expect(200);
+    expectContractResponse('verifyEmail', verification);
+  });
+
+  test('rejects invalid payloads without recording an intake row', async () => {
+    const requestId = newRequestId();
+    for (const body of [
+      {},
+      { email: 'invalid' },
+      { email: 25 },
+      { email: 'local@example.test', extra: true },
+    ]) {
+      const response = await request(resendApp.getHttpServer())
+        .post(resendVerificationPath)
+        .set('X-Request-Id', requestId)
+        .send(body)
+        .expect(400);
+      expectContractResponse('resendVerification', response);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_verification_resend_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  test('keeps production intake disabled and returns a safe error if storage fails', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const production = await startApi(testDatabaseUrl, 'production');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'queueVerificationResend')
+      .mockRejectedValueOnce(new Error('private database error'));
+    const email = registrationInput().email;
+    try {
+      const disabled = await resend(email, newRequestId(), production).expect(403);
+      expectContractResponse('resendVerification', disabled);
+      const failed = await resend(email, newRequestId(), isolated).expect(500);
+      expectContractResponse('resendVerification', failed);
+      expect(failed.text).not.toContain('private database error');
+    } finally {
+      fault.mockRestore();
+      await Promise.all([isolated.close(), production.close()]);
+    }
+  });
+
+  test('bounds repeated requests by normalized email and connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const email = registrationInput().email;
+    try {
+      for (let attempt = 0; attempt < verificationResendsPerEmail; attempt++) {
+        const accepted = await resend(email, newRequestId(), isolated).expect(202);
+        expectContractResponse('resendVerification', accepted);
+      }
+      const repeated = await resend(email.toUpperCase(), newRequestId(), isolated).expect(429);
+      expectContractResponse('resendVerification', repeated);
+      for (
+        let attempt = verificationResendsPerEmail + 1;
+        attempt < verificationResendsPerSource;
+        attempt++
+      ) {
+        await request(isolated.getHttpServer())
+          .post(resendVerificationPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const source = await resend(registrationInput().email, newRequestId(), isolated).expect(429);
+      expectContractResponse('resendVerification', source);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 current user profile', () => {
+  let profileApp: INestApplication;
+
+  beforeAll(async () => {
+    profileApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await profileApp?.close();
+  });
+
+  async function register() {
+    const response = await request(profileApp.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(201);
+    return response.body.data;
+  }
+
+  function profile(application = profileApp) {
+    return request(application.getHttpServer()).get('/api/v1/users/me');
+  }
+
+  function authenticatedProfile(accessToken: string) {
+    return profile().set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('returns only the current account even if a different account is supplied', async () => {
+    const current = await register();
+    const other = await register();
+    const response = await authenticatedProfile(current.accessToken)
+      .query({ userId: other.user.id })
+      .set('X-Request-Id', 'profile-e2e')
+      .expect(200)
+      .expect('X-Request-Id', 'profile-e2e')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('getCurrentUser', response);
+    expect(response.body).toEqual({
+      success: true,
+      data: current.user,
+      meta: { requestId: 'profile-e2e' },
+    });
+  });
+
+  test('returns the same Bearer challenge for missing, malformed, unknown and refresh credentials', async () => {
+    const { refreshToken } = await register();
+    const headers = [
+      undefined,
+      'Basic Zm9vOmJhcg==',
+      'Bearer malformed',
+      `Bearer ${randomBytes(32).toString('base64url')}`,
+      `Bearer ${refreshToken}`,
+    ];
+    let errorBody: unknown;
+    for (const authorization of headers) {
+      const operation = profile().set('X-Request-Id', 'profile-unauthorized');
+      if (authorization) operation.set('Authorization', authorization);
+      const response = await operation.expect(401).expect('WWW-Authenticate', 'Bearer');
+      expectContractResponse('getCurrentUser', response);
+      errorBody ??= response.body;
+      expect(response.body).toEqual(errorBody);
+    }
+  });
+
+  test('rejects expired, superseded and revoked access credentials', async () => {
+    const current = await register();
+    await database.query(
+      `UPDATE public.identity_sessions
+       SET created_at = now() - interval '1 hour', access_expires_at = now() - interval '1 second'
+       WHERE access_token_digest = $1`,
+      [createHash('sha256').update(current.accessToken).digest('hex')],
+    );
+    expectContractResponse(
+      'getCurrentUser',
+      await authenticatedProfile(current.accessToken).expect(401),
+    );
+    const rotated = await request(profileApp.getHttpServer())
+      .post(refreshPath)
+      .send({ refreshToken: current.refreshToken })
+      .expect(200);
+    expectContractResponse(
+      'getCurrentUser',
+      await authenticatedProfile(current.accessToken).expect(401),
+    );
+    const replacement = rotated.body.data.accessToken;
+    expectContractResponse('getCurrentUser', await authenticatedProfile(replacement).expect(200));
+    await request(profileApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `Bearer ${replacement}`)
+      .expect(204);
+    expectContractResponse('getCurrentUser', await authenticatedProfile(replacement).expect(401));
+  });
+
+  test('denies an otherwise valid session when the account is suspended', async () => {
+    const { user, accessToken } = await register();
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      user.id,
+    ]);
+    expectContractResponse('getCurrentUser', await authenticatedProfile(accessToken).expect(403));
+  });
+
+  test('returns the documented errors for a malformed request ID and an unexpected lookup failure', async () => {
+    const invalid = await profile().set('X-Request-Id', 'x'.repeat(129)).expect(400);
+    expectContractResponse('getCurrentUser', invalid);
+
+    const { accessToken } = await register();
+    const lookup = jest
+      .spyOn(profileApp.get(DatabaseService), 'findAccessSessionUser')
+      .mockRejectedValueOnce(new Error('profile database diagnostic'));
+    try {
+      const failure = await authenticatedProfile(accessToken).expect(500);
+      expectContractResponse('getCurrentUser', failure);
+      expect(failure.text).not.toContain('profile database diagnostic');
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  test('limits repeated requests from the connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    try {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt += 1) {
+        await profile(isolated)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .expect(401);
+      }
+      expectContractResponse('getCurrentUser', await profile(isolated).expect(429));
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 update current user profile', () => {
+  const path = '/api/v1/users/me';
+  let profileApp: INestApplication;
+
+  beforeAll(async () => {
+    profileApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await profileApp?.close();
+  });
+
+  async function register() {
+    const response = await request(profileApp.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(201);
+    return response.body.data;
+  }
+
+  function patchProfile(accessToken: string, application = profileApp) {
+    return request(application.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('updates only the session owner, preserves omitted fields and writes correlated audit events', async () => {
+    const { user, accessToken } = await register();
+    const other = await register();
+    const changed = { firstName: 'Ọlá', phoneNumber: '+2348012345678' };
+    const response = await patchProfile(accessToken)
+      .query({ userId: other.user.id })
+      .set('X-Request-Id', 'profile-write-test')
+      .send(changed)
+      .expect(200)
+      .expect('X-Request-Id', 'profile-write-test')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('updateCurrentUser', response);
+    expect(response.body).toEqual({
+      success: true,
+      data: { ...user, ...changed, updatedAt: response.body.data.updatedAt },
+      meta: { requestId: 'profile-write-test' },
+    });
+    expect(Date.parse(response.body.data.updatedAt)).toBeGreaterThan(Date.parse(user.updatedAt));
+
+    const cleared = await patchProfile(accessToken).send({ phoneNumber: null }).expect(200);
+    expectContractResponse('updateCurrentUser', cleared);
+    expect(cleared.body.data).toMatchObject({ firstName: changed.firstName, phoneNumber: null });
+
+    const readProfile = (token: string) =>
+      request(profileApp.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+    expect((await readProfile(accessToken)).body.data).toEqual(cleared.body.data);
+    expect((await readProfile(other.accessToken)).body.data).toEqual(other.user);
+
+    const audit = await database.query(
+      `SELECT actor_user_id, target_user_id, action, result, request_id
+       FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'user.profile_updated'
+       ORDER BY id`,
+      [user.id],
+    );
+    expect(audit.rows).toEqual(
+      ['profile-write-test', cleared.body.meta.requestId].map((requestId) => ({
+        actor_user_id: user.id,
+        target_user_id: user.id,
+        action: 'user.profile_updated',
+        result: 'success',
+        request_id: requestId,
+      })),
+    );
+  });
+
+  test('rejects invalid and non-editable input without persisting profile or audit changes', async () => {
+    const { user, accessToken } = await register();
+    for (const body of [
+      {},
+      [],
+      { firstName: '' },
+      { lastName: 'a'.repeat(101) },
+      { firstName: null },
+      { phoneNumber: 100 },
+      { firstName: 'Changed', email: 'alternate@example.test' },
+      { lastName: 'Changed', status: 'active', emailVerified: true },
+      '{"firstName":"Changed","__proto__":{"status":"active"}}',
+    ]) {
+      const response = await patchProfile(accessToken).type('json').send(body).expect(400);
+      expectContractResponse('updateCurrentUser', response);
+    }
+    const nonJson = await patchProfile(accessToken)
+      .type('form')
+      .send({ firstName: 'Changed' })
+      .expect(400);
+    expectContractResponse('updateCurrentUser', nonJson);
+    const invalidText = await patchProfile(accessToken)
+      .send({ firstName: 'Invalid\u0000name' })
+      .expect(422);
+    expectContractResponse('updateCurrentUser', invalidText);
+
+    const response = await request(profileApp.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(response.body.data).toEqual(user);
+    const audit = await database.query(
+      "SELECT id FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'user.profile_updated'",
+      [user.id],
+    );
+    expect(audit.rowCount).toBe(0);
+  });
+
+  test('accepts a 100-code-point name and preserves disjoint concurrent updates', async () => {
+    const { accessToken } = await register();
+    const firstName = '🙂'.repeat(100);
+    const writes = await Promise.all([
+      patchProfile(accessToken).send({ firstName }).expect(200),
+      patchProfile(accessToken).send({ lastName: 'Concurrent' }).expect(200),
+    ]);
+    for (const response of writes) expectContractResponse('updateCurrentUser', response);
+    const current = await request(profileApp.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(current.body.data).toMatchObject({ firstName, lastName: 'Concurrent' });
+  });
+
+  test('rejects missing and invalid credentials and authorizes only eligible accounts', async () => {
+    const { user, accessToken, refreshToken } = await register();
+    const changes = { firstName: 'Rejected' };
+    const missing = await request(profileApp.getHttpServer())
+      .patch(path)
+      .send(changes)
+      .expect(401)
+      .expect('WWW-Authenticate', 'Bearer');
+    expectContractResponse('updateCurrentUser', missing);
+
+    const rejected = await patchProfile(refreshToken).send(changes).expect(401);
+    expectContractResponse('updateCurrentUser', rejected);
+    await database.query("UPDATE public.identity_users SET status = 'closed' WHERE id = $1", [
+      user.id,
+    ]);
+    const forbidden = await patchProfile(accessToken).send(changes).expect(403);
+    expectContractResponse('updateCurrentUser', forbidden);
+  });
+
+  test('rejects an access token after logout', async () => {
+    const { accessToken } = await register();
+    await request(profileApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(204);
+    const rejected = await patchProfile(accessToken).send({ lastName: 'Rejected' }).expect(401);
+    expectContractResponse('updateCurrentUser', rejected);
+  });
+
+  test('returns a safe error when the profile update fails', async () => {
+    const { accessToken } = await register();
+    const update = jest
+      .spyOn(profileApp.get(DatabaseService), 'updateAccessSessionUser')
+      .mockRejectedValueOnce(new Error('private profile diagnostic'));
+    try {
+      const response = await patchProfile(accessToken).send({ firstName: 'Rejected' }).expect(500);
+      expectContractResponse('updateCurrentUser', response);
+      expect(response.text).not.toContain('private profile diagnostic');
+    } finally {
+      update.mockRestore();
+    }
+  });
+
+  test('shares the connection-source rate limit between profile reads and writes', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    try {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt += 1) {
+        await request(isolated.getHttpServer()).get(path).expect(401);
+      }
+      const rejected = await patchProfile('invalid', isolated)
+        .send({ firstName: 'Rejected' })
+        .expect(429);
+      expectContractResponse('updateCurrentUser', rejected);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+test('exercises the recorded runtime contract coverage', () => {
+  expectRuntimeCoverage();
+});
