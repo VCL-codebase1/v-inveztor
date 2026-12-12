@@ -21,6 +21,7 @@ const schema = z.object({
   HOST: z.string().min(1).default('127.0.0.1'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   DATABASE_URL: databaseUrl,
+  REGISTRATION_ENABLED: z.enum(['true', 'false']).optional(),
   CORS_ORIGINS: z
     .string()
     .default('')
