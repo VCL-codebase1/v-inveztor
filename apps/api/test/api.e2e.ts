@@ -16,6 +16,7 @@ import { logoutAttemptsPerSource } from '../src/modules/authentication/logout/lo
 import { passwordResetRequestsPerSource } from '../src/modules/authentication/password-reset-request/password-reset-request-rate.guard';
 import { passwordResetRequestsPerEmail } from '../src/modules/authentication/password-reset-request/password-reset-request.service';
 import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/refresh-rate.guard';
+import { resetPasswordAttemptsPerSource } from '../src/modules/authentication/reset-password/reset-password-rate.guard';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
 import {
@@ -41,6 +42,7 @@ const loginPath = '/api/v1/auth/login';
 const refreshPath = '/api/v1/auth/refresh';
 const logoutPath = '/api/v1/auth/logout';
 const forgotPasswordPath = '/api/v1/auth/forgot-password';
+const resetPasswordPath = '/api/v1/auth/reset-password';
 
 async function startApi(url: string, mode: 'test' | 'production') {
   const config = parseEnvironment({
@@ -1033,6 +1035,228 @@ describe('Sprint 1 password reset requests', () => {
       const source = await reset(registrationInput().email, newRequestId(), isolated).expect(429);
       expectContractResponse('requestPasswordReset', source);
     } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 password reset confirmation', () => {
+  let confirmApp: INestApplication;
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    confirmApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await confirmApp?.close();
+  });
+
+  async function openRecovery() {
+    const input = registrationInput();
+    const registered = await request(confirmApp.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    const { id } = registered.body.data.user;
+    await database.query(
+      "UPDATE public.identity_users SET status = 'active', email_verified = true WHERE id = $1",
+      [id],
+    );
+    return { ...input, id, session: registered.body.data };
+  }
+
+  async function intake(account: { id: string; email: string }) {
+    const requestId = randomUUID();
+    passwordResetRequestIds.push(requestId);
+    await request(confirmApp.getHttpServer())
+      .post(forgotPasswordPath)
+      .set('X-Request-Id', requestId)
+      .send({ email: account.email })
+      .expect(202);
+    const receipts = await database.query<{ id: string }>(
+      'SELECT id FROM public.identity_password_reset_requests WHERE request_id = $1 AND user_id = $2',
+      [requestId, account.id],
+    );
+    const [receipt] = receipts.rows;
+    assert.ok(receipt);
+    return receipt.id;
+  }
+
+  async function issue(account: { id: string; email: string }, expired = false) {
+    const token = randomBytes(32).toString('base64url');
+    const receiptId = await intake(account);
+    const issued = new Date(Date.now() - 120_000);
+    const expires = new Date(Date.now() + (expired ? -1000 : 300_000));
+    await database.query(
+      `INSERT INTO public.identity_password_reset_tokens
+           (token_digest, password_reset_request_id, recipient_email_digest, issued_at, expires_at)
+         VALUES ($1, $2, $3, $4, $5)`,
+      [digest(token), receiptId, digest(account.email), issued, expires],
+    );
+    return token;
+  }
+
+  function confirm(token: string, newPassword = randomUUID(), requestId = 'password-reset-e2e') {
+    return request(confirmApp.getHttpServer())
+      .post(resetPasswordPath)
+      .set('X-Request-Id', requestId)
+      .send({ token, newPassword });
+  }
+
+  test('consumes one digest, changes the password, revokes sessions, and supersedes older intake', async () => {
+    const account = await openRecovery();
+    const anotherSession = await request(confirmApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: account.email, password: account.password })
+      .expect(200);
+    const token = await issue(account);
+    const other = await issue(account);
+    const waiting = await intake(account);
+    const newPassword = randomUUID();
+
+    const response = await confirm(token, newPassword)
+      .expect(200)
+      .expect('X-Request-Id', 'password-reset-e2e')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('resetPassword', response);
+    expect(response.body.meta.requestId).toBe('password-reset-e2e');
+    expect(response.text).not.toContain(token);
+    expect(response.text).not.toContain(newPassword);
+
+    const audit = await database.query(
+      `SELECT t.consumed_at IS NOT NULL AS consumed, a.action, a.result
+       FROM public.identity_password_reset_tokens t
+       JOIN public.identity_password_reset_requests r ON r.id = t.password_reset_request_id
+       JOIN public.identity_audit_events a ON a.target_user_id = r.user_id AND a.actor_user_id = r.user_id
+       WHERE t.token_digest = $1 AND a.request_id = $2`,
+      [digest(token), 'password-reset-e2e'],
+    );
+    expect(audit.rows).toEqual([
+      { consumed: true, action: 'account.password_reset', result: 'success' },
+    ]);
+    const outstanding = await database.query(
+      'SELECT invalidated_at IS NOT NULL AS superseded FROM public.identity_password_reset_requests WHERE id = $1',
+      [waiting],
+    );
+    expect(outstanding.rows).toEqual([{ superseded: true }]);
+    const sessions = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [account.id],
+    );
+    expect(sessions.rowCount).toBe(0);
+
+    for (const denied of [token, other]) {
+      const replay = await confirm(denied).expect(401);
+      expectContractResponse('resetPassword', replay);
+    }
+    for (const original of [account.session, anotherSession.body.data]) {
+      await request(confirmApp.getHttpServer())
+        .post(refreshPath)
+        .send({ refreshToken: original.refreshToken })
+        .expect(401);
+    }
+    await request(confirmApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: account.email, password: account.password })
+      .expect(401);
+    await request(confirmApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: account.email, password: newPassword })
+      .expect(200);
+  });
+
+  test('allows one winner for concurrent confirmation of the same token', async () => {
+    const account = await openRecovery();
+    const token = await issue(account);
+    const candidates = [randomUUID(), randomUUID()] as const;
+    const responses = await Promise.all(
+      candidates.map((password) => confirm(token, password, randomUUID())),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 401]);
+    for (const response of responses) expectContractResponse('resetPassword', response);
+    const result = await database.query<{ password_hash: string }>(
+      'SELECT password_hash FROM public.identity_users WHERE id = $1',
+      [account.id],
+    );
+    const row = result.rows[0];
+    const successfulIndex = responses[0]?.status === 200 ? 0 : 1;
+    assert.ok(row);
+    await expect(verify(row.password_hash, candidates[successfulIndex])).resolves.toBe(true);
+    const audit = await database.query(
+      "SELECT 1 FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'account.password_reset'",
+      [account.id],
+    );
+    expect(audit.rowCount).toBe(1);
+  });
+
+  test('uses the same error for unknown, expired, and changed-recipient tokens', async () => {
+    const account = await openRecovery();
+    const expired = await issue(account, true);
+    const changed = await issue(account);
+    const differentEmail = registrationInput().email;
+    await database.query('UPDATE public.identity_users SET email = $2 WHERE id = $1', [
+      account.id,
+      differentEmail,
+    ]);
+    let expectedBody: unknown;
+    for (const token of [randomUUID(), expired, changed]) {
+      const response = await confirm(token, randomUUID(), 'password-reset-rejected').expect(401);
+      expectContractResponse('resetPassword', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+    }
+  });
+
+  test('rejects malformed requests and keeps production confirmation disabled', async () => {
+    for (const payload of [
+      {},
+      { token: '', newPassword: 'short' },
+      { token: 5, newPassword: randomUUID() },
+    ]) {
+      const response = await request(confirmApp.getHttpServer())
+        .post(resetPasswordPath)
+        .send(payload)
+        .expect(400);
+      expectContractResponse('resetPassword', response);
+    }
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const response = await request(production.getHttpServer())
+        .post(resetPasswordPath)
+        .send({ token: randomUUID(), newPassword: randomUUID() })
+        .expect(403);
+      expectContractResponse('resetPassword', response);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe error on storage failure and rate-limits attempts by connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'findPasswordResetTarget')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const response = await request(isolated.getHttpServer())
+        .post(resetPasswordPath)
+        .send({ token: randomUUID(), newPassword: randomUUID() })
+        .expect(500);
+      expectContractResponse('resetPassword', response);
+      expect(response.text).not.toContain('private database error');
+      for (let attempt = 1; attempt < resetPasswordAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(resetPasswordPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const limited = await request(isolated.getHttpServer())
+        .post(resetPasswordPath)
+        .send({ token: randomUUID(), newPassword: randomUUID() })
+        .expect(429);
+      expectContractResponse('resetPassword', limited);
+    } finally {
+      fault.mockRestore();
       await isolated.close();
     }
   });

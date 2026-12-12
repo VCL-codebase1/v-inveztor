@@ -5,5 +5,6 @@
   "logout": [204, 400, 401, 403, 429, 500],
   "refreshSession": [200, 400, 401, 403, 429, 500],
   "registerAccount": [201, 400, 403, 409, 429, 500],
-  "requestPasswordReset": [202, 400, 403, 429, 500]
+  "requestPasswordReset": [202, 400, 403, 429, 500],
+  "resetPassword": [200, 400, 401, 403, 429, 500]
 }

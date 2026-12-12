@@ -16,6 +16,9 @@ import { RefreshService } from './refresh/refresh.service';
 import { RegistrationController } from './registration.controller';
 import { RegistrationRateGuard } from './registration-rate.guard';
 import { RegistrationService } from './registration.service';
+import { ResetPasswordController } from './reset-password/reset-password.controller';
+import { ResetPasswordRateGuard } from './reset-password/reset-password-rate.guard';
+import { ResetPasswordService } from './reset-password/reset-password.service';
 
 @Module({
   imports: [DatabaseModule],
@@ -25,6 +28,7 @@ import { RegistrationService } from './registration.service';
     RefreshController,
     LogoutController,
     PasswordResetRequestController,
+    ResetPasswordController,
   ],
   providers: [
     AuthenticationCapacity,
@@ -38,6 +42,8 @@ import { RegistrationService } from './registration.service';
     LogoutService,
     PasswordResetRequestRateGuard,
     PasswordResetRequestService,
+    ResetPasswordRateGuard,
+    ResetPasswordService,
   ],
 })
 export class AuthenticationModule {}

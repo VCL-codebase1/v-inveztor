@@ -55,6 +55,15 @@ interface ApiDatabase {
     user_id: string | null;
     request_id: string;
     requested_at: Date;
+    invalidated_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  };
+  identity_password_reset_tokens: {
+    token_digest: string;
+    password_reset_request_id: string;
+    recipient_email_digest: string;
+    issued_at: Date;
+    expires_at: Date;
+    consumed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
   identity_audit_events: {
     actor_user_id: string;
@@ -71,6 +80,15 @@ interface RefreshWrite {
   replacementAccessDigest: string;
   replacementRefreshDigest: string;
   accessLifetimeSeconds: number;
+  requestId: string;
+}
+
+interface PasswordResetWrite {
+  tokenDigest: string;
+  recipientEmailDigest: string;
+  userId: string;
+  email: string;
+  passwordHash: string;
   requestId: string;
 }
 
@@ -402,6 +420,99 @@ export class DatabaseService implements OnApplicationShutdown {
         requested_at: new Date(),
       }))
       .execute();
+  }
+
+  async findPasswordResetTarget(tokenDigest: string) {
+    return this.db
+      .selectFrom('identity_password_reset_tokens as token')
+      .innerJoin(
+        'identity_password_reset_requests as request',
+        'request.id',
+        'token.password_reset_request_id',
+      )
+      .innerJoin('identity_users as account', 'account.id', 'request.user_id')
+      .select([
+        'account.id as userId',
+        'account.email',
+        'token.recipient_email_digest as recipientEmailDigest',
+      ])
+      .where('token.token_digest', '=', tokenDigest)
+      .where('token.consumed_at', 'is', null)
+      .where('token.issued_at', '<=', sql<Date>`clock_timestamp()`)
+      .where('token.expires_at', '>', sql<Date>`clock_timestamp()`)
+      .where('request.invalidated_at', 'is', null)
+      .where('account.status', '=', 'active')
+      .where('account.email_verified', '=', true)
+      .executeTakeFirst();
+  }
+
+  async consumePasswordResetToken(reset: PasswordResetWrite): Promise<boolean> {
+    return this.db.transaction().execute(async (transaction) => {
+      // Account-first locking serializes reset with login, refresh, logout and other resets.
+      const account = await transaction
+        .selectFrom('identity_users')
+        .select('id')
+        .where('id', '=', reset.userId)
+        .where('email', '=', reset.email)
+        .where('status', '=', 'active')
+        .where('email_verified', '=', true)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!account) return false;
+
+      const { now } = await transaction
+        .selectNoFrom(sql<Date>`clock_timestamp()`.as('now'))
+        .executeTakeFirstOrThrow();
+      const requests = transaction
+        .selectFrom('identity_password_reset_requests')
+        .select('id')
+        .where('user_id', '=', account.id)
+        .where('invalidated_at', 'is', null);
+
+      const token = await transaction
+        .updateTable('identity_password_reset_tokens')
+        .set({ consumed_at: now })
+        .where('token_digest', '=', reset.tokenDigest)
+        .where('recipient_email_digest', '=', reset.recipientEmailDigest)
+        .where('password_reset_request_id', 'in', requests)
+        .where('consumed_at', 'is', null)
+        .where('issued_at', '<=', now)
+        .where('expires_at', '>', now)
+        .returning('password_reset_request_id')
+        .executeTakeFirst();
+      if (!token) return false;
+
+      await transaction
+        .updateTable('identity_users')
+        .set({ password_hash: reset.passwordHash, updated_at: now.toISOString() })
+        .where('id', '=', account.id)
+        .execute();
+      await transaction
+        .updateTable('identity_sessions')
+        .set({ revoked_at: now })
+        .where('user_id', '=', account.id)
+        .where('revoked_at', 'is', null)
+        .execute();
+      await transaction
+        .updateTable('identity_password_reset_requests')
+        .set({ invalidated_at: now })
+        .where('user_id', '=', account.id)
+        .where('invalidated_at', 'is', null)
+        .where('id', '!=', token.password_reset_request_id)
+        .execute();
+      await transaction
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: account.id,
+          target_user_id: account.id,
+          action: 'account.password_reset',
+          result: 'success',
+          request_id: reset.requestId,
+          occurred_at: now,
+        })
+        .execute();
+      return true;
+    });
   }
 
   async onApplicationShutdown(): Promise<void> {
