@@ -19,6 +19,9 @@ import { RegistrationService } from './registration.service';
 import { ResetPasswordController } from './reset-password/reset-password.controller';
 import { ResetPasswordRateGuard } from './reset-password/reset-password-rate.guard';
 import { ResetPasswordService } from './reset-password/reset-password.service';
+import { ResendVerificationController } from './resend-verification/resend-verification.controller';
+import { ResendVerificationRateGuard } from './resend-verification/resend-verification-rate.guard';
+import { ResendVerificationService } from './resend-verification/resend-verification.service';
 import { VerifyEmailController } from './verify-email/verify-email.controller';
 import { VerifyEmailRateGuard } from './verify-email/verify-email-rate.guard';
 import { VerifyEmailService } from './verify-email/verify-email.service';
@@ -33,6 +36,7 @@ import { VerifyEmailService } from './verify-email/verify-email.service';
     PasswordResetRequestController,
     ResetPasswordController,
     VerifyEmailController,
+    ResendVerificationController,
   ],
   providers: [
     AuthenticationCapacity,
@@ -50,6 +54,8 @@ import { VerifyEmailService } from './verify-email/verify-email.service';
     ResetPasswordService,
     VerifyEmailRateGuard,
     VerifyEmailService,
+    ResendVerificationRateGuard,
+    ResendVerificationService,
   ],
 })
 export class AuthenticationModule {}

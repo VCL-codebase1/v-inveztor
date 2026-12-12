@@ -73,7 +73,13 @@ Confirmation accepts tokens tied to an active account's current verified email. 
 
 Submit the token to `POST /api/v1/auth/verify-email`. A successful request consumes the token, marks the account active with a verified email, invalidates sibling verification tokens, and writes an audit event in one PostgreSQL transaction. Unknown, expired, already used, superseded, and ineligible tokens return a generic `401`.
 
-Verification applies to pending accounts and binds tokens to the current email. Storage accepts only digests, with expiry up to 24 hours after issuance. The endpoint limits attempts by connection source and shares the authentication concurrency cap. Local tests use synthetic tokens. Production verification returns `403` by default until the token issuance and delivery flow is approved and available. Resending verification is a separate operation.
+Verification applies to pending accounts and binds tokens to the current email. Storage accepts only digests, with expiry up to 24 hours after issuance. The endpoint limits attempts by connection source and shares the authentication concurrency cap. Local tests use synthetic tokens. Production verification returns `403` by default until the token issuance and delivery flow is approved and available. Verification resend is a separate endpoint.
+
+## S1 verification resend
+
+Submit an email to `POST /api/v1/auth/resend-verification`. Eligible, unknown, and ineligible emails receive the same `202 MessageResponse` within rate limits. Each accepted request stores a correlation ID and timestamp. Only a pending, unverified account is attached as a delivery target. Intake stores no email address or verification token and leaves existing tokens and account state intact.
+
+This slice saves requests for a future delivery worker. Production resend returns `403` by default. Enable `VERIFICATION_RESEND_ENABLED=true` only after token issuance, email delivery, queue retention, and shared rate limits are approved. The worker must recheck account eligibility and the current address before issuance. The application bounds attempts by connection source and normalized email in each process.
 
 ## Branch baselines
 
