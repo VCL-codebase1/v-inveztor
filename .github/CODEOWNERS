@@ -1,3 +1,6 @@
+# Engineering review. See CONTRIBUTING.md for review and merge responsibilities.
+* @micha-tech @VCL-codebase1
+
 # Contract, release policy, and implementation boundary owners
 /contracts/ @micha-tech @VCL-codebase1
 /contracts/governance/bootstrap-release.json @micha-tech
