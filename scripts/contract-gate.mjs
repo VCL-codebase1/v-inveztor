@@ -52,6 +52,27 @@ function productionBaseline(repository) {
   return null;
 }
 
+function verifyStagedRelease(repository, sha) {
+  assert.match(repository, /^[\w.-]+\/[\w.-]+$/);
+  assert.match(sha, /^[a-f0-9]{40}$/);
+  const tree = (revision) =>
+    execFileSync('git', ['rev-parse', `${revision}^{tree}`], { encoding: 'utf8' }).trim();
+  assert.equal(tree('HEAD'), tree(sha), 'The proposed release tree differs from staging');
+
+  const endpoint = `repos/${repository}/deployments`;
+  const [deployment] = githubPages(
+    `${endpoint}?environment=staging&ref=staging&sha=${sha}&per_page=100`,
+  );
+  assert.equal(deployment?.sha, sha, 'The exact staging revision must have a deployment record');
+  const [status] = githubPages(`${endpoint}/${deployment.id}/statuses?per_page=100`);
+  assert.equal(status?.environment, 'staging', 'Unexpected staging deployment environment');
+  assert.equal(
+    status?.state,
+    'success',
+    'The exact staging deployment must pass its health checks',
+  );
+}
+
 function compare(base, candidate, output, label, target, approvals, policyRevision, expected) {
   const bytes = readGitFile(base, bundlePath);
   const before = JSON.parse(bytes);
@@ -144,13 +165,15 @@ if (process.env.GITHUB_EVENT_PATH) {
   const event = readJson(process.env.GITHUB_EVENT_PATH);
   const pr = event.pull_request;
   target = pr?.base.ref ?? process.env.GITHUB_REF_NAME;
-  assert.ok(['dev', 'main'].includes(target), 'Unexpected contract gate branch');
+  assert.ok(['dev', 'staging', 'main'].includes(target), 'Unexpected contract gate branch');
   policyRevision = pr?.base.sha ?? event.before;
-  if (pr && target === 'main') {
+  if (pr && target !== 'dev') {
+    const source = target === 'staging' ? 'dev' : 'staging';
     assert.ok(
-      pr.head.ref === 'dev' && pr.head.repo.full_name === pr.base.repo.full_name,
-      'Production release PRs must originate from this repository’s dev branch',
+      pr.head.ref === source && pr.head.repo.full_name === pr.base.repo.full_name,
+      `PRs into ${target} must originate from this repository’s ${source} branch`,
     );
+    if (target === 'main') verifyStagedRelease(process.env.GITHUB_REPOSITORY, pr.head.sha);
   }
   if (!policyRevision || /^0+$/.test(policyRevision)) {
     policyRevision = execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], {

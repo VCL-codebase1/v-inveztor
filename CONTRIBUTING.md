@@ -1,14 +1,14 @@
 # Contributing
 
-Use `dev` as the integration branch and `main` for production release PRs from `dev`. Branch from `dev` for short-lived work such as `feature/organization-memberships`, `fix/readiness-timeout`, `chore/update-tooling`, or `release/v1.1`. Write descriptive, imperative commits, for example `fix(api): bound readiness query time`.
+Use `dev` as the integration branch. Promote `dev` into `staging` for deployment and team verification. Promote the verified `staging` revision into `main` for a production release. Branch from `dev` for short-lived work such as `feature/organization-memberships`, `fix/readiness-timeout`, `chore/update-tooling`, or `release/v1.1`. Write descriptive, imperative commits, for example `fix(api): bound readiness query time`.
 
 Open a pull request with the expected behavior, scope, validation commands, and links to decisions or approved changes. Ask the affected frontend/backend reviewers to check the change. Include deployment and recovery notes for schema changes. Use the PR checklist and keep changes small enough for meaningful review.
 
 ## Review and merge ownership
 
-`@micha-tech`, the Engineering Lead and CTO, is the primary reviewer and owns the merge decision for pull requests into `dev` and release pull requests into `main`. Developers leave the merge to the engineering lead after required approvals, review threads, and CI checks are complete.
+`@micha-tech`, the Engineering Lead and CTO, is the primary reviewer and owns the merge decision for pull requests into `dev` and promotion pull requests into `staging` and `main`. Developers leave the merge to the engineering lead after required approvals, review threads, and CI checks are complete.
 
-When `@micha-tech` authors a pull request, an independent reviewer must approve it. `@VCL-codebase1` remains an eligible code owner where listed. Reviewers act from their own accounts. GitHub requires one approval for `dev` and two for `main`, including a code-owner approval where applicable.
+When `@micha-tech` authors a pull request, an independent reviewer must approve it. `@VCL-codebase1` remains an eligible code owner where listed. Reviewers act from their own accounts. GitHub requires one approval each for `dev`, `staging`, and `main`, including a code-owner approval where applicable.
 
 ## Development standards
 

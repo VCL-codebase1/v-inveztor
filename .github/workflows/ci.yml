@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, staging, main]
   push:
-    branches: [dev, main]
+    branches: [dev, staging, main]
 
 permissions:
   contents: read
@@ -158,3 +158,11 @@ jobs:
       - name: Clean up
         if: always()
         run: docker compose -f docker-compose.yml -f infrastructure/docker/compose.apps.yml down
+
+  deploy-staging:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    needs: [quality, contract, dependency-audit, integration-and-containers]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/deploy-staging.yml
