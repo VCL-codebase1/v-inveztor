@@ -21,8 +21,11 @@ flock -n 9 || { printf 'A staging deployment is already in progress.\n' >&2; exi
 if [[ ! -d "$state/source.git" ]]; then
   git init --bare "$state/source.git"
 fi
-git --git-dir="$state/source.git" fetch --no-tags "$repo_url" refs/heads/dev:refs/heads/dev
-git --git-dir="$state/source.git" merge-base --is-ancestor "$candidate" refs/heads/dev
+git --git-dir="$state/source.git" fetch --no-tags "$repo_url" refs/heads/staging:refs/heads/staging
+if [[ "$candidate" != "$(git --git-dir="$state/source.git" rev-parse refs/heads/staging)" ]]; then
+  printf 'The candidate must be the current staging branch tip.\n' >&2
+  exit 1
+fi
 
 build_context="$(mktemp -d "$state/build.XXXXXX")"
 trap 'rm -rf -- "$build_context"' EXIT

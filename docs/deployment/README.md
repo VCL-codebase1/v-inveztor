@@ -22,7 +22,7 @@ The API image carries the compiled application and pruned production dependencie
 
 ## GitHub Actions
 
-`CI` runs on pull requests targeting `dev` and `main` and pushes to both branches. GitHub jobs have read-only repository access. They use the version files and frozen lockfile.
+`CI` runs on pull requests targeting `dev`, `staging`, and `main` and pushes to those branches. CI jobs use read-only repository access. The staging deploy job uses the staging environment credentials. They use the version files and frozen lockfile.
 
 | Job                          | Gate                                                                                                                                             |
 | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -31,9 +31,11 @@ The API image carries the compiled application and pruned production dependencie
 | `dependency-audit`           | Dependency audit, Gitleaks secret scan, and CodeQL source analysis                                                                               |
 | `integration-and-containers` | Compose startup, migrations, seed, Supertest with OpenAPI conformance, image builds, Trivy scanning, k6 performance, and a homepage asset budget |
 
-Feature branches merge into `dev` after one approval and all four checks. Promote `dev` through a release PR into `main` with two approvals and the production baseline gate. Keep merge commits for releases and sync `main` into `dev` after promotion so the next release is based on the latest production branch. [API governance](../api/README.md) defines the approval process for breaking changes.
+Feature branches merge into `dev` after one approval and all four checks. Merge a promotion PR from `dev` into `staging` when the team has a candidate. A green push to `staging` deploys automatically. Hold the staging branch steady while the team verifies the application.
 
-The `staging` environment is reserved for `dev`, and `production` for `main` with a separate approval and self-approval disabled. Deployment jobs and credentials require an approved hosting target and release runbook. The current workflow builds and exercises containers on its CI runner.
+Open a release PR from `staging` into `main` after sign-off. It needs one code-owner approval, a successful staging deployment for the exact source commit, and the production contract baseline gate. Keep merge commits for promotions and sync `main` into `dev` after the release. [API governance](../api/README.md) defines the approval process for breaking changes.
+
+The GitHub `staging` environment accepts `staging` after the [cutover](../../infrastructure/hostinger/README.md#activate-the-staging-branch). The `production` environment accepts `main` with a separate deployment approval and self-approval disabled. Production deployment automation requires an approved hosting target and release configuration.
 
 ## Hostinger staging
 
