@@ -1,0 +1,18 @@
+inveztor-staging.vcglengineering.tech {
+	@probes path /api/v1/health /api/v1/health/*
+	handle @probes {
+		respond 404
+	}
+
+	@api path /api/v1 /api/v1/*
+	handle @api {
+		reverse_proxy 127.0.0.1:3041 {
+			health_uri /api/v1/health/ready
+			health_timeout 3s
+		}
+	}
+
+	handle {
+		reverse_proxy 127.0.0.1:3040
+	}
+}

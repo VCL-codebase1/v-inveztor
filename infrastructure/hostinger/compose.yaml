@@ -1,0 +1,91 @@
+name: inveztor-staging
+
+services:
+  web:
+    build:
+      context: ../..
+      dockerfile: apps/web/Dockerfile
+    restart: unless-stopped
+    environment:
+      API_BASE_URL: http://api:3001/api/v1
+    ports:
+      - '127.0.0.1:3040:3000'
+    depends_on:
+      api:
+        condition: service_healthy
+    networks: [ingress]
+
+  api:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://inveztor_app:${API_DB_PASSWORD:?Set the API database password}@postgres:5432/inveztor
+      CORS_ORIGINS: https://${STAGING_HOSTNAME:?Set the staging DNS hostname}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      LOGIN_ENABLED: ${LOGIN_ENABLED:-false}
+      REFRESH_ENABLED: ${REFRESH_ENABLED:-false}
+    ports:
+      - '127.0.0.1:3041:3001'
+    healthcheck:
+      test:
+        [
+          CMD,
+          node,
+          -e,
+          "fetch('http://127.0.0.1:3001/api/v1/health/ready').then(r=>{process.exitCode=r.ok?0:1}).catch(()=>{process.exitCode=1})",
+        ]
+      interval: 10s
+      timeout: 4s
+      start_period: 15s
+      retries: 5
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks: [ingress, data]
+
+  migrate:
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+      target: build
+    user: node
+    command:
+      [
+        sh,
+        -ec,
+        'node database/scripts/migrate.mjs up && node infrastructure/hostinger/grant-runtime.mjs',
+      ]
+    environment:
+      DATABASE_URL: postgresql://inveztor_migrator:${MIGRATOR_DB_PASSWORD:?Set the migration database password}@postgres:5432/inveztor
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks: [data]
+
+  postgres:
+    image: postgres:18.7-bookworm@sha256:e742a2668255221388004f3a42b6150a2103f5054ab3a4a93ae9e4f01e551c35
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: inveztor
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set the database bootstrap password}
+      MIGRATOR_DB_PASSWORD: ${MIGRATOR_DB_PASSWORD:?Set the migration database password}
+      API_DB_PASSWORD: ${API_DB_PASSWORD:?Set the API database password}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./postgres-init.sh:/docker-entrypoint-initdb.d/01-roles.sh:ro
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, inveztor]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    networks: [data]
+
+networks:
+  ingress:
+  data:
+    internal: true
+
+volumes:
+  postgres_data:
