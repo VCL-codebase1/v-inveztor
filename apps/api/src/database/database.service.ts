@@ -65,6 +65,12 @@ interface ApiDatabase {
     expires_at: Date;
     consumed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
+  identity_verification_resend_requests: {
+    id: string;
+    user_id: string | null;
+    request_id: string;
+    requested_at: Date;
+  };
   identity_email_verification_tokens: {
     token_digest: string;
     user_id: string;
@@ -584,6 +590,23 @@ export class DatabaseService implements OnApplicationShutdown {
         .execute();
       return true;
     });
+  }
+
+  async queueVerificationResend(id: string, email: string, requestId: string): Promise<void> {
+    // Use the same insert for every request and attach only a pending account.
+    await this.db
+      .insertInto('identity_verification_resend_requests')
+      .values(({ selectFrom }) => ({
+        id,
+        user_id: selectFrom('identity_users')
+          .select('id')
+          .where('email', '=', email)
+          .where('status', '=', 'pending_verification')
+          .where('email_verified', '=', false),
+        request_id: requestId,
+        requested_at: new Date(),
+      }))
+      .execute();
   }
 
   async onApplicationShutdown(): Promise<void> {

@@ -19,6 +19,8 @@ import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/
 import { resetPasswordAttemptsPerSource } from '../src/modules/authentication/reset-password/reset-password-rate.guard';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
+import { verificationResendsPerSource } from '../src/modules/authentication/resend-verification/resend-verification-rate.guard';
+import { verificationResendsPerEmail } from '../src/modules/authentication/resend-verification/resend-verification.service';
 import { verifyEmailAttemptsPerSource } from '../src/modules/authentication/verify-email/verify-email-rate.guard';
 
 import {
@@ -32,6 +34,7 @@ let database: Pool;
 let testDatabaseUrl: string;
 const registrationEmails: string[] = [];
 const passwordResetRequestIds: string[] = [];
+const verificationResendRequestIds: string[] = [];
 
 function registrationInput() {
   const email = `registration-${randomUUID()}@example.test`;
@@ -44,6 +47,7 @@ const loginPath = '/api/v1/auth/login';
 const refreshPath = '/api/v1/auth/refresh';
 const logoutPath = '/api/v1/auth/logout';
 const forgotPasswordPath = '/api/v1/auth/forgot-password';
+const resendVerificationPath = '/api/v1/auth/resend-verification';
 const resetPasswordPath = '/api/v1/auth/reset-password';
 
 async function startApi(url: string, mode: 'test' | 'production') {
@@ -74,6 +78,10 @@ beforeAll(async () => {
 afterAll(async () => {
   try {
     if (database) {
+      await database.query(
+        'DELETE FROM public.identity_verification_resend_requests WHERE request_id = ANY($1)',
+        [verificationResendRequestIds],
+      );
       await database.query(
         'DELETE FROM public.identity_password_reset_requests WHERE request_id = ANY($1)',
         [passwordResetRequestIds],
@@ -1425,6 +1433,168 @@ describe('Sprint 1 email verification', () => {
       expectContractResponse('verifyEmail', limited);
     } finally {
       fault.mockRestore();
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 verification resend', () => {
+  let resendApp: INestApplication;
+
+  beforeAll(async () => {
+    resendApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await resendApp?.close();
+  });
+
+  function newRequestId() {
+    const requestId = randomUUID();
+    verificationResendRequestIds.push(requestId);
+    return requestId;
+  }
+
+  function resend(email: string, requestId: string, target = resendApp) {
+    return request(target.getHttpServer())
+      .post(resendVerificationPath)
+      .set('X-Request-Id', requestId)
+      .send({ email });
+  }
+
+  async function createAccount(status: 'active' | 'suspended' | 'pending_verification') {
+    const account = registrationInput();
+    const registration = await request(resendApp.getHttpServer())
+      .post(registerPath)
+      .send(account)
+      .expect(201);
+    const { id } = registration.body.data.user;
+    await database.query(
+      'UPDATE public.identity_users SET status = $2, email_verified = $3 WHERE id = $1',
+      [id, status, status !== 'pending_verification'],
+    );
+    return { id, ...account };
+  }
+
+  test('returns the same 202 for all eligible and ineligible inputs, with one durable receipt per request', async () => {
+    const active = await createAccount('active');
+    const pending = await createAccount('pending_verification');
+    const suspended = await createAccount('suspended');
+    const unknown = registrationInput();
+    const requestId = newRequestId();
+
+    let expectedBody: unknown;
+    for (const email of [
+      active.email.toUpperCase(),
+      pending.email,
+      suspended.email,
+      unknown.email,
+    ]) {
+      const response = await resend(email, requestId)
+        .expect(202)
+        .expect('X-Request-Id', requestId)
+        .expect('Cache-Control', 'no-store');
+      expectContractResponse('resendVerification', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+      expect(response.text).not.toContain(email);
+    }
+
+    const persisted = await database.query(
+      'SELECT user_id FROM public.identity_verification_resend_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(persisted.rows).toHaveLength(4);
+    expect(persisted.rows.filter(({ user_id }) => user_id !== null)).toEqual([
+      { user_id: pending.id },
+    ]);
+  });
+
+  test('leaves a previously issued verification token usable', async () => {
+    const pending = await createAccount('pending_verification');
+    const token = randomBytes(32).toString('base64url');
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+    await database.query(
+      `INSERT INTO public.identity_email_verification_tokens
+         (token_digest, user_id, recipient_email_digest, issued_at, expires_at)
+       VALUES ($1, $2, $3, now(), now() + interval '5 minutes')`,
+      [digest(token), pending.id, digest(pending.email)],
+    );
+    expectContractResponse(
+      'resendVerification',
+      await resend(pending.email, newRequestId()).expect(202),
+    );
+    const verification = await request(resendApp.getHttpServer())
+      .post('/api/v1/auth/verify-email')
+      .send({ token })
+      .expect(200);
+    expectContractResponse('verifyEmail', verification);
+  });
+
+  test('rejects invalid payloads without recording an intake row', async () => {
+    const requestId = newRequestId();
+    for (const body of [
+      {},
+      { email: 'invalid' },
+      { email: 25 },
+      { email: 'local@example.test', extra: true },
+    ]) {
+      const response = await request(resendApp.getHttpServer())
+        .post(resendVerificationPath)
+        .set('X-Request-Id', requestId)
+        .send(body)
+        .expect(400);
+      expectContractResponse('resendVerification', response);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_verification_resend_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  test('keeps production intake disabled and returns a safe error if storage fails', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const production = await startApi(testDatabaseUrl, 'production');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'queueVerificationResend')
+      .mockRejectedValueOnce(new Error('private database error'));
+    const email = registrationInput().email;
+    try {
+      const disabled = await resend(email, newRequestId(), production).expect(403);
+      expectContractResponse('resendVerification', disabled);
+      const failed = await resend(email, newRequestId(), isolated).expect(500);
+      expectContractResponse('resendVerification', failed);
+      expect(failed.text).not.toContain('private database error');
+    } finally {
+      fault.mockRestore();
+      await Promise.all([isolated.close(), production.close()]);
+    }
+  });
+
+  test('bounds repeated requests by normalized email and connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const email = registrationInput().email;
+    try {
+      for (let attempt = 0; attempt < verificationResendsPerEmail; attempt++) {
+        const accepted = await resend(email, newRequestId(), isolated).expect(202);
+        expectContractResponse('resendVerification', accepted);
+      }
+      const repeated = await resend(email.toUpperCase(), newRequestId(), isolated).expect(429);
+      expectContractResponse('resendVerification', repeated);
+      for (
+        let attempt = verificationResendsPerEmail + 1;
+        attempt < verificationResendsPerSource;
+        attempt++
+      ) {
+        await request(isolated.getHttpServer())
+          .post(resendVerificationPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const source = await resend(registrationInput().email, newRequestId(), isolated).expect(429);
+      expectContractResponse('resendVerification', source);
+    } finally {
       await isolated.close();
     }
   });
