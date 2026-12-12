@@ -1,0 +1,289 @@
+import 'reflect-metadata';
+import assert from 'node:assert/strict';
+import { createHash, randomUUID } from 'node:crypto';
+import { verify } from '@node-rs/argon2';
+import type { INestApplication } from '@nestjs/common';
+import { Test } from '@nestjs/testing';
+import { Pool } from 'pg';
+import request from 'supertest';
+import { AppModule } from '../src/app.module';
+import { API_ENV, parseEnvironment } from '../src/config/environment';
+import { DatabaseService } from '../src/database/database.service';
+import { configureHttp } from '../src/infrastructure/security/configure-http';
+import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
+
+import {
+  expectContractResponse,
+  expectRegisteredContractRoutes,
+  expectRuntimeCoverage,
+} from './openapi-conformance';
+
+let app: INestApplication;
+let database: Pool;
+let testDatabaseUrl: string;
+const registrationEmails: string[] = [];
+
+function registrationInput() {
+  const email = `registration-${randomUUID()}@example.test`;
+  registrationEmails.push(email);
+  return { email, password: randomUUID(), firstName: 'Test', lastName: 'Developer' };
+}
+
+const registerPath = '/api/v1/auth/register';
+
+async function startApi(url: string, mode: 'test' | 'production') {
+  const config = parseEnvironment({
+    NODE_ENV: mode,
+    DATABASE_URL: url,
+    CORS_ORIGINS: 'http://localhost:3000',
+  });
+  const module = await Test.createTestingModule({ imports: [AppModule] })
+    .overrideProvider(API_ENV)
+    .useValue(config)
+    .compile();
+  const application = module.createNestApplication({ logger: false });
+  configureHttp(application, config);
+  await application.init();
+  return application;
+}
+beforeAll(async () => {
+  const url = process.env.TEST_DATABASE_URL;
+  if (!url || !new URL(url).pathname.endsWith('_test')) {
+    throw new Error('Configure TEST_DATABASE_URL with a migrated database ending in _test');
+  }
+  testDatabaseUrl = url;
+  database = new Pool({ connectionString: url });
+  app = await startApi(url, 'test');
+});
+
+afterAll(async () => {
+  try {
+    if (database) {
+      const selectUsers = '(SELECT id FROM public.identity_users WHERE email = ANY($1))';
+      await database.query(
+        `DELETE FROM public.identity_audit_events WHERE target_user_id IN ${selectUsers}`,
+        [registrationEmails],
+      );
+      await database.query(`DELETE FROM public.identity_sessions WHERE user_id IN ${selectUsers}`, [
+        registrationEmails,
+      ]);
+      await database.query('DELETE FROM public.identity_users WHERE email = ANY($1)', [
+        registrationEmails,
+      ]);
+    }
+  } finally {
+    await Promise.all([app?.close(), database?.end()]);
+  }
+});
+
+test('exposes only implemented operations registered in OpenAPI', () => {
+  expectRegisteredContractRoutes(app);
+});
+
+test('serves liveness with the approved schema, correlation and security headers', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health')
+    .set('Origin', 'http://localhost:3000')
+    .set('X-Request-Id', 'health-e2e')
+    .expect(200)
+    .expect('X-Request-Id', 'health-e2e')
+    .expect('Access-Control-Allow-Origin', 'http://localhost:3000')
+    .expect('X-Content-Type-Options', 'nosniff')
+    .expect('Cache-Control', 'no-store');
+  expectContractResponse('getHealth', response);
+  expect(response.body.meta.requestId).toBe('health-e2e');
+});
+
+test('readiness requires a reachable, migrated PostgreSQL database', async () => {
+  const response = await request(app.getHttpServer()).get('/api/v1/health/ready').expect(200);
+  expectContractResponse('getReadiness', response);
+  expect(response.body.meta.requestId).toBe(response.headers['x-request-id']);
+});
+
+test('readiness failures return a safe 503 while liveness remains available', async () => {
+  const check = jest
+    .spyOn(app.get(DatabaseService), 'checkReadiness')
+    .mockRejectedValueOnce(new Error('hidden db error'));
+  try {
+    const response = await request(app.getHttpServer())
+      .get('/api/v1/health/ready')
+      .expect(503)
+      .expect('Retry-After', '5');
+    expectContractResponse('getReadiness', response);
+    expect(response.body.error.code).toBe('SERVICE_UNAVAILABLE');
+    expect(response.text).not.toContain('hidden db error');
+    await request(app.getHttpServer()).get('/api/v1/health').expect(200);
+  } finally {
+    check.mockRestore();
+  }
+});
+
+test('rejects invalid correlation IDs and keeps CORS closed to unlisted origins', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health')
+    .set('Origin', 'https://unlisted.example')
+    .set('X-Request-Id', 'x'.repeat(129))
+    .expect(400);
+  expect(response.headers['access-control-allow-origin']).toBeUndefined();
+  expectContractResponse('getHealth', response);
+});
+
+test('returns a safe error envelope for unknown routes', async () => {
+  await request(app.getHttpServer()).get('/health').expect(404);
+  const response = await request(app.getHttpServer()).get('/api/v1/unknown').expect(404);
+  expect(response.body).toMatchObject({ success: false, error: { code: 'NOT_FOUND' } });
+});
+
+test('readiness rejects an invalid request ID using its documented 400 response', async () => {
+  const response = await request(app.getHttpServer())
+    .get('/api/v1/health/ready')
+    .set('X-Request-Id', 'x'.repeat(129))
+    .expect(400);
+  expectContractResponse('getReadiness', response);
+});
+
+test('registration uses the contracted response and persists only derived credentials', async () => {
+  const payload = registrationInput();
+  const requestId = 'registration-e2e';
+  const response = await request(app.getHttpServer())
+    .post(registerPath)
+    .set('X-Request-Id', requestId)
+    .send({ ...payload, phoneNumber: '+2348012345678' })
+    .expect(201)
+    .expect('X-Request-Id', requestId)
+    .expect('Cache-Control', 'no-store');
+  expectContractResponse('registerAccount', response);
+  expect(response.body.meta.requestId).toBe(requestId);
+  const { user, accessToken, refreshToken, expiresIn } = response.body.data;
+  expect(user).toMatchObject({
+    email: payload.email,
+    phoneNumber: '+2348012345678',
+    status: 'pending_verification',
+    emailVerified: false,
+  });
+  expect(accessToken).not.toBe(refreshToken);
+  expect(response.text).not.toContain(payload.password);
+
+  const result = await database.query<{
+    password_hash: string;
+    access_token_digest: string;
+    refresh_token_digest: string;
+    access_lifetime: number;
+    action: string;
+    request_id: string;
+  }>(
+    `SELECT u.password_hash, s.access_token_digest, s.refresh_token_digest,
+       EXTRACT(EPOCH FROM s.access_expires_at - s.created_at)::integer AS access_lifetime,
+       a.action, a.request_id
+       FROM public.identity_users u
+       JOIN public.identity_sessions s ON s.user_id = u.id
+       JOIN public.identity_audit_events a ON a.target_user_id = u.id AND a.actor_user_id = u.id
+       WHERE u.id = $1`,
+    [user.id],
+  );
+  expect(result.rows).toHaveLength(1);
+  const [stored] = result.rows;
+  assert.ok(stored);
+  expect(stored.password_hash).toMatch(/^\$argon2id\$/);
+  await expect(verify(stored.password_hash, payload.password)).resolves.toBe(true);
+  expect(stored.access_token_digest).toBe(createHash('sha256').update(accessToken).digest('hex'));
+  expect(stored.refresh_token_digest).toBe(createHash('sha256').update(refreshToken).digest('hex'));
+  expect(stored.access_lifetime).toBe(expiresIn);
+  expect(stored.action).toBe('account.registered');
+  expect(stored.request_id).toBe(requestId);
+});
+
+test('registration rejects missing, additional and invalid values', async () => {
+  const payload = registrationInput();
+  for (const invalid of [
+    { ...payload, firstName: undefined },
+    { ...payload, role: 'administrator' },
+    { ...payload, phoneNumber: null },
+    { ...payload, email: 'exämple@example.test' },
+    { ...payload, password: 'short' },
+  ]) {
+    const response = await request(app.getHttpServer())
+      .post(registerPath)
+      .send(invalid)
+      .expect(400);
+    expectContractResponse('registerAccount', response);
+  }
+  const result = await database.query('SELECT 1 FROM public.identity_users WHERE email = $1', [
+    payload.email,
+  ]);
+  expect(result.rowCount).toBe(0);
+});
+
+test('concurrent registration of the same email produces one session and audit record', async () => {
+  const payload = registrationInput();
+  const responses = await Promise.all([
+    request(app.getHttpServer()).post(registerPath).send(payload),
+    request(app.getHttpServer())
+      .post(registerPath)
+      .send({ ...payload, email: payload.email.toUpperCase() }),
+  ]);
+  expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+  for (const response of responses) expectContractResponse('registerAccount', response);
+
+  const result = await database.query(
+    `SELECT 1 FROM public.identity_users u
+     JOIN public.identity_sessions s ON s.user_id = u.id
+     JOIN public.identity_audit_events a ON a.target_user_id = u.id
+     WHERE lower(u.email) = $1`,
+    [payload.email],
+  );
+  expect(result.rowCount).toBe(1);
+});
+
+test('registration is disabled by default in production', async () => {
+  const production = await startApi(testDatabaseUrl, 'production');
+  try {
+    const response = await request(production.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(403);
+    expectContractResponse('registerAccount', response);
+  } finally {
+    await production.close();
+  }
+});
+
+test('registration returns a safe contract error on persistence failure', async () => {
+  const failure = jest
+    .spyOn(app.get(DatabaseService), 'createRegisteredAccount')
+    .mockRejectedValueOnce(new Error('private storage error'));
+  try {
+    const response = await request(app.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(500);
+    expectContractResponse('registerAccount', response);
+    expect(response.text).not.toContain('private storage error');
+  } finally {
+    failure.mockRestore();
+  }
+});
+
+test('registration limits requests from the same connection source', async () => {
+  const isolated = await startApi(testDatabaseUrl, 'test');
+  try {
+    for (let attempt = 0; attempt < registrationAttemptsPerSource; attempt++) {
+      await request(isolated.getHttpServer())
+        .post(registerPath)
+        .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+        .send({})
+        .expect(400);
+    }
+    const response = await request(isolated.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(429);
+    expectContractResponse('registerAccount', response);
+  } finally {
+    await isolated.close();
+  }
+});
+
+test('exercises the recorded runtime contract coverage', () => {
+  expectRuntimeCoverage();
+});
