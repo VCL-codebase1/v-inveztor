@@ -1,0 +1,41 @@
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { Algorithm, hash } from '@node-rs/argon2';
+
+const accessLifetimeSeconds = 10 * 60;
+const refreshLifetimeSeconds = 7 * 24 * 60 * 60;
+
+export function hashPassword(password: string | Buffer): Promise<string> {
+  return hash(password, {
+    algorithm: Algorithm.Argon2id,
+    memoryCost: 19_456,
+    timeCost: 2,
+    parallelism: 1,
+  });
+}
+
+function issueToken() {
+  const value = randomBytes(32).toString('base64url');
+  return { value, digest: createHash('sha256').update(value).digest('hex') };
+}
+
+export function issueSession(userId: string, now: Date) {
+  const access = issueToken();
+  const refresh = issueToken();
+  return {
+    record: {
+      id: randomUUID(),
+      user_id: userId,
+      access_token_digest: access.digest,
+      refresh_token_digest: refresh.digest,
+      access_expires_at: new Date(now.getTime() + accessLifetimeSeconds * 1000),
+      refresh_expires_at: new Date(now.getTime() + refreshLifetimeSeconds * 1000),
+      created_at: now,
+    },
+    credentials: {
+      accessToken: access.value,
+      refreshToken: refresh.value,
+      tokenType: 'Bearer' as const,
+      expiresIn: accessLifetimeSeconds,
+    },
+  };
+}

@@ -1,18 +1,24 @@
 import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
-import { Kysely, PostgresDialect, sql } from 'kysely';
+import { type ColumnType, Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
 import { Pool } from 'pg';
 import { API_ENV, type Environment } from '../config/environment';
 
 interface RegistrationWrite {
   user: components['schemas']['User'];
   passwordHash: string;
-  sessionId: string;
-  accessDigest: string;
-  refreshDigest: string;
-  accessExpiresAt: Date;
-  refreshExpiresAt: Date;
+  session: SessionWrite;
   requestId: string;
+}
+
+interface SessionWrite {
+  id: string;
+  user_id: string;
+  access_token_digest: string;
+  refresh_token_digest: string;
+  access_expires_at: Date;
+  refresh_expires_at: Date;
+  created_at: Date;
 }
 
 interface ApiDatabase {
@@ -26,27 +32,21 @@ interface ApiDatabase {
     password_hash: string;
     status: components['schemas']['User']['status'];
     email_verified: boolean;
-    created_at: string;
-    updated_at: string;
+    created_at: ColumnType<Date, string, string>;
+    updated_at: ColumnType<Date, string, string>;
   };
-  identity_sessions: {
-    id: string;
-    user_id: string;
-    access_token_digest: string;
-    refresh_token_digest: string;
-    access_expires_at: Date;
-    refresh_expires_at: Date;
-    created_at: string;
-  };
+  identity_sessions: SessionWrite;
   identity_audit_events: {
     actor_user_id: string;
     target_user_id: string;
     action: string;
     result: string;
     request_id: string;
-    occurred_at: string;
+    occurred_at: Date;
   };
 }
+
+const loginStatuses = ['active', 'pending_verification'] as const;
 
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
@@ -93,31 +93,85 @@ export class DatabaseService implements OnApplicationShutdown {
         .executeTakeFirst();
       if (!inserted) return false;
 
-      await transaction
-        .insertInto('identity_sessions')
-        .values({
-          id: registration.sessionId,
-          user_id: inserted.id,
-          access_token_digest: registration.accessDigest,
-          refresh_token_digest: registration.refreshDigest,
-          access_expires_at: registration.accessExpiresAt,
-          refresh_expires_at: registration.refreshExpiresAt,
-          created_at: user.createdAt,
-        })
-        .execute();
-      await transaction
-        .insertInto('identity_audit_events')
-        .values({
-          actor_user_id: inserted.id,
-          target_user_id: inserted.id,
-          action: 'account.registered',
-          result: 'success',
-          request_id: registration.requestId,
-          occurred_at: user.createdAt,
-        })
-        .execute();
+      await this.insertSession(
+        transaction,
+        registration.session,
+        'account.registered',
+        registration.requestId,
+      );
       return true;
     });
+  }
+
+  async findLoginAccount(email: string) {
+    return this.db
+      .selectFrom('identity_users')
+      .select(['id', 'password_hash as passwordHash'])
+      .where('email', '=', email)
+      .where('status', 'in', loginStatuses)
+      .executeTakeFirst();
+  }
+
+  async createLoginSession(
+    session: SessionWrite,
+    passwordHash: string,
+    requestId: string,
+  ): Promise<components['schemas']['User'] | undefined> {
+    return this.db.transaction().execute(async (transaction) => {
+      // A password reset or status change after verification must invalidate this attempt.
+      const user = await transaction
+        .selectFrom('identity_users')
+        .select([
+          'id',
+          'email',
+          'phone_number',
+          'first_name',
+          'last_name',
+          'status',
+          'email_verified',
+          'created_at',
+          'updated_at',
+        ])
+        .where('id', '=', session.user_id)
+        .where('password_hash', '=', passwordHash)
+        .where('status', 'in', loginStatuses)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!user) return undefined;
+
+      await this.insertSession(transaction, session, 'account.logged_in', requestId);
+      return {
+        id: user.id,
+        email: user.email,
+        phoneNumber: user.phone_number,
+        firstName: user.first_name,
+        lastName: user.last_name,
+        status: user.status,
+        emailVerified: user.email_verified,
+        createdAt: user.created_at.toISOString(),
+        updatedAt: user.updated_at.toISOString(),
+      };
+    });
+  }
+
+  private async insertSession(
+    transaction: Transaction<ApiDatabase>,
+    session: SessionWrite,
+    action: 'account.registered' | 'account.logged_in',
+    requestId: string,
+  ): Promise<void> {
+    await transaction.insertInto('identity_sessions').values(session).execute();
+    await transaction
+      .insertInto('identity_audit_events')
+      .values({
+        actor_user_id: session.user_id,
+        target_user_id: session.user_id,
+        action,
+        result: 'success',
+        request_id: requestId,
+        occurred_at: session.created_at,
+      })
+      .execute();
   }
 
   async onApplicationShutdown(): Promise<void> {

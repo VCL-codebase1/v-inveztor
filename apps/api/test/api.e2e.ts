@@ -10,6 +10,8 @@ import { AppModule } from '../src/app.module';
 import { API_ENV, parseEnvironment } from '../src/config/environment';
 import { DatabaseService } from '../src/database/database.service';
 import { configureHttp } from '../src/infrastructure/security/configure-http';
+import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
+import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
 import {
@@ -30,6 +32,7 @@ function registrationInput() {
 }
 
 const registerPath = '/api/v1/auth/register';
+const loginPath = '/api/v1/auth/login';
 
 async function startApi(url: string, mode: 'test' | 'production') {
   const config = parseEnvironment({
@@ -282,6 +285,194 @@ test('registration limits requests from the same connection source', async () =>
   } finally {
     await isolated.close();
   }
+});
+
+describe('Sprint 1 login', () => {
+  async function registerLoginAccount() {
+    const input = registrationInput();
+    const registration = await request(app.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    return { input, session: registration.body.data };
+  }
+
+  test('signs in with a case-insensitive email and persists an audited session', async () => {
+    const { input, session } = await registerLoginAccount();
+    const requestId = 'login-e2e';
+    const response = await request(app.getHttpServer())
+      .post(loginPath)
+      .set('X-Request-Id', requestId)
+      .send({ identifier: input.email.toUpperCase(), password: input.password })
+      .expect(200)
+      .expect('X-Request-Id', requestId)
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('login', response);
+    expect(response.body.meta.requestId).toBe(requestId);
+    const loggedIn = response.body.data;
+    expect(loggedIn.user).toEqual(session.user);
+    expect(loggedIn.accessToken).not.toBe(session.accessToken);
+    expect(loggedIn.refreshToken).not.toBe(session.refreshToken);
+    expect(response.text).not.toContain(input.password);
+
+    const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+    const result = await database.query(
+      `SELECT s.refresh_token_digest, a.action, a.result, a.request_id
+       FROM public.identity_sessions s
+       JOIN public.identity_audit_events a ON a.actor_user_id = s.user_id AND a.target_user_id = s.user_id
+       WHERE s.user_id = $1 AND s.access_token_digest = $2 AND a.request_id = $3`,
+      [session.user.id, digest(loggedIn.accessToken), requestId],
+    );
+    expect(result.rows).toEqual([
+      {
+        refresh_token_digest: digest(loggedIn.refreshToken),
+        action: 'account.logged_in',
+        result: 'success',
+        request_id: requestId,
+      },
+    ]);
+    const previous = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE access_token_digest = $1',
+      [digest(session.accessToken)],
+    );
+    expect(previous.rowCount).toBe(1);
+  });
+
+  test('uses the same 401 for wrong credentials, a missing account and disabled account states', async () => {
+    const { input, session } = await registerLoginAccount();
+    const check = (identifier: string, password: string) =>
+      request(app.getHttpServer())
+        .post(loginPath)
+        .set('X-Request-Id', 'login-rejected')
+        .send({ identifier, password })
+        .expect(401);
+    const wrong = await check(input.email, randomUUID());
+    const missing = await check(registrationInput().email, input.password);
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      session.user.id,
+    ]);
+    const suspended = await check(input.email, input.password);
+    await database.query("UPDATE public.identity_users SET status = 'closed' WHERE id = $1", [
+      session.user.id,
+    ]);
+    const closed = await check(input.email, input.password);
+    for (const response of [wrong, missing, suspended, closed]) {
+      expectContractResponse('login', response);
+      expect(response.body).toEqual(wrong.body);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1',
+      [session.user.id],
+    );
+    expect(result.rowCount).toBe(1);
+  });
+
+  test('checks credential and account state again before inserting a session', async () => {
+    const { input, session } = await registerLoginAccount();
+    const service = app.get(DatabaseService);
+    const createSession = service.createLoginSession.bind(service);
+    const change = jest
+      .spyOn(service, 'createLoginSession')
+      .mockImplementationOnce(async (...args) => {
+        await database.query(
+          "UPDATE public.identity_users SET status = 'suspended' WHERE id = $1",
+          [session.user.id],
+        );
+        return createSession(...args);
+      });
+    try {
+      const response = await request(app.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: input.email, password: input.password })
+        .expect(401);
+      expectContractResponse('login', response);
+      const result = await database.query(
+        "SELECT 1 FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'account.logged_in'",
+        [session.user.id],
+      );
+      expect(result.rowCount).toBe(0);
+    } finally {
+      change.mockRestore();
+    }
+  });
+
+  test('rejects missing, additional and non-string login fields', async () => {
+    for (const input of [
+      { identifier: 'local@example.test' },
+      { identifier: 'local@example.test', password: 42 },
+      { identifier: 'local@example.test', password: randomUUID(), extra: true },
+    ]) {
+      const response = await request(app.getHttpServer()).post(loginPath).send(input).expect(400);
+      expectContractResponse('login', response);
+    }
+  });
+
+  test('keeps login disabled by default in production', async () => {
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const response = await request(production.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: 'local@example.test', password: randomUUID() })
+        .expect(403);
+      expectContractResponse('login', response);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe contract error if credential storage is unavailable', async () => {
+    const failure = jest
+      .spyOn(app.get(DatabaseService), 'findLoginAccount')
+      .mockRejectedValueOnce(new Error('private storage error'));
+    try {
+      const response = await request(app.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: 'local@example.test', password: randomUUID() })
+        .expect(500);
+      expectContractResponse('login', response);
+      expect(response.text).not.toContain('private storage error');
+    } finally {
+      failure.mockRestore();
+    }
+  });
+
+  test('bounds retries for one normalized identifier and for the connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const identifier = registrationInput().email;
+    const password = randomUUID();
+    try {
+      for (let attempt = 0; attempt < loginAttemptsPerIdentifier; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(loginPath)
+          .send({ identifier, password })
+          .expect(401);
+      }
+      const locked = await request(isolated.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: identifier.toUpperCase(), password })
+        .expect(429);
+      expectContractResponse('login', locked);
+
+      for (
+        let attempt = loginAttemptsPerIdentifier + 1;
+        attempt < loginAttemptsPerSource;
+        attempt++
+      ) {
+        await request(isolated.getHttpServer())
+          .post(loginPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const limited = await request(isolated.getHttpServer())
+        .post(loginPath)
+        .send({ identifier: registrationInput().email, password })
+        .expect(429);
+      expectContractResponse('login', limited);
+    } finally {
+      await isolated.close();
+    }
+  });
 });
 
 test('exercises the recorded runtime contract coverage', () => {

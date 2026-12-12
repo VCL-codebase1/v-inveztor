@@ -22,6 +22,7 @@ const schema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   DATABASE_URL: databaseUrl,
   REGISTRATION_ENABLED: z.enum(['true', 'false']).optional(),
+  LOGIN_ENABLED: z.enum(['true', 'false']).optional(),
   CORS_ORIGINS: z
     .string()
     .default('')
