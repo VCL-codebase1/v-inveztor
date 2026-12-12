@@ -50,6 +50,12 @@ interface ApiDatabase {
     session_id: string;
     consumed_at: Date;
   };
+  identity_password_reset_requests: {
+    id: string;
+    user_id: string | null;
+    request_id: string;
+    requested_at: Date;
+  };
   identity_audit_events: {
     actor_user_id: string;
     target_user_id: string;
@@ -379,6 +385,23 @@ export class DatabaseService implements OnApplicationShutdown {
       );
       return 'revoked';
     });
+  }
+
+  async queuePasswordResetRequest(id: string, email: string, requestId: string): Promise<void> {
+    // Both outcomes take the same insert path. Only an eligible account gets a delivery target.
+    await this.db
+      .insertInto('identity_password_reset_requests')
+      .values(({ selectFrom }) => ({
+        id,
+        user_id: selectFrom('identity_users')
+          .select('id')
+          .where('email', '=', email)
+          .where('status', '=', 'active')
+          .where('email_verified', '=', true),
+        request_id: requestId,
+        requested_at: new Date(),
+      }))
+      .execute();
   }
 
   async onApplicationShutdown(): Promise<void> {

@@ -13,6 +13,8 @@ import { configureHttp } from '../src/infrastructure/security/configure-http';
 import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
 import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
 import { logoutAttemptsPerSource } from '../src/modules/authentication/logout/logout-rate.guard';
+import { passwordResetRequestsPerSource } from '../src/modules/authentication/password-reset-request/password-reset-request-rate.guard';
+import { passwordResetRequestsPerEmail } from '../src/modules/authentication/password-reset-request/password-reset-request.service';
 import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/refresh-rate.guard';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
@@ -26,6 +28,7 @@ let app: INestApplication;
 let database: Pool;
 let testDatabaseUrl: string;
 const registrationEmails: string[] = [];
+const passwordResetRequestIds: string[] = [];
 
 function registrationInput() {
   const email = `registration-${randomUUID()}@example.test`;
@@ -37,6 +40,7 @@ const registerPath = '/api/v1/auth/register';
 const loginPath = '/api/v1/auth/login';
 const refreshPath = '/api/v1/auth/refresh';
 const logoutPath = '/api/v1/auth/logout';
+const forgotPasswordPath = '/api/v1/auth/forgot-password';
 
 async function startApi(url: string, mode: 'test' | 'production') {
   const config = parseEnvironment({
@@ -66,6 +70,10 @@ beforeAll(async () => {
 afterAll(async () => {
   try {
     if (database) {
+      await database.query(
+        'DELETE FROM public.identity_password_reset_requests WHERE request_id = ANY($1)',
+        [passwordResetRequestIds],
+      );
       const selectUsers = '(SELECT id FROM public.identity_users WHERE email = ANY($1))';
       await database.query(
         `DELETE FROM public.identity_audit_events WHERE target_user_id IN ${selectUsers}`,
@@ -862,6 +870,169 @@ describe('Sprint 1 logout', () => {
       expectContractResponse('logout', limited);
     } finally {
       fault.mockRestore();
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 password reset requests', () => {
+  let resetApp: INestApplication;
+
+  beforeAll(async () => {
+    resetApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await resetApp?.close();
+  });
+
+  function newRequestId() {
+    const requestId = randomUUID();
+    passwordResetRequestIds.push(requestId);
+    return requestId;
+  }
+
+  function reset(email: string, requestId: string, target = resetApp) {
+    return request(target.getHttpServer())
+      .post(forgotPasswordPath)
+      .set('X-Request-Id', requestId)
+      .send({ email });
+  }
+
+  async function createAccount(status: 'active' | 'suspended' | 'pending_verification') {
+    const account = registrationInput();
+    const registration = await request(resetApp.getHttpServer())
+      .post(registerPath)
+      .send(account)
+      .expect(201);
+    const { id } = registration.body.data.user;
+    await database.query(
+      'UPDATE public.identity_users SET status = $2, email_verified = $3 WHERE id = $1',
+      [id, status, status !== 'pending_verification'],
+    );
+    return { id, ...account };
+  }
+
+  test('returns the same 202 for all eligible and ineligible inputs, with one durable receipt per request', async () => {
+    const active = await createAccount('active');
+    const pending = await createAccount('pending_verification');
+    const suspended = await createAccount('suspended');
+    const unknown = registrationInput();
+    const requestId = newRequestId();
+
+    let expectedBody: unknown;
+    for (const email of [
+      active.email.toUpperCase(),
+      pending.email,
+      suspended.email,
+      unknown.email,
+    ]) {
+      const response = await reset(email, requestId)
+        .expect(202)
+        .expect('X-Request-Id', requestId)
+        .expect('Cache-Control', 'no-store');
+      expectContractResponse('requestPasswordReset', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+      expect(response.text).not.toContain(email);
+    }
+
+    const persisted = await database.query(
+      'SELECT user_id FROM public.identity_password_reset_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(persisted.rows).toHaveLength(4);
+    expect(persisted.rows.filter(({ user_id }) => user_id !== null)).toEqual([
+      { user_id: active.id },
+    ]);
+  });
+
+  test('leaves the original password and issued session usable after a reset request', async () => {
+    const active = await createAccount('active');
+    const before = await database.query(
+      'SELECT id FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [active.id],
+    );
+    expect(before.rowCount).toBe(1);
+    const response = await reset(active.email, newRequestId()).expect(202);
+    expectContractResponse('requestPasswordReset', response);
+
+    const signedIn = await request(resetApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: active.email, password: active.password })
+      .expect(200);
+    expectContractResponse('login', signedIn);
+    const existing = await database.query(
+      'SELECT id FROM public.identity_sessions WHERE id = $1 AND revoked_at IS NULL',
+      [before.rows[0].id],
+    );
+    expect(existing.rows).toEqual(before.rows);
+  });
+
+  test('rejects invalid payloads without recording an intake row', async () => {
+    const requestId = newRequestId();
+    for (const body of [
+      {},
+      { email: 'invalid' },
+      { email: 25 },
+      { email: 'local@example.test', extra: true },
+    ]) {
+      const response = await request(resetApp.getHttpServer())
+        .post(forgotPasswordPath)
+        .set('X-Request-Id', requestId)
+        .send(body)
+        .expect(400);
+      expectContractResponse('requestPasswordReset', response);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_password_reset_requests WHERE request_id = $1',
+      [requestId],
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  test('keeps production intake disabled and returns a safe error if storage fails', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const production = await startApi(testDatabaseUrl, 'production');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'queuePasswordResetRequest')
+      .mockRejectedValueOnce(new Error('private database error'));
+    const email = registrationInput().email;
+    try {
+      const disabled = await reset(email, newRequestId(), production).expect(403);
+      expectContractResponse('requestPasswordReset', disabled);
+      const failed = await reset(email, newRequestId(), isolated).expect(500);
+      expectContractResponse('requestPasswordReset', failed);
+      expect(failed.text).not.toContain('private database error');
+    } finally {
+      fault.mockRestore();
+      await Promise.all([isolated.close(), production.close()]);
+    }
+  });
+
+  test('bounds repeated requests by normalized email and connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const email = registrationInput().email;
+    try {
+      for (let attempt = 0; attempt < passwordResetRequestsPerEmail; attempt++) {
+        const accepted = await reset(email, newRequestId(), isolated).expect(202);
+        expectContractResponse('requestPasswordReset', accepted);
+      }
+      const repeated = await reset(email.toUpperCase(), newRequestId(), isolated).expect(429);
+      expectContractResponse('requestPasswordReset', repeated);
+      for (
+        let attempt = passwordResetRequestsPerEmail + 1;
+        attempt < passwordResetRequestsPerSource;
+        attempt++
+      ) {
+        await request(isolated.getHttpServer())
+          .post(forgotPasswordPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const source = await reset(registrationInput().email, newRequestId(), isolated).expect(429);
+      expectContractResponse('requestPasswordReset', source);
+    } finally {
       await isolated.close();
     }
   });
