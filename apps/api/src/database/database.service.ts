@@ -85,12 +85,12 @@ interface RefreshWrite {
 
 interface PasswordResetWrite {
   tokenDigest: string;
-  recipientEmailDigest: string;
   userId: string;
-  email: string;
   passwordHash: string;
   requestId: string;
 }
+
+const resetRecipientEmailDigest = sql<string>`encode(sha256(convert_to(account.email, 'UTF8')), 'hex')`;
 
 const sessionStatuses = ['active', 'pending_verification'] as const;
 
@@ -431,11 +431,8 @@ export class DatabaseService implements OnApplicationShutdown {
         'token.password_reset_request_id',
       )
       .innerJoin('identity_users as account', 'account.id', 'request.user_id')
-      .select([
-        'account.id as userId',
-        'account.email',
-        'token.recipient_email_digest as recipientEmailDigest',
-      ])
+      .select('account.id as userId')
+      .where('token.recipient_email_digest', '=', resetRecipientEmailDigest)
       .where('token.token_digest', '=', tokenDigest)
       .where('token.consumed_at', 'is', null)
       .where('token.issued_at', '<=', sql<Date>`clock_timestamp()`)
@@ -450,12 +447,11 @@ export class DatabaseService implements OnApplicationShutdown {
     return this.db.transaction().execute(async (transaction) => {
       // Account-first locking serializes reset with login, refresh, logout and other resets.
       const account = await transaction
-        .selectFrom('identity_users')
-        .select('id')
-        .where('id', '=', reset.userId)
-        .where('email', '=', reset.email)
-        .where('status', '=', 'active')
-        .where('email_verified', '=', true)
+        .selectFrom('identity_users as account')
+        .select(['account.id', resetRecipientEmailDigest.as('recipientEmailDigest')])
+        .where('account.id', '=', reset.userId)
+        .where('account.status', '=', 'active')
+        .where('account.email_verified', '=', true)
         .forUpdate()
         .executeTakeFirst();
       if (!account) return false;
@@ -473,7 +469,7 @@ export class DatabaseService implements OnApplicationShutdown {
         .updateTable('identity_password_reset_tokens')
         .set({ consumed_at: now })
         .where('token_digest', '=', reset.tokenDigest)
-        .where('recipient_email_digest', '=', reset.recipientEmailDigest)
+        .where('recipient_email_digest', '=', account.recipientEmailDigest)
         .where('password_reset_request_id', 'in', requests)
         .where('consumed_at', 'is', null)
         .where('issued_at', '<=', now)

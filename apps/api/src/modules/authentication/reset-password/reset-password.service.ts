@@ -20,16 +20,12 @@ export class ResetPasswordService {
       const tokenDigest = digestToken(payload.token);
       // Reject unusable tokens before performing expensive password hashing.
       const target = await this.database.findPasswordResetTarget(tokenDigest);
-      if (!target || digestToken(target.email) !== target.recipientEmailDigest) {
-        throw new UnauthorizedException();
-      }
+      if (!target) throw new UnauthorizedException();
 
       const passwordHash = await hashPassword(payload.newPassword);
       const updated = await this.database.consumePasswordResetToken({
         tokenDigest,
-        recipientEmailDigest: target.recipientEmailDigest,
         userId: target.userId,
-        email: target.email,
         passwordHash,
         requestId,
       });
