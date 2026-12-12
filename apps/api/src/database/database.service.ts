@@ -65,6 +65,15 @@ interface ApiDatabase {
     expires_at: Date;
     consumed_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
   };
+  identity_email_verification_tokens: {
+    token_digest: string;
+    user_id: string;
+    recipient_email_digest: string;
+    issued_at: Date;
+    expires_at: Date;
+    consumed_at: Date | null;
+    invalidated_at: Date | null;
+  };
   identity_audit_events: {
     actor_user_id: string;
     target_user_id: string;
@@ -90,7 +99,7 @@ interface PasswordResetWrite {
   requestId: string;
 }
 
-const resetRecipientEmailDigest = sql<string>`encode(sha256(convert_to(account.email, 'UTF8')), 'hex')`;
+const accountEmailDigest = sql<string>`encode(sha256(convert_to(account.email, 'UTF8')), 'hex')`;
 
 const sessionStatuses = ['active', 'pending_verification'] as const;
 
@@ -432,7 +441,7 @@ export class DatabaseService implements OnApplicationShutdown {
       )
       .innerJoin('identity_users as account', 'account.id', 'request.user_id')
       .select('account.id as userId')
-      .where('token.recipient_email_digest', '=', resetRecipientEmailDigest)
+      .where('token.recipient_email_digest', '=', accountEmailDigest)
       .where('token.token_digest', '=', tokenDigest)
       .where('token.consumed_at', 'is', null)
       .where('token.issued_at', '<=', sql<Date>`clock_timestamp()`)
@@ -448,7 +457,7 @@ export class DatabaseService implements OnApplicationShutdown {
       // Account-first locking serializes reset with login, refresh, logout and other resets.
       const account = await transaction
         .selectFrom('identity_users as account')
-        .select(['account.id', resetRecipientEmailDigest.as('recipientEmailDigest')])
+        .select(['account.id', accountEmailDigest.as('recipientEmailDigest')])
         .where('account.id', '=', reset.userId)
         .where('account.status', '=', 'active')
         .where('account.email_verified', '=', true)
@@ -504,6 +513,72 @@ export class DatabaseService implements OnApplicationShutdown {
           action: 'account.password_reset',
           result: 'success',
           request_id: reset.requestId,
+          occurred_at: now,
+        })
+        .execute();
+      return true;
+    });
+  }
+
+  async consumeEmailVerificationToken(tokenDigest: string, requestId: string): Promise<boolean> {
+    return this.db.transaction().execute(async (transaction) => {
+      const candidate = await transaction
+        .selectFrom('identity_email_verification_tokens')
+        .select('user_id')
+        .where('token_digest', '=', tokenDigest)
+        .where('consumed_at', 'is', null)
+        .where('invalidated_at', 'is', null)
+        .executeTakeFirst();
+      if (!candidate) return false;
+
+      // Account-first locking also serializes completion with password reset and session changes.
+      const account = await transaction
+        .selectFrom('identity_users as account')
+        .select(['account.id', accountEmailDigest.as('recipientEmailDigest')])
+        .where('account.id', '=', candidate.user_id)
+        .where('account.status', '=', 'pending_verification')
+        .where('account.email_verified', '=', false)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!account) return false;
+
+      const { now } = await transaction
+        .selectNoFrom(sql<Date>`clock_timestamp()`.as('now'))
+        .executeTakeFirstOrThrow();
+      const consumed = await transaction
+        .updateTable('identity_email_verification_tokens')
+        .set({ consumed_at: now })
+        .where('token_digest', '=', tokenDigest)
+        .where('user_id', '=', account.id)
+        .where('recipient_email_digest', '=', account.recipientEmailDigest)
+        .where('consumed_at', 'is', null)
+        .where('invalidated_at', 'is', null)
+        .where('issued_at', '<=', now)
+        .where('expires_at', '>', now)
+        .returning('token_digest')
+        .executeTakeFirst();
+      if (!consumed) return false;
+
+      await transaction
+        .updateTable('identity_users')
+        .set({ email_verified: true, status: 'active', updated_at: now.toISOString() })
+        .where('id', '=', account.id)
+        .execute();
+      await transaction
+        .updateTable('identity_email_verification_tokens')
+        .set({ invalidated_at: now })
+        .where('user_id', '=', account.id)
+        .where('consumed_at', 'is', null)
+        .where('invalidated_at', 'is', null)
+        .execute();
+      await transaction
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: account.id,
+          target_user_id: account.id,
+          action: 'account.email_verified',
+          result: 'success',
+          request_id: requestId,
           occurred_at: now,
         })
         .execute();

@@ -19,6 +19,8 @@ import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/
 import { resetPasswordAttemptsPerSource } from '../src/modules/authentication/reset-password/reset-password-rate.guard';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
+import { verifyEmailAttemptsPerSource } from '../src/modules/authentication/verify-email/verify-email-rate.guard';
+
 import {
   expectContractResponse,
   expectRegisteredContractRoutes,
@@ -1255,6 +1257,172 @@ describe('Sprint 1 password reset confirmation', () => {
         .send({ token: randomUUID(), newPassword: randomUUID() })
         .expect(429);
       expectContractResponse('resetPassword', limited);
+    } finally {
+      fault.mockRestore();
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 email verification', () => {
+  let verificationApp: INestApplication;
+  const path = '/api/v1/auth/verify-email';
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  beforeAll(async () => {
+    verificationApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await verificationApp?.close();
+  });
+
+  async function register() {
+    const payload = registrationInput();
+    const registration = await request(verificationApp.getHttpServer())
+      .post(registerPath)
+      .send(payload)
+      .expect(201);
+    return { ...payload, id: registration.body.data.user.id };
+  }
+
+  async function issue(user: { id: string; email: string }, expired = false) {
+    const token = randomBytes(32).toString('base64url');
+    await database.query(
+      `INSERT INTO public.identity_email_verification_tokens
+        (token_digest, user_id, recipient_email_digest, issued_at, expires_at)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [
+        digest(token),
+        user.id,
+        digest(user.email),
+        new Date(Date.now() - 60_000),
+        new Date(Date.now() + (expired ? -1000 : 300_000)),
+      ],
+    );
+    return token;
+  }
+
+  function verifyToken(token: string, requestId = 'verify-email-e2e') {
+    return request(verificationApp.getHttpServer())
+      .post(path)
+      .set('X-Request-Id', requestId)
+      .send({ token });
+  }
+
+  test('consumes a token once, activates the account and retires sibling tokens', async () => {
+    const user = await register();
+    const token = await issue(user);
+    const sibling = await issue(user);
+    const responses = await Promise.all([
+      verifyToken(token, 'verify-email-race-a'),
+      verifyToken(token, 'verify-email-race-b'),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([200, 401]);
+    for (const response of responses) expectContractResponse('verifyEmail', response);
+    const issued = responses.find(({ status }) => status === 200);
+    assert.ok(issued);
+    expect(issued.body.meta.requestId).toBe(issued.headers['x-request-id']);
+    expect(issued.headers['cache-control']).toBe('no-store');
+    expect(issued.text).not.toContain(token);
+    expectContractResponse('verifyEmail', await verifyToken(sibling).expect(401));
+
+    const account = await database.query(
+      'SELECT status, email_verified FROM public.identity_users WHERE id = $1',
+      [user.id],
+    );
+    expect(account.rows).toEqual([{ status: 'active', email_verified: true }]);
+    const tokens = await database.query(
+      `SELECT token_digest, consumed_at IS NOT NULL AS consumed, invalidated_at IS NOT NULL AS invalidated
+       FROM public.identity_email_verification_tokens WHERE user_id = $1`,
+      [user.id],
+    );
+    expect(tokens.rows).toEqual(
+      expect.arrayContaining([
+        { token_digest: digest(token), consumed: true, invalidated: false },
+        { token_digest: digest(sibling), consumed: false, invalidated: true },
+      ]),
+    );
+    expect(tokens.rowCount).toBe(2);
+    const audit = await database.query(
+      'SELECT action, request_id FROM public.identity_audit_events WHERE target_user_id = $1 AND actor_user_id = $1 AND action = $2',
+      [user.id, 'account.email_verified'],
+    );
+    expect(audit.rows).toEqual([
+      { action: 'account.email_verified', request_id: issued.headers['x-request-id'] },
+    ]);
+  });
+
+  test('gives unknown, expired, changed-recipient and suspended cases the same 401', async () => {
+    const user = await register();
+    const expired = await issue(user, true);
+    const changed = await issue(user);
+    const suspended = await register();
+    const ineligible = await issue(suspended);
+    await database.query('UPDATE public.identity_users SET email = $2 WHERE id = $1', [
+      user.id,
+      registrationInput().email,
+    ]);
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      suspended.id,
+    ]);
+    let expectedBody: unknown;
+    for (const token of [randomUUID(), expired, changed, ineligible]) {
+      const response = await verifyToken(token).expect(401);
+      expectContractResponse('verifyEmail', response);
+      expectedBody ??= response.body;
+      expect(response.body).toEqual(expectedBody);
+    }
+    const result = await database.query(
+      'SELECT 1 FROM public.identity_email_verification_tokens WHERE user_id = ANY($1) AND consumed_at IS NOT NULL',
+      [[user.id, suspended.id]],
+    );
+    expect(result.rowCount).toBe(0);
+  });
+
+  test('rejects malformed input and disables verification in production by default', async () => {
+    for (const body of [{}, { token: 4 }, { token: randomUUID(), extra: true }]) {
+      const response = await request(verificationApp.getHttpServer())
+        .post(path)
+        .send(body)
+        .expect(400);
+      expectContractResponse('verifyEmail', response);
+    }
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const response = await request(production.getHttpServer())
+        .post(path)
+        .send({ token: randomUUID() })
+        .expect(403);
+      expectContractResponse('verifyEmail', response);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe storage error and bounds attempts by source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    const fault = jest
+      .spyOn(isolated.get(DatabaseService), 'consumeEmailVerificationToken')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const failure = await request(isolated.getHttpServer())
+        .post(path)
+        .send({ token: randomUUID() })
+        .expect(500);
+      expectContractResponse('verifyEmail', failure);
+      expect(failure.text).not.toContain('private database error');
+      for (let attempt = 1; attempt < verifyEmailAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(path)
+          .set('X-Forwarded-For', `192.0.2.${attempt}`)
+          .send({})
+          .expect(400);
+      }
+      const limited = await request(isolated.getHttpServer())
+        .post(path)
+        .send({ token: randomUUID() })
+        .expect(429);
+      expectContractResponse('verifyEmail', limited);
     } finally {
       fault.mockRestore();
       await isolated.close();
