@@ -26,6 +26,7 @@ const schema = z.object({
   REFRESH_ENABLED: z.enum(['true', 'false']).optional(),
   PASSWORD_RESET_REQUEST_ENABLED: z.enum(['true', 'false']).optional(),
   PASSWORD_RESET_ENABLED: z.enum(['true', 'false']).optional(),
+  EMAIL_VERIFICATION_ENABLED: z.enum(['true', 'false']).optional(),
   CORS_ORIGINS: z
     .string()
     .default('')

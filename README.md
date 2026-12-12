@@ -1,6 +1,6 @@
 # V-Inveztor
 
-V-Inveztor is VethanCon Technologies' financing marketplace. This workspace provides the web shell, API bootstrap, PostgreSQL lifecycle, and the approved V1 API contract. The API serves liveness and readiness, and supports Sprint 1 account registration, login, session refresh, logout, and password reset intake and confirmation in local development. The contract keeps all 72 operations available for implementation planning and client generation.
+V-Inveztor is VethanCon Technologies' financing marketplace. This workspace provides the web shell, API bootstrap, PostgreSQL lifecycle, and the approved V1 API contract. The API serves liveness and readiness, and supports Sprint 1 account registration, login, session refresh, logout, password reset intake and confirmation, and email verification in local development. The contract keeps all 72 operations available for implementation planning and client generation.
 
 ## Prerequisites
 

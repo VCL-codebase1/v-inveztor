@@ -31,7 +31,7 @@ Backend developers run `pnpm dev:api` with the [local database setup](../../READ
 3. Add executable Supertest cases for implemented operations and update the runtime coverage inventory in the same change. Validate status, content type and body against the operation’s actual OpenAPI response. Exercise request validation, required fields, unsuccessful responses, and resource-level authentication and authorization where applicable.
 4. Review the CI contract summary and download its structural diff for component changes. Identify compatibility in the PR description and describe behavior, authorization, or other changes that automated tooling cannot infer. A change with no contract impact leaves the source and artifacts clean.
 
-The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration, login, session refresh, logout, password reset intake, and password reset confirmation. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
+The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration, login, session refresh, logout, password reset intake and confirmation, and email verification. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
 
 ## S1 registration
 
@@ -68,6 +68,12 @@ The database records are durable intake for a future delivery worker. This slice
 Submit the reset token and `newPassword` to `POST /api/v1/auth/reset-password`. The endpoint consumes a valid token, stores the new Argon2id password hash, revokes the account's existing sessions, invalidates its other pending reset requests, and records an audit event in one PostgreSQL transaction. Unknown, expired, used, superseded, and ineligible tokens receive the same `401`.
 
 Confirmation accepts tokens tied to an active account's current verified email. Storage accepts only token and recipient email digests and limits expiry to 30 minutes after issuance. A future delivery worker must recheck the account and request under the account lock, generate an opaque high-entropy token, and persist its digest before delivery. Local tests seed synthetic token records directly. Production confirmation returns `403` by default. Enable `PASSWORD_RESET_ENABLED=true` after the identity release review covers delivery, the full token lifecycle, retention, and shared rate limits.
+
+## S1 email verification
+
+Submit the token to `POST /api/v1/auth/verify-email`. A successful request consumes the token, marks the account active with a verified email, invalidates sibling verification tokens, and writes an audit event in one PostgreSQL transaction. Unknown, expired, already used, superseded, and ineligible tokens return a generic `401`.
+
+Verification applies to pending accounts and binds tokens to the current email. Storage accepts only digests, with expiry up to 24 hours after issuance. The endpoint limits attempts by connection source and shares the authentication concurrency cap. Local tests use synthetic tokens. Production verification returns `403` by default until the token issuance and delivery flow is approved and available. Resending verification is a separate operation.
 
 ## Branch baselines
 
