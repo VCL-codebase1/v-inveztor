@@ -85,6 +85,8 @@ This slice saves requests for a future delivery worker. Production resend return
 
 Send `GET /api/v1/users/me` with the current access token as a Bearer credential. The API derives the account from the validated session and returns only the fields defined by `UserResponse`. Active and pending-verification accounts can read their own profiles. Missing, invalid, expired, rotated, or revoked access tokens return `401` with a Bearer challenge. An otherwise valid token for a suspended or closed account returns `403`. The endpoint limits attempts by connection source and shares the authentication concurrency cap.
 
+Send `PATCH /api/v1/users/me` with a Bearer access token and a JSON body containing at least one of `firstName`, `lastName`, or `phoneNumber`. Omitted fields retain their values. Send `"phoneNumber": null` to clear the phone number. The update applies to the account identified by the session, and the database commits the profile and its audit event together. The audit event records the account and request ID without including edited field values.
+
 ## Branch baselines
 
 | Workflow event                                      | Baseline                                                                                                                   |

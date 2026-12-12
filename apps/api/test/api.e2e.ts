@@ -10,7 +10,7 @@ import { AppModule } from '../src/app.module';
 import { API_ENV, parseEnvironment } from '../src/config/environment';
 import { DatabaseService } from '../src/database/database.service';
 import { configureHttp } from '../src/infrastructure/security/configure-http';
-import { accessSessionAttemptsPerSource } from '../src/modules/authentication/access-session.guard';
+import { accessSessionAttemptsPerSource } from '../src/modules/authentication/access-session-rate.guard';
 import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
 import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
 import { logoutAttemptsPerSource } from '../src/modules/authentication/logout/logout-rate.guard';
@@ -1727,6 +1727,191 @@ describe('Sprint 1 current user profile', () => {
           .expect(401);
       }
       expectContractResponse('getCurrentUser', await profile(isolated).expect(429));
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 update current user profile', () => {
+  const path = '/api/v1/users/me';
+  let profileApp: INestApplication;
+
+  beforeAll(async () => {
+    profileApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await profileApp?.close();
+  });
+
+  async function register() {
+    const response = await request(profileApp.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(201);
+    return response.body.data;
+  }
+
+  function patchProfile(accessToken: string, application = profileApp) {
+    return request(application.getHttpServer())
+      .patch(path)
+      .set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('updates only the session owner, preserves omitted fields and writes correlated audit events', async () => {
+    const { user, accessToken } = await register();
+    const other = await register();
+    const changed = { firstName: 'Ọlá', phoneNumber: '+2348012345678' };
+    const response = await patchProfile(accessToken)
+      .query({ userId: other.user.id })
+      .set('X-Request-Id', 'profile-write-test')
+      .send(changed)
+      .expect(200)
+      .expect('X-Request-Id', 'profile-write-test')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('updateCurrentUser', response);
+    expect(response.body).toEqual({
+      success: true,
+      data: { ...user, ...changed, updatedAt: response.body.data.updatedAt },
+      meta: { requestId: 'profile-write-test' },
+    });
+    expect(Date.parse(response.body.data.updatedAt)).toBeGreaterThan(Date.parse(user.updatedAt));
+
+    const cleared = await patchProfile(accessToken).send({ phoneNumber: null }).expect(200);
+    expectContractResponse('updateCurrentUser', cleared);
+    expect(cleared.body.data).toMatchObject({ firstName: changed.firstName, phoneNumber: null });
+
+    const readProfile = (token: string) =>
+      request(profileApp.getHttpServer())
+        .get(path)
+        .set('Authorization', `Bearer ${token}`)
+        .expect(200);
+    expect((await readProfile(accessToken)).body.data).toEqual(cleared.body.data);
+    expect((await readProfile(other.accessToken)).body.data).toEqual(other.user);
+
+    const audit = await database.query(
+      `SELECT actor_user_id, target_user_id, action, result, request_id
+       FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'user.profile_updated'
+       ORDER BY id`,
+      [user.id],
+    );
+    expect(audit.rows).toEqual(
+      ['profile-write-test', cleared.body.meta.requestId].map((requestId) => ({
+        actor_user_id: user.id,
+        target_user_id: user.id,
+        action: 'user.profile_updated',
+        result: 'success',
+        request_id: requestId,
+      })),
+    );
+  });
+
+  test('rejects invalid and non-editable input without persisting profile or audit changes', async () => {
+    const { user, accessToken } = await register();
+    for (const body of [
+      {},
+      [],
+      { firstName: '' },
+      { lastName: 'a'.repeat(101) },
+      { firstName: null },
+      { phoneNumber: 100 },
+      { firstName: 'Changed', email: 'alternate@example.test' },
+      { lastName: 'Changed', status: 'active', emailVerified: true },
+      '{"firstName":"Changed","__proto__":{"status":"active"}}',
+    ]) {
+      const response = await patchProfile(accessToken).type('json').send(body).expect(400);
+      expectContractResponse('updateCurrentUser', response);
+    }
+    const nonJson = await patchProfile(accessToken)
+      .type('form')
+      .send({ firstName: 'Changed' })
+      .expect(400);
+    expectContractResponse('updateCurrentUser', nonJson);
+    const invalidText = await patchProfile(accessToken)
+      .send({ firstName: 'Invalid\u0000name' })
+      .expect(422);
+    expectContractResponse('updateCurrentUser', invalidText);
+
+    const response = await request(profileApp.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(response.body.data).toEqual(user);
+    const audit = await database.query(
+      "SELECT id FROM public.identity_audit_events WHERE target_user_id = $1 AND action = 'user.profile_updated'",
+      [user.id],
+    );
+    expect(audit.rowCount).toBe(0);
+  });
+
+  test('accepts a 100-code-point name and preserves disjoint concurrent updates', async () => {
+    const { accessToken } = await register();
+    const firstName = '🙂'.repeat(100);
+    const writes = await Promise.all([
+      patchProfile(accessToken).send({ firstName }).expect(200),
+      patchProfile(accessToken).send({ lastName: 'Concurrent' }).expect(200),
+    ]);
+    for (const response of writes) expectContractResponse('updateCurrentUser', response);
+    const current = await request(profileApp.getHttpServer())
+      .get(path)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(200);
+    expect(current.body.data).toMatchObject({ firstName, lastName: 'Concurrent' });
+  });
+
+  test('rejects missing and invalid credentials and authorizes only eligible accounts', async () => {
+    const { user, accessToken, refreshToken } = await register();
+    const changes = { firstName: 'Rejected' };
+    const missing = await request(profileApp.getHttpServer())
+      .patch(path)
+      .send(changes)
+      .expect(401)
+      .expect('WWW-Authenticate', 'Bearer');
+    expectContractResponse('updateCurrentUser', missing);
+
+    const rejected = await patchProfile(refreshToken).send(changes).expect(401);
+    expectContractResponse('updateCurrentUser', rejected);
+    await database.query("UPDATE public.identity_users SET status = 'closed' WHERE id = $1", [
+      user.id,
+    ]);
+    const forbidden = await patchProfile(accessToken).send(changes).expect(403);
+    expectContractResponse('updateCurrentUser', forbidden);
+  });
+
+  test('rejects an access token after logout', async () => {
+    const { accessToken } = await register();
+    await request(profileApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `Bearer ${accessToken}`)
+      .expect(204);
+    const rejected = await patchProfile(accessToken).send({ lastName: 'Rejected' }).expect(401);
+    expectContractResponse('updateCurrentUser', rejected);
+  });
+
+  test('returns a safe error when the profile update fails', async () => {
+    const { accessToken } = await register();
+    const update = jest
+      .spyOn(profileApp.get(DatabaseService), 'updateAccessSessionUser')
+      .mockRejectedValueOnce(new Error('private profile diagnostic'));
+    try {
+      const response = await patchProfile(accessToken).send({ firstName: 'Rejected' }).expect(500);
+      expectContractResponse('updateCurrentUser', response);
+      expect(response.text).not.toContain('private profile diagnostic');
+    } finally {
+      update.mockRestore();
+    }
+  });
+
+  test('shares the connection-source rate limit between profile reads and writes', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    try {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt += 1) {
+        await request(isolated.getHttpServer()).get(path).expect(401);
+      }
+      const rejected = await patchProfile('invalid', isolated)
+        .send({ firstName: 'Rejected' })
+        .expect(429);
+      expectContractResponse('updateCurrentUser', rejected);
     } finally {
       await isolated.close();
     }

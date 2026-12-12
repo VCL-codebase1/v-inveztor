@@ -9,5 +9,6 @@
   "requestPasswordReset": [202, 400, 403, 429, 500],
   "resendVerification": [202, 400, 403, 429, 500],
   "resetPassword": [200, 400, 401, 403, 429, 500],
+  "updateCurrentUser": [200, 400, 401, 403, 422, 429, 500],
   "verifyEmail": [200, 400, 401, 403, 429, 500]
 }

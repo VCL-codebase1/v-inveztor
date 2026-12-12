@@ -285,7 +285,7 @@ export class DatabaseService implements OnApplicationShutdown {
           .where('id', '=', session.id)
           .execute();
         // Finish the transaction before the HTTP layer rejects the replay.
-        await this.recordSessionEvent(
+        await this.recordIdentityEvent(
           transaction,
           user.id,
           rotation.requestId,
@@ -320,7 +320,7 @@ export class DatabaseService implements OnApplicationShutdown {
         })
         .where('id', '=', session.id)
         .execute();
-      await this.recordSessionEvent(
+      await this.recordIdentityEvent(
         transaction,
         user.id,
         rotation.requestId,
@@ -349,12 +349,16 @@ export class DatabaseService implements OnApplicationShutdown {
     );
   }
 
-  private async recordSessionEvent(
+  private async recordIdentityEvent(
     transaction: Transaction<ApiDatabase>,
     userId: string,
     requestId: string,
     now: Date,
-    action: 'session.refreshed' | 'session.refresh_reused' | 'session.logged_out',
+    action:
+      | 'session.refreshed'
+      | 'session.refresh_reused'
+      | 'session.logged_out'
+      | 'user.profile_updated',
     result: 'revoked' | 'success',
   ): Promise<void> {
     await transaction
@@ -401,32 +405,9 @@ export class DatabaseService implements OnApplicationShutdown {
     requestId: string,
   ): Promise<'revoked' | 'forbidden' | 'unauthorized'> {
     return this.db.transaction().execute(async (transaction) => {
-      const candidate = await transaction
-        .selectFrom('identity_sessions')
-        .select(['id', 'user_id'])
-        .where('access_token_digest', '=', accessDigest)
-        .executeTakeFirst();
-      if (!candidate) return 'unauthorized';
-
-      // Use the same lock order as refresh and recheck the digest after taking the locks.
-      const user = await transaction
-        .selectFrom('identity_users')
-        .select(['id', 'status'])
-        .where('id', '=', candidate.user_id)
-        .forUpdate()
-        .executeTakeFirst();
-      if (!user) return 'unauthorized';
-
-      const session = await transaction
-        .selectFrom('identity_sessions')
-        .select(['id', 'access_expires_at', 'revoked_at'])
-        .where('id', '=', candidate.id)
-        .where('user_id', '=', user.id)
-        .where('access_token_digest', '=', accessDigest)
-        .forUpdate()
-        .executeTakeFirst();
-      const now = new Date();
-      if (!session || session.revoked_at || session.access_expires_at <= now) return 'unauthorized';
+      const locked = await this.lockAccessSession(transaction, accessDigest);
+      if (!locked) return 'unauthorized';
+      const { user, session, now } = locked;
       if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden';
 
       await transaction
@@ -434,7 +415,7 @@ export class DatabaseService implements OnApplicationShutdown {
         .set({ revoked_at: now })
         .where('id', '=', session.id)
         .execute();
-      await this.recordSessionEvent(
+      await this.recordIdentityEvent(
         transaction,
         user.id,
         requestId,
@@ -444,6 +425,81 @@ export class DatabaseService implements OnApplicationShutdown {
       );
       return 'revoked';
     });
+  }
+
+  async updateAccessSessionUser(
+    accessDigest: string,
+    changes: components['schemas']['UpdateUserRequest'],
+    requestId: string,
+  ): Promise<components['schemas']['User'] | 'unauthorized' | 'forbidden'> {
+    return this.db.transaction().execute(async (transaction) => {
+      const locked = await this.lockAccessSession(transaction, accessDigest);
+      if (!locked) return 'unauthorized';
+      const { user, now } = locked;
+      if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden';
+
+      const updated = await transaction
+        .updateTable('identity_users')
+        .set({
+          first_name: changes.firstName,
+          last_name: changes.lastName,
+          phone_number: changes.phoneNumber,
+          updated_at: now.toISOString(),
+        })
+        .where('id', '=', user.id)
+        .returning([
+          'id',
+          'email',
+          'phone_number',
+          'first_name',
+          'last_name',
+          'status',
+          'email_verified',
+          'created_at',
+          'updated_at',
+        ])
+        .executeTakeFirstOrThrow();
+
+      await this.recordIdentityEvent(
+        transaction,
+        user.id,
+        requestId,
+        now,
+        'user.profile_updated',
+        'success',
+      );
+      return contractUser(updated);
+    });
+  }
+
+  private async lockAccessSession(transaction: Transaction<ApiDatabase>, accessDigest: string) {
+    const candidate = await transaction
+      .selectFrom('identity_sessions')
+      .select(['id', 'user_id'])
+      .where('access_token_digest', '=', accessDigest)
+      .executeTakeFirst();
+    if (!candidate) return undefined;
+
+    // Use the same lock order as refresh and recheck the digest after taking the locks.
+    const user = await transaction
+      .selectFrom('identity_users')
+      .select(['id', 'status'])
+      .where('id', '=', candidate.user_id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!user) return undefined;
+
+    const session = await transaction
+      .selectFrom('identity_sessions')
+      .select(['id', 'access_expires_at', 'revoked_at'])
+      .where('id', '=', candidate.id)
+      .where('user_id', '=', user.id)
+      .where('access_token_digest', '=', accessDigest)
+      .forUpdate()
+      .executeTakeFirst();
+    const now = new Date();
+    if (!session || session.revoked_at || session.access_expires_at <= now) return undefined;
+    return { user, session, now };
   }
 
   async queuePasswordResetRequest(id: string, email: string, requestId: string): Promise<void> {
