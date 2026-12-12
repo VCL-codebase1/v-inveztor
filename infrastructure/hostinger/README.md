@@ -5,7 +5,7 @@ Caddy terminates HTTPS on ports 80 and 443. It forwards `/api/v1/*` to NestJS an
 ## First deployment
 
 1. Verify the VPS SSH host key with the hosting console. Confirm the operating system, Docker Engine and Compose v2, and any services already listening on ports 80 and 443.
-2. Point the chosen staging hostname to the VPS with a DNS A record. Allow inbound 80 and 443 for Caddy. Restrict SSH to the deployment team through the VPS firewall or approved access path.
+2. In the DNS zone for `vcglengineering.tech`, add an A record named `inveztor-staging` pointing to `76.13.62.161`. Verify that `inveztor-staging.vcglengineering.tech` resolves. If this VPS already serves other sites on ports 80 and 443, route the staging hostname through the existing reverse proxy and keep the application upstreams private. Use the bundled Caddy ingress only when those ports are available. Restrict SSH to the deployment team through the VPS firewall or approved access path.
 3. Check out the approved staging revision on the VPS. Copy `staging.env.example` to a deployment directory outside the checkout and restrict it to the deployment account. Set the staging hostname and three distinct passwords. Use URL-safe passwords for Compose interpolation, for example hex generated with `openssl rand -hex 32`. The initialization script uses these values when PostgreSQL initializes a fresh volume. Rotate existing role passwords in PostgreSQL before changing the corresponding service credentials.
 4. From the repository root, validate the Compose model, build the release, and check the services. Keep the revision and deployment evidence in the API register.
 
