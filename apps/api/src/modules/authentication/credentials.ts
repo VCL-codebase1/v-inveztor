@@ -17,6 +17,11 @@ export function digestToken(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+export function accessTokenDigest(authorization: string | undefined): string | undefined {
+  const token = /^Bearer +([A-Za-z0-9_-]{43})$/i.exec(authorization ?? '')?.[1];
+  return token && digestToken(token);
+}
+
 export function issueToken() {
   const value = randomBytes(32).toString('base64url');
   return { value, digest: digestToken(value) };

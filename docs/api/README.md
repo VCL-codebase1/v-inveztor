@@ -81,6 +81,10 @@ Submit an email to `POST /api/v1/auth/resend-verification`. Eligible, unknown, a
 
 This slice saves requests for a future delivery worker. Production resend returns `403` by default. Enable `VERIFICATION_RESEND_ENABLED=true` only after token issuance, email delivery, queue retention, and shared rate limits are approved. The worker must recheck account eligibility and the current address before issuance. The application bounds attempts by connection source and normalized email in each process.
 
+## S1 current user profile
+
+Send `GET /api/v1/users/me` with the current access token as a Bearer credential. The API derives the account from the validated session and returns only the fields defined by `UserResponse`. Active and pending-verification accounts can read their own profiles. Missing, invalid, expired, rotated, or revoked access tokens return `401` with a Bearer challenge. An otherwise valid token for a suspended or closed account returns `403`. The endpoint limits attempts by connection source and shares the authentication concurrency cap.
+
 ## Branch baselines
 
 | Workflow event                                      | Baseline                                                                                                                   |

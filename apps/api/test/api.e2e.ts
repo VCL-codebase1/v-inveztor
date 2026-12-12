@@ -10,6 +10,7 @@ import { AppModule } from '../src/app.module';
 import { API_ENV, parseEnvironment } from '../src/config/environment';
 import { DatabaseService } from '../src/database/database.service';
 import { configureHttp } from '../src/infrastructure/security/configure-http';
+import { accessSessionAttemptsPerSource } from '../src/modules/authentication/access-session.guard';
 import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
 import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
 import { logoutAttemptsPerSource } from '../src/modules/authentication/logout/logout-rate.guard';
@@ -1594,6 +1595,138 @@ describe('Sprint 1 verification resend', () => {
       }
       const source = await resend(registrationInput().email, newRequestId(), isolated).expect(429);
       expectContractResponse('resendVerification', source);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 current user profile', () => {
+  let profileApp: INestApplication;
+
+  beforeAll(async () => {
+    profileApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await profileApp?.close();
+  });
+
+  async function register() {
+    const response = await request(profileApp.getHttpServer())
+      .post(registerPath)
+      .send(registrationInput())
+      .expect(201);
+    return response.body.data;
+  }
+
+  function profile(application = profileApp) {
+    return request(application.getHttpServer()).get('/api/v1/users/me');
+  }
+
+  function authenticatedProfile(accessToken: string) {
+    return profile().set('Authorization', `Bearer ${accessToken}`);
+  }
+
+  test('returns only the current account even if a different account is supplied', async () => {
+    const current = await register();
+    const other = await register();
+    const response = await authenticatedProfile(current.accessToken)
+      .query({ userId: other.user.id })
+      .set('X-Request-Id', 'profile-e2e')
+      .expect(200)
+      .expect('X-Request-Id', 'profile-e2e')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('getCurrentUser', response);
+    expect(response.body).toEqual({
+      success: true,
+      data: current.user,
+      meta: { requestId: 'profile-e2e' },
+    });
+  });
+
+  test('returns the same Bearer challenge for missing, malformed, unknown and refresh credentials', async () => {
+    const { refreshToken } = await register();
+    const headers = [
+      undefined,
+      'Basic Zm9vOmJhcg==',
+      'Bearer malformed',
+      `Bearer ${randomBytes(32).toString('base64url')}`,
+      `Bearer ${refreshToken}`,
+    ];
+    let errorBody: unknown;
+    for (const authorization of headers) {
+      const operation = profile().set('X-Request-Id', 'profile-unauthorized');
+      if (authorization) operation.set('Authorization', authorization);
+      const response = await operation.expect(401).expect('WWW-Authenticate', 'Bearer');
+      expectContractResponse('getCurrentUser', response);
+      errorBody ??= response.body;
+      expect(response.body).toEqual(errorBody);
+    }
+  });
+
+  test('rejects expired, superseded and revoked access credentials', async () => {
+    const current = await register();
+    await database.query(
+      `UPDATE public.identity_sessions
+       SET created_at = now() - interval '1 hour', access_expires_at = now() - interval '1 second'
+       WHERE access_token_digest = $1`,
+      [createHash('sha256').update(current.accessToken).digest('hex')],
+    );
+    expectContractResponse(
+      'getCurrentUser',
+      await authenticatedProfile(current.accessToken).expect(401),
+    );
+    const rotated = await request(profileApp.getHttpServer())
+      .post(refreshPath)
+      .send({ refreshToken: current.refreshToken })
+      .expect(200);
+    expectContractResponse(
+      'getCurrentUser',
+      await authenticatedProfile(current.accessToken).expect(401),
+    );
+    const replacement = rotated.body.data.accessToken;
+    expectContractResponse('getCurrentUser', await authenticatedProfile(replacement).expect(200));
+    await request(profileApp.getHttpServer())
+      .post(logoutPath)
+      .set('Authorization', `Bearer ${replacement}`)
+      .expect(204);
+    expectContractResponse('getCurrentUser', await authenticatedProfile(replacement).expect(401));
+  });
+
+  test('denies an otherwise valid session when the account is suspended', async () => {
+    const { user, accessToken } = await register();
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      user.id,
+    ]);
+    expectContractResponse('getCurrentUser', await authenticatedProfile(accessToken).expect(403));
+  });
+
+  test('returns the documented errors for a malformed request ID and an unexpected lookup failure', async () => {
+    const invalid = await profile().set('X-Request-Id', 'x'.repeat(129)).expect(400);
+    expectContractResponse('getCurrentUser', invalid);
+
+    const { accessToken } = await register();
+    const lookup = jest
+      .spyOn(profileApp.get(DatabaseService), 'findAccessSessionUser')
+      .mockRejectedValueOnce(new Error('profile database diagnostic'));
+    try {
+      const failure = await authenticatedProfile(accessToken).expect(500);
+      expectContractResponse('getCurrentUser', failure);
+      expect(failure.text).not.toContain('profile database diagnostic');
+    } finally {
+      lookup.mockRestore();
+    }
+  });
+
+  test('limits repeated requests from the connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    try {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt += 1) {
+        await profile(isolated)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .expect(401);
+      }
+      expectContractResponse('getCurrentUser', await profile(isolated).expect(429));
     } finally {
       await isolated.close();
     }
