@@ -1,0 +1,22 @@
+{
+	admin off
+}
+
+{$STAGING_HOSTNAME} {
+	@probes path /api/v1/health /api/v1/health/* /api/v1/health/
+	handle @probes {
+		respond 404
+	}
+
+	@api path /api/v1 /api/v1/*
+	handle @api {
+		reverse_proxy api:3001 {
+			health_uri /api/v1/health/ready
+			health_timeout 3s
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
+}

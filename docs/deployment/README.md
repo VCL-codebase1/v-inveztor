@@ -35,6 +35,10 @@ Feature branches merge into `dev` after one approval and all four checks. Promot
 
 The `staging` environment is reserved for `dev`, and `production` for `main` with a separate approval and self-approval disabled. Deployment jobs and credentials require an approved hosting target and release runbook. The current workflow builds and exercises containers on its CI runner.
 
+## Hostinger staging
+
+The [Hostinger staging runbook](../../infrastructure/hostinger/README.md) covers the Compose stack, Caddy routing, database roles, migrations and first deployment.
+
 ## Security and performance gates
 
 - Gitleaks scans committed history reachable from the tested revision. It redacts its output and fails on findings. The code-owned allowlist records one historical false positive in handoff prose by its exact finding fingerprint. pnpm blocks high or critical dependency advisories.
