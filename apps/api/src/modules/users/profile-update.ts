@@ -1,6 +1,13 @@
 import { BadRequestException, UnprocessableEntityException } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
 
+function parseName(value: unknown): string {
+  if (typeof value !== 'string' || value.length === 0 || Array.from(value).length > 100) {
+    throw new BadRequestException();
+  }
+  return value;
+}
+
 export function parseProfileUpdate(body: unknown): components['schemas']['UpdateUserRequest'] {
   if (typeof body !== 'object' || body === null || Array.isArray(body)) {
     throw new BadRequestException();
@@ -12,11 +19,10 @@ export function parseProfileUpdate(body: unknown): components['schemas']['Update
   for (const [field, value] of entries) {
     switch (field) {
       case 'firstName':
+        changes.firstName = parseName(value);
+        break;
       case 'lastName':
-        if (typeof value !== 'string' || value.length === 0 || Array.from(value).length > 100) {
-          throw new BadRequestException();
-        }
-        changes[field] = value;
+        changes.lastName = parseName(value);
         break;
       case 'phoneNumber':
         if (value !== null && typeof value !== 'string') throw new BadRequestException();
