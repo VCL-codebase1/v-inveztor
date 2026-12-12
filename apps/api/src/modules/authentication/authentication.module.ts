@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DatabaseModule } from '../../database/database.module';
+import { AccessSessionService } from './access-session.service';
 import { AuthenticationCapacity } from './authentication-capacity.service';
 import { LoginController } from './login.controller';
 import { LoginRateGuard } from './login-rate.guard';
@@ -38,7 +39,9 @@ import { VerifyEmailService } from './verify-email/verify-email.service';
     VerifyEmailController,
     ResendVerificationController,
   ],
+  exports: [AccessSessionService],
   providers: [
+    AccessSessionService,
     AuthenticationCapacity,
     RegistrationRateGuard,
     RegistrationService,

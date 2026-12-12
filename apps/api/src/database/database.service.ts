@@ -370,6 +370,32 @@ export class DatabaseService implements OnApplicationShutdown {
       .execute();
   }
 
+  async findAccessSessionUser(
+    accessDigest: string,
+  ): Promise<components['schemas']['User'] | 'forbidden' | undefined> {
+    const account = await this.db
+      .selectFrom('identity_sessions as session')
+      .innerJoin('identity_users as account', 'account.id', 'session.user_id')
+      .select([
+        'account.id',
+        'account.email',
+        'account.phone_number',
+        'account.first_name',
+        'account.last_name',
+        'account.status',
+        'account.email_verified',
+        'account.created_at',
+        'account.updated_at',
+      ])
+      .where('session.access_token_digest', '=', accessDigest)
+      .where('session.revoked_at', 'is', null)
+      .where('session.access_expires_at', '>', sql<Date>`clock_timestamp()`)
+      .executeTakeFirst();
+    if (!account) return undefined;
+    if (!sessionStatuses.some((status) => status === account.status)) return 'forbidden';
+    return contractUser(account);
+  }
+
   async revokeAccessSession(
     accessDigest: string,
     requestId: string,
