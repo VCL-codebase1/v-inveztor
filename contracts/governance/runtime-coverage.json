@@ -1,4 +1,5 @@
 {
   "getHealth": [200, 400],
-  "getReadiness": [200, 400, 503]
+  "getReadiness": [200, 400, 503],
+  "registerAccount": [201, 400, 403, 409, 429, 500]
 }
