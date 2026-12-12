@@ -31,7 +31,7 @@ Backend developers run `pnpm dev:api` with the [local database setup](../../READ
 3. Add executable Supertest cases for implemented operations and update the runtime coverage inventory in the same change. Validate status, content type and body against the operation’s actual OpenAPI response. Exercise request validation, required fields, unsuccessful responses, and resource-level authentication and authorization where applicable.
 4. Review the CI contract summary and download its structural diff for component changes. Identify compatibility in the PR description and describe behavior, authorization, or other changes that automated tooling cannot infer. A change with no contract impact leaves the source and artifacts clean.
 
-The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration login, and session refresh operations. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
+The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration login, session refresh, and logout operations. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
 
 ## S1 registration
 
@@ -52,6 +52,10 @@ Submit the current refresh token in the JSON body of `POST /api/v1/auth/refresh`
 Each consumed refresh token is recorded by digest. Reusing it revokes that session, including its latest replacement tokens, and records a security audit event. Concurrent reuse can invalidate the token delivered to the first successful request. Clients should send one refresh request at a time and start a new sign-in when refresh fails. Unknown, expired, consumed and ineligible tokens receive a generic `401`.
 
 Production refresh returns `403` by default. Enable it with `REFRESH_ENABLED=true` after the identity release review covers shared ingress limits, session history retention and token storage. The backend imposes a per-process connection-source limit.
+
+## S1 logout
+
+Send `POST /api/v1/auth/logout` with the current access token as a bearer credential and an empty request body. A successful request returns `204` with an empty response and revokes the session and its refresh token in the same transaction as the audit event. Other sessions stay active. A missing, invalid, expired, or revoked access token returns `401` and a Bearer challenge. An otherwise valid token for a suspended or closed account returns `403`. The endpoint shares the authentication concurrency cap and limits requests by connection source.
 
 ## Branch baselines
 
