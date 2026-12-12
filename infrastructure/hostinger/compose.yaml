@@ -2,8 +2,9 @@ name: inveztor-staging
 
 services:
   web:
+    image: inveztor-staging-web:${STAGING_RELEASE:-latest}
     build:
-      context: ../..
+      context: ${STAGING_SOURCE:-../..}
       dockerfile: apps/web/Dockerfile
     restart: unless-stopped
     environment:
@@ -16,8 +17,9 @@ services:
     networks: [ingress]
 
   api:
+    image: inveztor-staging-api:${STAGING_RELEASE:-latest}
     build:
-      context: ../..
+      context: ${STAGING_SOURCE:-../..}
       dockerfile: Dockerfile
     restart: unless-stopped
     environment:
@@ -46,8 +48,9 @@ services:
     networks: [ingress, data]
 
   migrate:
+    image: inveztor-staging-migrate:${STAGING_RELEASE:-latest}
     build:
-      context: ../..
+      context: ${STAGING_SOURCE:-../..}
       dockerfile: Dockerfile
       target: build
     user: node
