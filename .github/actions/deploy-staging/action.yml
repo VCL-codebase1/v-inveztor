@@ -1,0 +1,35 @@
+name: Deploy staging
+description: Deploy the workflow revision over restricted SSH and verify staging over HTTPS
+runs:
+  using: composite
+  steps:
+    - name: Deploy approved revision
+      shell: bash
+      run: |
+        [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]]
+        if [[ -z "$DEPLOY_KEY" || -z "$HOST_KEY" ]]; then
+          echo 'Configure the SSH key and verified host key in the staging environment.' >&2
+          exit 1
+        fi
+        umask 077
+        ssh_dir="$(mktemp -d)"
+        trap 'rm -rf "$ssh_dir"' EXIT
+        printf '%s\n' "$DEPLOY_KEY" >"$ssh_dir/key"
+        printf '%s\n' "$HOST_KEY" >"$ssh_dir/known_hosts"
+        ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
+          -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
+          -o ConnectTimeout=15 -o ServerAliveInterval=20 -o ClearAllForwardings=yes \
+          inveztor-deploy@76.13.62.161 "deploy $GITHUB_SHA"
+
+    - name: Verify staging over HTTPS
+      shell: bash
+      env:
+        STAGING_URL: https://inveztor-staging.vcglengineering.tech
+      run: |
+        response="$(mktemp)"
+        trap 'rm -f "$response"' EXIT
+        curl --fail --silent --show-error --retry 5 --max-time 10 "$STAGING_URL/" >/dev/null
+        code="$(curl --silent --show-error --max-time 10 -o "$response" -w '%{http_code}' "$STAGING_URL/api/v1/users/me")"
+        [[ "$code" == 401 ]]
+        jq -e '.success == false and .error.code == "UNAUTHORIZED"' "$response" >/dev/null
+        printf 'Deployed and verified commit `%s`.\n' "$GITHUB_SHA" >>"$GITHUB_STEP_SUMMARY"
