@@ -31,11 +31,11 @@ Backend developers run `pnpm dev:api` with the [local database setup](../../READ
 3. Add executable Supertest cases for implemented operations and update the runtime coverage inventory in the same change. Validate status, content type and body against the operation’s actual OpenAPI response. Exercise request validation, required fields, unsuccessful responses, and resource-level authentication and authorization where applicable.
 4. Review the CI contract summary and download its structural diff for component changes. Identify compatibility in the PR description and describe behavior, authorization, or other changes that automated tooling cannot infer. A change with no contract impact leaves the source and artifacts clean.
 
-The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration and login operations. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
+The contract gate validates and bundles the contract, checks operation ID uniqueness and references, compares the governance files against OpenAPI, checks generated output for drift, tests mock liveness and readiness error selection, and runs oasdiff. Frontend type checking and Supertest conformance are independent required CI checks. The runtime inventory records coverage for the two S0 health operations and the S1 registration login, and session refresh operations. Registration tests cover successful account creation, invalid input, a concurrent duplicate, rate limiting and the documented internal-error envelope.
 
 ## S1 registration
 
-The registration slice creates a pending-verification account and returns the contracted access and refresh credentials. The database stores an Argon2id password hash and digests of the opaque session tokens. Account, session and successful registration audit records commit together. Refresh rotation, verification delivery and session enforcement belong to their own registered operations.
+The registration slice creates a pending-verification account and returns the contracted access and refresh credentials. The database stores an Argon2id password hash and digests of the opaque session tokens. Account, session and successful registration audit records commit together. Verification delivery and session enforcement belong to their own registered operations.
 
 This slice uses case-insensitive email uniqueness, a 10-minute access lifetime and a seven-day refresh lifetime for development and integration. Production registration returns the documented `403` by default. Enable it with `REGISTRATION_ENABLED=true` only after identity release review covers the session lifetimes, email uniqueness, duplicate response policy and outstanding controls. A duplicate receives the documented generic `409`. Callers can distinguish it from success, so the response alone does not prevent account enumeration. Registration limits attempts per connection source and concurrent work per process. Shared ingress controls, breached-password screening, and capacity testing with representative traffic remain release work.
 
@@ -44,6 +44,14 @@ This slice uses case-insensitive email uniqueness, a 10-minute access lifetime a
 Send the registered email in `identifier` and the account password to `POST /api/v1/auth/login`. The development identifier is the case-insensitive email used for registration. Active and pending-verification accounts can sign in. Incorrect credentials and unavailable accounts receive the same generic `401` and follow the same Argon2id verification path. Rate limits are per connection source and per normalized identifier. Login and registration share a per-process concurrency cap.
 
 A successful login returns a new session and commits its digests and audit record together. Existing sessions keep their current lifetimes. Production login returns `403` by default. Enable it with `LOGIN_ENABLED=true` only after identity release review covers identifier and eligibility policy, shared ingress limits, and representative capacity testing.
+
+## S1 session refresh
+
+Submit the current refresh token in the JSON body of `POST /api/v1/auth/refresh`. A successful request replaces both token digests in the same session and returns the approved session response. Rotation preserves the original refresh expiry. Access tokens are capped at ten minutes and at the time remaining before the refresh expiry.
+
+Each consumed refresh token is recorded by digest. Reusing it revokes that session, including its latest replacement tokens, and records a security audit event. Concurrent reuse can invalidate the token delivered to the first successful request. Clients should send one refresh request at a time and start a new sign-in when refresh fails. Unknown, expired, consumed and ineligible tokens receive a generic `401`.
+
+Production refresh returns `403` by default. Enable it with `REFRESH_ENABLED=true` after the identity release review covers shared ingress limits, session history retention and token storage. The backend imposes a per-process connection-source limit.
 
 ## Branch baselines
 

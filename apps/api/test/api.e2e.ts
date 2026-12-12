@@ -12,6 +12,7 @@ import { DatabaseService } from '../src/database/database.service';
 import { configureHttp } from '../src/infrastructure/security/configure-http';
 import { loginAttemptsPerSource } from '../src/modules/authentication/login-rate.guard';
 import { loginAttemptsPerIdentifier } from '../src/modules/authentication/login.service';
+import { refreshAttemptsPerSource } from '../src/modules/authentication/refresh/refresh-rate.guard';
 import { registrationAttemptsPerSource } from '../src/modules/authentication/registration-rate.guard';
 
 import {
@@ -33,6 +34,7 @@ function registrationInput() {
 
 const registerPath = '/api/v1/auth/register';
 const loginPath = '/api/v1/auth/login';
+const refreshPath = '/api/v1/auth/refresh';
 
 async function startApi(url: string, mode: 'test' | 'production') {
   const config = parseEnvironment({
@@ -469,6 +471,205 @@ describe('Sprint 1 login', () => {
         .send({ identifier: registrationInput().email, password })
         .expect(429);
       expectContractResponse('login', limited);
+    } finally {
+      await isolated.close();
+    }
+  });
+});
+
+describe('Sprint 1 session refresh', () => {
+  let refreshApp: INestApplication;
+
+  beforeAll(async () => {
+    refreshApp = await startApi(testDatabaseUrl, 'test');
+  });
+  afterAll(async () => {
+    await refreshApp?.close();
+  });
+
+  const digest = (value: string) => createHash('sha256').update(value).digest('hex');
+
+  async function newSession(fromLogin = false) {
+    const input = registrationInput();
+    const registered = await request(refreshApp.getHttpServer())
+      .post(registerPath)
+      .send(input)
+      .expect(201);
+    if (!fromLogin) return registered.body.data;
+    const loggedIn = await request(refreshApp.getHttpServer())
+      .post(loginPath)
+      .send({ identifier: input.email, password: input.password })
+      .expect(200);
+    return loggedIn.body.data;
+  }
+
+  function refresh(refreshToken: string, requestId = 'refresh-e2e') {
+    return request(refreshApp.getHttpServer())
+      .post(refreshPath)
+      .set('X-Request-Id', requestId)
+      .send({ refreshToken });
+  }
+
+  test('rotates a login session in place, preserves absolute expiry and audits the change', async () => {
+    const original = await newSession(true);
+    const before = await database.query(
+      `SELECT id, refresh_expires_at FROM public.identity_sessions WHERE refresh_token_digest = $1`,
+      [digest(original.refreshToken)],
+    );
+    expect(before.rowCount).toBe(1);
+    const response = await refresh(original.refreshToken)
+      .expect(200)
+      .expect('X-Request-Id', 'refresh-e2e')
+      .expect('Cache-Control', 'no-store');
+    expectContractResponse('refreshSession', response);
+    expect(response.body.meta.requestId).toBe('refresh-e2e');
+    const rotated = response.body.data;
+    expect(rotated.user).toEqual(original.user);
+    expect(rotated.expiresIn).toBe(600);
+    expect(rotated.refreshToken).not.toBe(original.refreshToken);
+    expect(rotated.accessToken).not.toBe(original.accessToken);
+
+    const after = await database.query(
+      `SELECT s.id, s.access_token_digest, s.refresh_expires_at, h.refresh_token_digest AS consumed, a.action
+       FROM public.identity_sessions s
+       JOIN public.identity_refresh_token_history h ON h.session_id = s.id
+       JOIN public.identity_audit_events a ON a.target_user_id = s.user_id
+       WHERE s.refresh_token_digest = $1 AND a.request_id = $2`,
+      [digest(rotated.refreshToken), 'refresh-e2e'],
+    );
+    expect(after.rows).toEqual([
+      {
+        ...before.rows[0],
+        access_token_digest: digest(rotated.accessToken),
+        consumed: digest(original.refreshToken),
+        action: 'session.refreshed',
+      },
+    ]);
+  });
+
+  test('caps the new access expiry at the original refresh lifetime', async () => {
+    const original = await newSession();
+    const before = await database.query(
+      `UPDATE public.identity_sessions
+       SET access_expires_at = now() + interval '30 seconds',
+           refresh_expires_at = now() + interval '2 minutes'
+       WHERE refresh_token_digest = $1 RETURNING id, refresh_expires_at`,
+      [digest(original.refreshToken)],
+    );
+    const response = await refresh(original.refreshToken, 'refresh-near-expiry').expect(200);
+    expectContractResponse('refreshSession', response);
+    expect(response.body.data.expiresIn).toBeGreaterThan(0);
+    expect(response.body.data.expiresIn).toBeLessThan(120);
+    const after = await database.query(
+      `SELECT refresh_expires_at, access_expires_at < refresh_expires_at AS capped
+       FROM public.identity_sessions WHERE id = $1`,
+      [before.rows[0].id],
+    );
+    expect(after.rows).toEqual([
+      { refresh_expires_at: before.rows[0].refresh_expires_at, capped: true },
+    ]);
+  });
+
+  test('rejects concurrent replay exactly once and revokes only the affected session', async () => {
+    const original = await newSession(true);
+    const [first, second] = await Promise.all([
+      refresh(original.refreshToken, 'refresh-race-a'),
+      refresh(original.refreshToken, 'refresh-race-b'),
+    ]);
+    expect([first.status, second.status].sort()).toEqual([200, 401]);
+    expectContractResponse('refreshSession', first);
+    expectContractResponse('refreshSession', second);
+    const successful = first.status === 200 ? first : second;
+    const rejected = first.status === 401 ? first : second;
+    const replay = await refresh(successful.body.data.refreshToken).expect(401);
+    expectContractResponse('refreshSession', replay);
+    const state = await database.query(
+      `SELECT s.revoked_at IS NOT NULL AS revoked, a.action, a.result
+       FROM public.identity_sessions s
+       JOIN public.identity_audit_events a ON a.target_user_id = s.user_id
+       WHERE s.refresh_token_digest = $1 AND a.request_id = $2`,
+      [digest(successful.body.data.refreshToken), rejected.headers['x-request-id']],
+    );
+    expect(state.rows).toEqual([
+      { revoked: true, action: 'session.refresh_reused', result: 'revoked' },
+    ]);
+    const active = await database.query(
+      'SELECT 1 FROM public.identity_sessions WHERE user_id = $1 AND revoked_at IS NULL',
+      [original.user.id],
+    );
+    expect(active.rowCount).toBe(1);
+  });
+
+  test('rejects unknown, expired and suspended sessions with the same response', async () => {
+    const original = await newSession();
+    const suspended = await newSession();
+    await database.query(
+      `UPDATE public.identity_sessions SET created_at = now() - interval '2 days',
+       access_expires_at = now() - interval '1 day', refresh_expires_at = now() - interval '1 second'
+       WHERE refresh_token_digest = $1`,
+      [digest(original.refreshToken)],
+    );
+    await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+      suspended.user.id,
+    ]);
+    const responses = [];
+    for (const token of [randomUUID(), original.refreshToken, suspended.refreshToken]) {
+      responses.push(await refresh(token, 'refresh-unauthorized').expect(401));
+    }
+    for (const response of responses) {
+      expectContractResponse('refreshSession', response);
+      expect(response.body).toEqual(responses[0]?.body);
+    }
+  });
+
+  test('rejects invalid payloads and keeps production refresh disabled by default', async () => {
+    for (const body of [{}, { refreshToken: 25 }, { refreshToken: randomUUID(), extra: true }]) {
+      const invalid = await request(refreshApp.getHttpServer())
+        .post(refreshPath)
+        .send(body)
+        .expect(400);
+      expectContractResponse('refreshSession', invalid);
+    }
+    const production = await startApi(testDatabaseUrl, 'production');
+    try {
+      const disabled = await request(production.getHttpServer())
+        .post(refreshPath)
+        .send({ refreshToken: randomUUID() })
+        .expect(403);
+      expectContractResponse('refreshSession', disabled);
+    } finally {
+      await production.close();
+    }
+  });
+
+  test('returns a safe contract error on database failure', async () => {
+    const fault = jest
+      .spyOn(refreshApp.get(DatabaseService), 'rotateRefreshSession')
+      .mockRejectedValueOnce(new Error('private database error'));
+    try {
+      const response = await refresh(randomUUID()).expect(500);
+      expectContractResponse('refreshSession', response);
+      expect(response.text).not.toContain('private database error');
+    } finally {
+      fault.mockRestore();
+    }
+  });
+
+  test('limits refresh attempts by connection source', async () => {
+    const isolated = await startApi(testDatabaseUrl, 'test');
+    try {
+      for (let attempt = 0; attempt < refreshAttemptsPerSource; attempt++) {
+        await request(isolated.getHttpServer())
+          .post(refreshPath)
+          .set('X-Forwarded-For', `192.0.2.${attempt + 1}`)
+          .send({})
+          .expect(400);
+      }
+      const response = await request(isolated.getHttpServer())
+        .post(refreshPath)
+        .send({ refreshToken: randomUUID() })
+        .expect(429);
+      expectContractResponse('refreshSession', response);
     } finally {
       await isolated.close();
     }
