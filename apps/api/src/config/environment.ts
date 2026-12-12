@@ -23,6 +23,7 @@ const schema = z.object({
   DATABASE_URL: databaseUrl,
   REGISTRATION_ENABLED: z.enum(['true', 'false']).optional(),
   LOGIN_ENABLED: z.enum(['true', 'false']).optional(),
+  REFRESH_ENABLED: z.enum(['true', 'false']).optional(),
   CORS_ORIGINS: z
     .string()
     .default('')

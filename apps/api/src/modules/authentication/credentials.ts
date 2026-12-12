@@ -1,7 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Algorithm, hash } from '@node-rs/argon2';
 
-const accessLifetimeSeconds = 10 * 60;
+export const accessLifetimeSeconds = 10 * 60;
 const refreshLifetimeSeconds = 7 * 24 * 60 * 60;
 
 export function hashPassword(password: string | Buffer): Promise<string> {
@@ -13,9 +13,13 @@ export function hashPassword(password: string | Buffer): Promise<string> {
   });
 }
 
-function issueToken() {
+export function digestToken(value: string): string {
+  return createHash('sha256').update(value).digest('hex');
+}
+
+export function issueToken() {
   const value = randomBytes(32).toString('base64url');
-  return { value, digest: createHash('sha256').update(value).digest('hex') };
+  return { value, digest: digestToken(value) };
 }
 
 export function issueSession(userId: string, now: Date) {

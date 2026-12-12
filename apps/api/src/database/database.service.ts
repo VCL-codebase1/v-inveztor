@@ -1,6 +1,13 @@
 import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
-import { type ColumnType, Kysely, PostgresDialect, sql, type Transaction } from 'kysely';
+import {
+  type ColumnType,
+  Kysely,
+  PostgresDialect,
+  type Selectable,
+  sql,
+  type Transaction,
+} from 'kysely';
 import { Pool } from 'pg';
 import { API_ENV, type Environment } from '../config/environment';
 
@@ -35,7 +42,14 @@ interface ApiDatabase {
     created_at: ColumnType<Date, string, string>;
     updated_at: ColumnType<Date, string, string>;
   };
-  identity_sessions: SessionWrite;
+  identity_sessions: SessionWrite & {
+    revoked_at: ColumnType<Date | null, Date | null | undefined, Date | null>;
+  };
+  identity_refresh_token_history: {
+    refresh_token_digest: string;
+    session_id: string;
+    consumed_at: Date;
+  };
   identity_audit_events: {
     actor_user_id: string;
     target_user_id: string;
@@ -46,7 +60,31 @@ interface ApiDatabase {
   };
 }
 
-const loginStatuses = ['active', 'pending_verification'] as const;
+interface RefreshWrite {
+  presentedDigest: string;
+  replacementAccessDigest: string;
+  replacementRefreshDigest: string;
+  accessLifetimeSeconds: number;
+  requestId: string;
+}
+
+const sessionStatuses = ['active', 'pending_verification'] as const;
+
+function contractUser(
+  user: Omit<Selectable<ApiDatabase['identity_users']>, 'password_hash'>,
+): components['schemas']['User'] {
+  return {
+    id: user.id,
+    email: user.email,
+    phoneNumber: user.phone_number,
+    firstName: user.first_name,
+    lastName: user.last_name,
+    status: user.status,
+    emailVerified: user.email_verified,
+    createdAt: user.created_at.toISOString(),
+    updatedAt: user.updated_at.toISOString(),
+  };
+}
 
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
@@ -108,7 +146,7 @@ export class DatabaseService implements OnApplicationShutdown {
       .selectFrom('identity_users')
       .select(['id', 'password_hash as passwordHash'])
       .where('email', '=', email)
-      .where('status', 'in', loginStatuses)
+      .where('status', 'in', sessionStatuses)
       .executeTakeFirst();
   }
 
@@ -134,23 +172,13 @@ export class DatabaseService implements OnApplicationShutdown {
         ])
         .where('id', '=', session.user_id)
         .where('password_hash', '=', passwordHash)
-        .where('status', 'in', loginStatuses)
+        .where('status', 'in', sessionStatuses)
         .forUpdate()
         .executeTakeFirst();
       if (!user) return undefined;
 
       await this.insertSession(transaction, session, 'account.logged_in', requestId);
-      return {
-        id: user.id,
-        email: user.email,
-        phoneNumber: user.phone_number,
-        firstName: user.first_name,
-        lastName: user.last_name,
-        status: user.status,
-        emailVerified: user.email_verified,
-        createdAt: user.created_at.toISOString(),
-        updatedAt: user.updated_at.toISOString(),
-      };
+      return contractUser(user);
     });
   }
 
@@ -170,6 +198,120 @@ export class DatabaseService implements OnApplicationShutdown {
         result: 'success',
         request_id: requestId,
         occurred_at: session.created_at,
+      })
+      .execute();
+  }
+
+  async rotateRefreshSession(
+    rotation: RefreshWrite,
+  ): Promise<{ user: components['schemas']['User']; expiresIn: number } | undefined> {
+    return this.db.transaction().execute(async (transaction) => {
+      const candidate = await this.findRefreshSession(transaction, rotation.presentedDigest);
+      if (!candidate) return undefined;
+
+      // Lock the account before the session so account-state changes serialize with rotation.
+      const user = await transaction
+        .selectFrom('identity_users')
+        .select([
+          'id',
+          'email',
+          'phone_number',
+          'first_name',
+          'last_name',
+          'status',
+          'email_verified',
+          'created_at',
+          'updated_at',
+        ])
+        .where('id', '=', candidate.user_id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!user) return undefined;
+
+      const session = await transaction
+        .selectFrom('identity_sessions')
+        .select(['id', 'refresh_token_digest', 'refresh_expires_at', 'revoked_at'])
+        .where('id', '=', candidate.id)
+        .where('user_id', '=', user.id)
+        .forUpdate()
+        .executeTakeFirst();
+      const now = new Date();
+      if (!session || session.revoked_at || session.refresh_expires_at <= now) return undefined;
+
+      // A candidate was found by an exact current or previously consumed digest.
+      if (session.refresh_token_digest !== rotation.presentedDigest) {
+        await transaction
+          .updateTable('identity_sessions')
+          .set({ revoked_at: now })
+          .where('id', '=', session.id)
+          .execute();
+        // Finish the transaction before the HTTP layer rejects the replay.
+        await this.recordRefreshEvent(transaction, user.id, rotation.requestId, now, 'revoked');
+        return undefined;
+      }
+
+      if (!sessionStatuses.some((status) => status === user.status)) return undefined;
+      const remaining = Math.floor(
+        (session.refresh_expires_at.getTime() - now.getTime() - 1) / 1000,
+      );
+      const expiresIn = Math.min(rotation.accessLifetimeSeconds, remaining);
+      if (expiresIn < 1) return undefined;
+
+      await transaction
+        .insertInto('identity_refresh_token_history')
+        .values({
+          refresh_token_digest: rotation.presentedDigest,
+          session_id: session.id,
+          consumed_at: now,
+        })
+        .execute();
+      await transaction
+        .updateTable('identity_sessions')
+        .set({
+          access_token_digest: rotation.replacementAccessDigest,
+          refresh_token_digest: rotation.replacementRefreshDigest,
+          access_expires_at: new Date(now.getTime() + expiresIn * 1000),
+        })
+        .where('id', '=', session.id)
+        .execute();
+      await this.recordRefreshEvent(transaction, user.id, rotation.requestId, now, 'success');
+      return { user: contractUser(user), expiresIn };
+    });
+  }
+
+  private async findRefreshSession(transaction: Transaction<ApiDatabase>, digest: string) {
+    const current = await transaction
+      .selectFrom('identity_sessions')
+      .select(['id', 'user_id'])
+      .where('refresh_token_digest', '=', digest)
+      .executeTakeFirst();
+    return (
+      current ??
+      (await transaction
+        .selectFrom('identity_refresh_token_history as history')
+        .innerJoin('identity_sessions as session', 'session.id', 'history.session_id')
+        .select(['session.id', 'session.user_id'])
+        .where('history.refresh_token_digest', '=', digest)
+        .executeTakeFirst())
+    );
+  }
+
+  private async recordRefreshEvent(
+    transaction: Transaction<ApiDatabase>,
+    userId: string,
+    requestId: string,
+    now: Date,
+    result: 'revoked' | 'success',
+  ): Promise<void> {
+    await transaction
+      .insertInto('identity_audit_events')
+      .values({
+        actor_user_id: userId,
+        target_user_id: userId,
+        action: result === 'revoked' ? 'session.refresh_reused' : 'session.refreshed',
+        result,
+        request_id: requestId,
+        occurred_at: now,
       })
       .execute();
   }
