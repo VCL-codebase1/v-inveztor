@@ -1,3 +1,5 @@
+import Image from "next/image";
+
 type Brand = "idf" | "lpo" | "quirent" | "quicksal";
 
 const labels: Record<Brand, string> = {
@@ -8,6 +10,19 @@ const labels: Record<Brand, string> = {
 };
 
 export function ProductMark({ brand }: { brand: Brand }) {
+  if (brand === "idf") {
+    return (
+      <span className="product-mark product-mark--logo">
+        <Image
+          src="/images/products/idf-logo.png"
+          alt="IDF"
+          width={80}
+          height={24}
+        />
+      </span>
+    );
+  }
+
   return (
     <span className="product-mark">
       <BrandIcon brand={brand} />
@@ -16,11 +31,6 @@ export function ProductMark({ brand }: { brand: Brand }) {
           <>
             <span style={{ color: "#7eb6ff" }}>L/</span>
             <span style={{ color: "#e2b82e" }}>PO</span>
-          </>
-        ) : brand === "idf" ? (
-          <>
-            <span style={{ color: "#8fd0ff" }}>I/</span>
-            <span style={{ color: "#4db69d" }}>DF</span>
           </>
         ) : (
           <span style={{ color: "#d7e7f5" }}>{labels[brand]}</span>
@@ -46,15 +56,6 @@ function BrandIcon({ brand }: { brand: Brand }) {
       <svg viewBox="0 0 24 24" aria-hidden="true">
         <path d="M4 11.2 12 4.8l8 6.4" fill="none" stroke="#6ea0f0" strokeWidth="1.7" />
         <path d="M7 10.8V19h10v-8.2" fill="none" stroke="#d7e7f5" strokeWidth="1.6" />
-      </svg>
-    );
-  }
-
-  if (brand === "idf") {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <rect x="4" y="5" width="16" height="14" rx="2" fill="#2d5fbf" />
-        <path d="M8 9h8M8 12h6M8 15h7" stroke="#d7ecff" strokeWidth="1.4" />
       </svg>
     );
   }
