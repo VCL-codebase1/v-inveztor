@@ -19,6 +19,8 @@
 
 # production
 /build
+/dist
+/inveztor-openapi-contract-pack-v1
 
 # misc
 .DS_Store

@@ -6,21 +6,43 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "api:lint": "redocly lint openapi/openapi.yaml",
+    "api:bundle": "mkdir -p dist && redocly bundle openapi/openapi.yaml --output dist/openapi.bundle.yaml",
+    "api:docs": "mkdir -p dist && redocly build-docs openapi/openapi.yaml --output dist/inveztor-api-reference.html",
+    "api:mock": "prism mock -h 0.0.0.0 -p 4010 openapi/openapi.yaml",
+    "api:types": "openapi-typescript",
+    "api:registry": "node scripts/check-endpoint-registry.mjs",
+    "api:validate": "npm run api:lint && npm run api:registry && npm run test:contract && npm run api:bundle",
+    "test:contract": "jest --config jest.config.cjs --runInBand",
+    "api:breaking": "oasdiff breaking openapi/baselines/v1.0.0.yaml openapi/openapi.yaml",
+    "api:baseline-check": "oasdiff breaking openapi/baselines/v1.0.0.yaml openapi/openapi.yaml"
   },
   "dependencies": {
     "next": "16.5.1",
+    "openapi-fetch": "^0.13.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
   },
   "devDependencies": {
+    "@apidevtools/swagger-parser": "^10.1.0",
+    "@redocly/cli": "^2.54.3",
+    "@stoplight/prism-cli": "^5.16.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
+    "jest": "^30.0.0",
+    "jest-openapi": "^0.14.2",
+    "openapi-typescript": "^7.13.0",
+    "supertest": "^7.0.0",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "yaml": "^2.0.0"
+  },
+  "engines": {
+    "node": ">=22.12.0"
   }
 }
