@@ -40,9 +40,10 @@ export class LoginService implements OnModuleInit {
       );
       if (!account || !matches) throw new UnauthorizedException();
 
-      const session = issueSession(account.id, new Date());
+      const now = new Date();
+      const session = issueSession(account.id, now);
       const user = await this.database.createLoginSession(
-        session.record,
+        { ...session.record, last_seen_at: now, user_agent: null, ip_address: null },
         account.passwordHash,
         requestId,
       );
