@@ -92,12 +92,28 @@ function parseUpdateOrg(body: unknown): components['schemas']['UpdateOrganizatio
   }
   return out;
 }
+function isValidEmail(value: string): boolean {
+  if (
+    value.length === 0 ||
+    value.length > 320 ||
+    value.includes(' ') ||
+    value.includes('\n') ||
+    value.includes('\r') ||
+    value.includes('\t')
+  )
+    return false;
+  const at = value.indexOf('@');
+  if (at <= 0 || at !== value.lastIndexOf('@') || at === value.length - 1) return false;
+  const domain = value.slice(at + 1);
+  const dot = domain.lastIndexOf('.');
+  return dot > 0 && dot < domain.length - 1;
+}
+
 function parseInvite(body: unknown): components['schemas']['InviteMemberRequest'] {
   const b = asObject(body);
   const allowed = ['email', 'role'];
   if (Object.keys(b).some((k) => !allowed.includes(k))) throw new BadRequestException();
-  if (typeof b.email !== 'string' || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(b.email))
-    throw new BadRequestException();
+  if (typeof b.email !== 'string' || !isValidEmail(b.email)) throw new BadRequestException();
   if (!['admin', 'finance', 'member', 'viewer'].includes(b.role as string))
     throw new BadRequestException();
   return { email: b.email, role: b.role as components['schemas']['InviteMemberRequest']['role'] };
