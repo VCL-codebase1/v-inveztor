@@ -95,6 +95,17 @@ afterAll(async () => {
       await database.query(`DELETE FROM public.identity_sessions WHERE user_id IN ${selectUsers}`, [
         registrationEmails,
       ]);
+      await database.query(
+        `DELETE FROM public.organization_invitations WHERE organization_id IN (SELECT organization_id FROM public.organization_members WHERE user_id IN ${selectUsers})`,
+        [registrationEmails],
+      );
+      await database.query(
+        `DELETE FROM public.organization_members WHERE user_id IN ${selectUsers} OR organization_id IN (SELECT organization_id FROM public.organization_members WHERE user_id IN ${selectUsers})`,
+        [registrationEmails],
+      );
+      await database.query(
+        `DELETE FROM public.organizations WHERE id NOT IN (SELECT organization_id FROM public.organization_members)`,
+      );
       await database.query('DELETE FROM public.identity_users WHERE email = ANY($1)', [
         registrationEmails,
       ]);
@@ -1918,6 +1929,477 @@ describe('Sprint 1 update current user profile', () => {
   });
 });
 
+describe('Sprint 2 sessions and organizations', () => {
+  const token = () => randomBytes(32).toString('base64url');
+  const digest = (v: string) => createHash('sha256').update(v).digest('hex');
+  async function seedUser(prefix = 's2') {
+    const id = randomUUID();
+    const email = `${prefix}-${randomUUID()}@example.test`;
+    registrationEmails.push(email);
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.identity_users (id,email,phone_number,first_name,last_name,password_hash,status,email_verified,created_at,updated_at)
+       VALUES ($1,$2,NULL,'S2','User','x','active',true,$3,$3)`,
+      [id, email, now.toISOString()],
+    );
+    return { id, email };
+  }
+  async function seedSession(userId: string) {
+    const access = token();
+    const refresh = token();
+    const sessionId = randomUUID();
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.identity_sessions (id,user_id,access_token_digest,refresh_token_digest,access_expires_at,refresh_expires_at,created_at,last_seen_at,user_agent,ip_address)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$7,'jest','127.0.0.1')`,
+      [
+        sessionId,
+        userId,
+        digest(access),
+        digest(refresh),
+        new Date(now.getTime() + 600000).toISOString(),
+        new Date(now.getTime() + 604800000).toISOString(),
+        now.toISOString(),
+      ],
+    );
+    return { sessionId, accessToken: access };
+  }
+  async function registerAndLogin(prefix = 's2') {
+    const user = await seedUser(prefix);
+    const session = await seedSession(user.id);
+    return {
+      email: user.email,
+      password: 'n/a',
+      accessToken: session.accessToken,
+      user: { id: user.id, email: user.email },
+    };
+  }
+  const auth = <T extends { set(field: string, val: string): T }>(t: T, tokenValue: string) =>
+    t.set('Authorization', `Bearer ${tokenValue}`);
+
+  test('lists current user sessions and rejects unauthenticated/invalid cursor', async () => {
+    const { accessToken, user } = await registerAndLogin('sess');
+    const ok = await auth(
+      request(app.getHttpServer())
+        .get('/api/v1/users/me/sessions')
+        .set('X-Request-Id', 'sess-list'),
+      accessToken,
+    ).expect(200);
+    expectContractResponse('listMySessions', ok);
+    expect(ok.body.data.sessions.length).toBeGreaterThan(0);
+    expect(ok.body.data.sessions.some((s: { current: boolean }) => s.current === true)).toBe(true);
+    expect(ok.body.meta.requestId).toBe('sess-list');
+
+    const bad = await auth(
+      request(app.getHttpServer()).get('/api/v1/users/me/sessions?limit=0'),
+      accessToken,
+    ).expect(400);
+    expectContractResponse('listMySessions', bad);
+
+    const unauth = await request(app.getHttpServer()).get('/api/v1/users/me/sessions').expect(401);
+    expectContractResponse('listMySessions', unauth);
+    expect(unauth.headers['www-authenticate']).toBe('Bearer');
+
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      user.id,
+    ]);
+    expectContractResponse(
+      'listMySessions',
+      await auth(request(app.getHttpServer()).get('/api/v1/users/me/sessions'), accessToken).expect(
+        403,
+      ),
+    );
+  });
+
+  test('revokes a session, handles missing/foreign session, and audits revocation', async () => {
+    const a = await registerAndLogin('rev-a');
+    const b = await registerAndLogin('rev-b');
+    const list = await auth(
+      request(app.getHttpServer()).get('/api/v1/users/me/sessions'),
+      a.accessToken,
+    ).expect(200);
+    const sessionId = list.body.data.sessions[0].id;
+    const unauthList = await request(app.getHttpServer())
+      .delete(`/api/v1/users/me/sessions/${sessionId}`)
+      .expect(401);
+    expectContractResponse('revokeMySession', unauthList);
+    // foreign session cannot be revoked (hidden as not found)
+    const foreign = await auth(
+      request(app.getHttpServer()).delete(`/api/v1/users/me/sessions/${sessionId}`),
+      b.accessToken,
+    ).expect(404);
+    expectContractResponse('revokeMySession', foreign);
+    // invalid uuid
+    const bad = await auth(
+      request(app.getHttpServer()).delete('/api/v1/users/me/sessions/not-a-uuid'),
+      a.accessToken,
+    ).expect(400);
+    expectContractResponse('revokeMySession', bad);
+    // revoke own
+    const del = await auth(
+      request(app.getHttpServer())
+        .delete(`/api/v1/users/me/sessions/${sessionId}`)
+        .set('X-Request-Id', 'revoke-ok'),
+      a.accessToken,
+    ).expect(204);
+    expectContractResponse('revokeMySession', del);
+    // revoked session no longer usable
+    const unauth = await auth(
+      request(app.getHttpServer()).get('/api/v1/users/me/sessions'),
+      a.accessToken,
+    ).expect(401);
+    expectContractResponse('listMySessions', unauth);
+    // missing after revoke
+    const missing = await auth(
+      request(app.getHttpServer()).delete(`/api/v1/users/me/sessions/${randomUUID()}`),
+      b.accessToken,
+    ).expect(404);
+    expectContractResponse('revokeMySession', missing);
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      b.user.id,
+    ]);
+    expectContractResponse(
+      'revokeMySession',
+      await auth(
+        request(app.getHttpServer()).delete(`/api/v1/users/me/sessions/${randomUUID()}`),
+        b.accessToken,
+      ).expect(403),
+    );
+    const audit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='revoke-ok'",
+    );
+    expect(audit.rows).toContainEqual({
+      action: 'session.logged_out',
+      result: 'success',
+      request_id: 'revoke-ok',
+    });
+  });
+
+  test('creates/lists/gets/updates organizations with tenant isolation', async () => {
+    const owner = await registerAndLogin('org-owner');
+    const outsider = await registerAndLogin('org-outsider');
+    const create = await auth(
+      request(app.getHttpServer()).post('/api/v1/organizations').set('X-Request-Id', 'org-create'),
+      owner.accessToken,
+    )
+      .send({ legalName: 'Acme Ltd', type: 'vendor', tradingName: 'Acme' })
+      .expect(201);
+    expectContractResponse('createOrganization', create);
+    const orgId = create.body.data.id;
+    expect(create.body.data.status).toBe('pending_verification');
+    const audit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='org-create'",
+    );
+    expect(audit.rows).toContainEqual({
+      action: 'organization.created',
+      result: 'success',
+      request_id: 'org-create',
+    });
+
+    const noAuthCreate = await request(app.getHttpServer())
+      .post('/api/v1/organizations')
+      .send({ legalName: 'X Co', type: 'vendor' })
+      .expect(401);
+    expectContractResponse('createOrganization', noAuthCreate);
+    const badCreate = await auth(
+      request(app.getHttpServer()).post('/api/v1/organizations'),
+      owner.accessToken,
+    )
+      .send({ legalName: 'A' })
+      .expect(400);
+    expectContractResponse('createOrganization', badCreate);
+    const suspendedCreator = await registerAndLogin('org-suspended');
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE email=$1", [
+      suspendedCreator.email,
+    ]);
+    expectContractResponse(
+      'createOrganization',
+      await auth(
+        request(app.getHttpServer()).post('/api/v1/organizations'),
+        suspendedCreator.accessToken,
+      )
+        .send({ legalName: 'Nope Org', type: 'vendor' })
+        .expect(403),
+    );
+
+    const list = await auth(
+      request(app.getHttpServer()).get('/api/v1/organizations'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listOrganizations', list);
+    expect(list.body.data.organizations.some((o: { id: string }) => o.id === orgId)).toBe(true);
+    expectContractResponse(
+      'listOrganizations',
+      await request(app.getHttpServer()).get('/api/v1/organizations').expect(401),
+    );
+    expectContractResponse(
+      'listOrganizations',
+      await auth(
+        request(app.getHttpServer()).get('/api/v1/organizations'),
+        suspendedCreator.accessToken,
+      ).expect(403),
+    );
+
+    const get = await auth(
+      request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}`),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('getOrganization', get);
+    expectContractResponse(
+      'getOrganization',
+      await request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}`).expect(401),
+    );
+    expectContractResponse(
+      'getOrganization',
+      await auth(
+        request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}`),
+        suspendedCreator.accessToken,
+      ).expect(403),
+    );
+
+    const hidden = await auth(
+      request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}`),
+      outsider.accessToken,
+    ).expect(404);
+    expectContractResponse('getOrganization', hidden);
+
+    const patch = await auth(
+      request(app.getHttpServer())
+        .patch(`/api/v1/organizations/${orgId}`)
+        .set('X-Request-Id', 'org-update'),
+      owner.accessToken,
+    )
+      .send({ tradingName: 'Acme Updated' })
+      .expect(200);
+    expectContractResponse('updateOrganization', patch);
+    expect(patch.body.data.tradingName).toBe('Acme Updated');
+
+    const auditUpdate = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='org-update'",
+    );
+    expect(auditUpdate.rows).toContainEqual({
+      action: 'organization.updated',
+      result: 'success',
+      request_id: 'org-update',
+    });
+
+    const badPatch = await auth(
+      request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}`),
+      owner.accessToken,
+    )
+      .send({})
+      .expect(400);
+    expectContractResponse('updateOrganization', badPatch);
+
+    const forbidden = await auth(
+      request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}`),
+      outsider.accessToken,
+    )
+      .send({ tradingName: 'X' })
+      .expect(404);
+    expectContractResponse('updateOrganization', forbidden);
+    expectContractResponse(
+      'updateOrganization',
+      await request(app.getHttpServer())
+        .patch(`/api/v1/organizations/${orgId}`)
+        .send({ tradingName: 'x' })
+        .expect(401),
+    );
+
+    // insufficient role (member, not owner/admin) gets 403
+    const member = await registerAndLogin('org-member');
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at) VALUES ($1,$2,(SELECT id FROM public.identity_users WHERE email=$3),'member','active',now(),now())`,
+      [randomUUID(), orgId, member.email],
+    );
+    const roleForbidden = await auth(
+      request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}`),
+      member.accessToken,
+    )
+      .send({ tradingName: 'Nope' })
+      .expect(403);
+    expectContractResponse('updateOrganization', roleForbidden);
+  });
+
+  test('lists/invites/updates/removes organization members with access controls', async () => {
+    const owner = await registerAndLogin('mem-owner');
+    const other = await registerAndLogin('mem-other');
+    const outsider = await registerAndLogin('mem-outsider');
+    const org = await auth(
+      request(app.getHttpServer()).post('/api/v1/organizations'),
+      owner.accessToken,
+    )
+      .send({ legalName: 'Members Co', type: 'corporate' })
+      .expect(201);
+    const orgId = org.body.data.id;
+
+    const members = await auth(
+      request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}/members`),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listOrganizationMembers', members);
+    expect(members.body.data.members.length).toBe(1);
+    expect(members.body.data.members[0].role).toBe('owner');
+    expectContractResponse(
+      'listOrganizationMembers',
+      await request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}/members`).expect(401),
+    );
+
+    const noAccess = await auth(
+      request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}/members`),
+      outsider.accessToken,
+    ).expect(404);
+    expectContractResponse('listOrganizationMembers', noAccess);
+    const suspendedMember = await registerAndLogin('mem-suspended');
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE email=$1", [
+      suspendedMember.email,
+    ]);
+    expectContractResponse(
+      'listOrganizationMembers',
+      await auth(
+        request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}/members`),
+        suspendedMember.accessToken,
+      ).expect(403),
+    );
+
+    const invite = await auth(
+      request(app.getHttpServer())
+        .post(`/api/v1/organizations/${orgId}/members/invitations`)
+        .set('X-Request-Id', 'invite-1'),
+      owner.accessToken,
+    )
+      .send({ email: other.email, role: 'member' })
+      .expect(201);
+    expectContractResponse('inviteOrganizationMember', invite);
+    expect(invite.body.data.status).toBe('pending');
+    expectContractResponse(
+      'inviteOrganizationMember',
+      await request(app.getHttpServer())
+        .post(`/api/v1/organizations/${orgId}/members/invitations`)
+        .send({ email: other.email, role: 'member' })
+        .expect(401),
+    );
+
+    const conflict = await auth(
+      request(app.getHttpServer()).post(`/api/v1/organizations/${orgId}/members/invitations`),
+      owner.accessToken,
+    )
+      .send({ email: other.email, role: 'member' })
+      .expect(409);
+    expectContractResponse('inviteOrganizationMember', conflict);
+
+    const badInvite = await auth(
+      request(app.getHttpServer()).post(`/api/v1/organizations/${orgId}/members/invitations`),
+      owner.accessToken,
+    )
+      .send({ email: 'nope', role: 'member' })
+      .expect(400);
+    expectContractResponse('inviteOrganizationMember', badInvite);
+
+    // add other as active member directly for role update/removal tests
+    const memberId = randomUUID();
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at) VALUES ($1,$2,(SELECT id FROM public.identity_users WHERE email=$3),'member','active',now(),now())`,
+      [memberId, orgId, other.email],
+    );
+    expectContractResponse(
+      'inviteOrganizationMember',
+      await auth(
+        request(app.getHttpServer()).post(`/api/v1/organizations/${orgId}/members/invitations`),
+        outsider.accessToken,
+      )
+        .send({ email: 'x@y.test', role: 'member' })
+        .expect(404),
+    );
+    expectContractResponse(
+      'inviteOrganizationMember',
+      await auth(
+        request(app.getHttpServer()).post(`/api/v1/organizations/${orgId}/members/invitations`),
+        other.accessToken,
+      )
+        .send({ email: 'x2@y.test', role: 'member' })
+        .expect(403),
+    );
+
+    const updated = await auth(
+      request(app.getHttpServer())
+        .patch(`/api/v1/organizations/${orgId}/members/${memberId}`)
+        .set('X-Request-Id', 'member-update'),
+      owner.accessToken,
+    )
+      .send({ role: 'admin' })
+      .expect(200);
+    expectContractResponse('updateOrganizationMember', updated);
+    expect(updated.body.data.role).toBe('admin');
+    expectContractResponse(
+      'updateOrganizationMember',
+      await request(app.getHttpServer())
+        .patch(`/api/v1/organizations/${orgId}/members/${memberId}`)
+        .send({ role: 'viewer' })
+        .expect(401),
+    );
+    expectContractResponse(
+      'updateOrganizationMember',
+      await auth(
+        request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}/members/${memberId}`),
+        owner.accessToken,
+      )
+        .send({})
+        .expect(400),
+    );
+
+    const forbidden = await auth(
+      request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}/members/${memberId}`),
+      outsider.accessToken,
+    )
+      .send({ role: 'viewer' })
+      .expect(404);
+    expectContractResponse('updateOrganizationMember', forbidden);
+
+    const memberOnly = await registerAndLogin('mem-only');
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at) VALUES ($1,$2,(SELECT id FROM public.identity_users WHERE email=$3),'member','active',now(),now())`,
+      [randomUUID(), orgId, memberOnly.email],
+    );
+    expectContractResponse(
+      'updateOrganizationMember',
+      await auth(
+        request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}/members/${memberId}`),
+        memberOnly.accessToken,
+      )
+        .send({ role: 'viewer' })
+        .expect(403),
+    );
+
+    expectContractResponse(
+      'removeOrganizationMember',
+      await request(app.getHttpServer())
+        .delete(`/api/v1/organizations/${orgId}/members/${memberId}`)
+        .expect(401),
+    );
+    expectContractResponse(
+      'removeOrganizationMember',
+      await auth(
+        request(app.getHttpServer()).delete(`/api/v1/organizations/${orgId}/members/${memberId}`),
+        memberOnly.accessToken,
+      ).expect(403),
+    );
+
+    const remove = await auth(
+      request(app.getHttpServer())
+        .delete(`/api/v1/organizations/${orgId}/members/${memberId}`)
+        .set('X-Request-Id', 'member-remove'),
+      owner.accessToken,
+    ).expect(204);
+    expectContractResponse('removeOrganizationMember', remove);
+
+    const missing = await auth(
+      request(app.getHttpServer()).delete(`/api/v1/organizations/${orgId}/members/${randomUUID()}`),
+      owner.accessToken,
+    ).expect(404);
+    expectContractResponse('removeOrganizationMember', missing);
+  });
+});
 test('exercises the recorded runtime contract coverage', () => {
   expectRuntimeCoverage();
 });
