@@ -9,7 +9,7 @@ export function Logo({ tagline = true }: { tagline?: boolean }) {
         alt="V-Inveztor"
         width={180}
         height={25}
-        priority
+        preload
       />
       {tagline ? (
         <span className="vi-logo__tag">Funding &amp; financing marketplace</span>

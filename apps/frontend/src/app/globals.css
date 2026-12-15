@@ -4,6 +4,7 @@
 
 @theme inline {
   --font-sans: var(--font-inter), Inter, sans-serif;
+  --font-sans--jarkata: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
   --color-brand: var(--color-brand);
   --color-navy: var(--color-navy);
   --color-ink: var(--color-ink);

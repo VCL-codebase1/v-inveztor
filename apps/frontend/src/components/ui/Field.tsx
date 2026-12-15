@@ -22,7 +22,7 @@ export function Field({
 }
 
 export function Input(props: InputHTMLAttributes<HTMLInputElement>) {
-  return <input className="vi-input" {...props} />;
+  return <input className="vi-input border-solid border-2  font-sans--jarkata " {...props} />;
 }
 
 export function Select({

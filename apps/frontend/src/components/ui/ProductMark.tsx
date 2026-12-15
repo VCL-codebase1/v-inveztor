@@ -1,69 +1,116 @@
 import Image from "next/image";
 
-type Brand = "idf" | "lpo" | "quirent" | "quicksal";
+export type Brand =
+  | "idf"
+  | "lpo"
+  | "quirent"
+  | "quicksal"
+  | "wocap"
+  | "schain"
+  | "invento"
+  | "equip"
+  | "quiod"
+  | "renew"
+  | "vinsure"
+  | "vfunds"
+  | "verichek";
 
-const labels: Record<Brand, string> = {
-  idf: "I/DF",
-  lpo: "L/PO",
-  quirent: "Qui-RENT",
-  quicksal: "QuickSal",
+const marks: Record<
+  Brand,
+  { src: string; alt: string; width: number; height: number; className?: string }
+> = {
+  idf: {
+    src: "/images/products/idf-logo.png",
+    alt: "I/DF",
+    width: 80,
+    height: 24,
+  },
+  lpo: { src: "/images/products/lpo.png", alt: "L/PO", width: 72, height: 20 },
+  quirent: {
+    src: "/images/products/quirent.png",
+    alt: "Qui-RENT",
+    width: 86,
+    height: 24,
+  },
+  quicksal: {
+    src: "/images/products/quicksal.png",
+    alt: "QuickSal",
+    width: 84,
+    height: 30,
+  },
+  wocap: {
+    src: "/images/products/wo-cap.png",
+    alt: "WavyCAP",
+    width: 90,
+    height: 34,
+  },
+  schain: {
+    src: "/images/products/schain.png",
+    alt: "S/C",
+    width: 88,
+    height: 39,
+  },
+  invento: {
+    src: "/images/products/invento.png",
+    alt: "InvENTO",
+    width: 88,
+    height: 40,
+  },
+  equip: {
+    src: "/images/products/equip.png",
+    alt: "EQUIP",
+    width: 88,
+    height: 40,
+  },
+  quiod: {
+    src: "/images/products/qui-od.png",
+    alt: "Qui-OD",
+    width: 88,
+    height: 40,
+  },
+  renew: {
+    src: "/images/products/renew-energ.png",
+    alt: "RenewEnerg",
+    width: 86,
+    height: 28,
+  },
+  vinsure: {
+    src: "/images/products/v-insure.png",
+    alt: "V-INSURE",
+    width: 76,
+    height: 22,
+  },
+  vfunds: {
+    src: "/images/products/v-funds.png",
+    alt: "V-FUNDS",
+    width: 84,
+    height: 26,
+  },
+  verichek: {
+    src: "/images/products/veri-chek.png",
+    alt: "VERI-CHEK",
+    width: 104,
+    height: 34,
+  },
 };
 
-export function ProductMark({ brand }: { brand: Brand }) {
-  if (brand === "idf") {
-    return (
-      <span className="product-mark product-mark--logo">
-        <Image
-          src="/images/products/idf-logo.png"
-          alt="IDF"
-          width={80}
-          height={24}
-        />
-      </span>
-    );
-  }
+export function ProductMark({
+  brand,
+  className,
+}: {
+  brand: Brand;
+  className?: string;
+}) {
+  const mark = marks[brand];
 
   return (
-    <span className="product-mark">
-      <BrandIcon brand={brand} />
-      <span>
-        {brand === "lpo" ? (
-          <>
-            <span style={{ color: "#7eb6ff" }}>L/</span>
-            <span style={{ color: "#e2b82e" }}>PO</span>
-          </>
-        ) : (
-          <span style={{ color: "#d7e7f5" }}>{labels[brand]}</span>
-        )}
-      </span>
+    <span className={`product-mark product-mark--logo ${className ?? ""}`.trim()}>
+      <Image
+        src={mark.src}
+        alt={mark.alt}
+        width={mark.width}
+        height={mark.height}
+      />
     </span>
-  );
-}
-
-function BrandIcon({ brand }: { brand: Brand }) {
-  if (brand === "lpo") {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 8.5 12 4l8 4.5-8 4.5L4 8.5Z" fill="#3d6fd8" />
-        <path d="M4 12.2 12 16.6l8-4.4" fill="none" stroke="#6ea0f0" strokeWidth="1.6" />
-        <path d="M4 15.6 12 20l8-4.4" fill="none" stroke="#8fb6f5" strokeWidth="1.6" />
-      </svg>
-    );
-  }
-
-  if (brand === "quirent") {
-    return (
-      <svg viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M4 11.2 12 4.8l8 6.4" fill="none" stroke="#6ea0f0" strokeWidth="1.7" />
-        <path d="M7 10.8V19h10v-8.2" fill="none" stroke="#d7e7f5" strokeWidth="1.6" />
-      </svg>
-    );
-  }
-
-  return (
-    <svg viewBox="0 0 24 24" aria-hidden="true">
-      <circle cx="12" cy="12" r="8" fill="#2f64d6" />
-      <path d="M12 7.5a4.5 4.5 0 1 1-3.2 7.7" fill="none" stroke="#e8f2ff" strokeWidth="1.7" />
-    </svg>
   );
 }

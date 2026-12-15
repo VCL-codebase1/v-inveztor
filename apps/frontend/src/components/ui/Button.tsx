@@ -4,11 +4,22 @@ import { cn } from "@/lib/cn";
 
 type Variant = "primary" | "secondary" | "ghost" | "light" | "dark";
 type Size = "sm" | "md" | "lg";
+type Rounded = "none" | "sm" | "md" | "lg" | "xl" | "full";
+
+const ROUNDED_CLASSES: Record<Rounded, string> = {
+  none: "rounded-none",
+  sm: "rounded-sm",
+  md: "rounded-md",
+  lg: "rounded-lg",
+  xl: "rounded-xl",
+  full: "rounded-full",
+};
 
 type Common = {
   children: ReactNode;
   variant?: Variant;
   size?: Size;
+  rounded?: Rounded;
   arrow?: boolean;
   block?: boolean;
   className?: string;
@@ -28,6 +39,7 @@ export function Button(props: ButtonAsButton | ButtonAsLink) {
     children,
     variant = "primary",
     size = "md",
+    rounded,
     arrow = false,
     block = false,
     className,
@@ -37,6 +49,7 @@ export function Button(props: ButtonAsButton | ButtonAsLink) {
     "vi-btn",
     `vi-btn--${variant}`,
     `vi-btn--${size}`,
+    rounded && `vi-btn--rounded-${rounded}`,
     block && "vi-btn--block",
     className,
   );
@@ -60,20 +73,22 @@ export function Button(props: ButtonAsButton | ButtonAsLink) {
     );
   }
 
-  const buttonProps = props as ButtonAsButton;
   const {
     type = "button",
     children: _children,
     variant: _variant,
     size: _size,
+    rounded: _rounded,
     arrow: _arrow,
     block: _block,
     className: _className,
     ...rest
-  } = buttonProps;
+  } = props as ButtonAsButton;
+
   void _children;
   void _variant;
   void _size;
+  void _rounded;
   void _arrow;
   void _block;
   void _className;

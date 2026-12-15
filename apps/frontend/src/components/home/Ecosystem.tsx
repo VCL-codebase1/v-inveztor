@@ -1,6 +1,7 @@
 import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
+import { ProductMark } from "@/components/ui/ProductMark";
 
 const points = [
   "Discover financing solutions aligned with your needs.",
@@ -21,6 +22,7 @@ export function Ecosystem() {
       />
       <div className="ecosystem__shade" />
       <Container className="ecosystem__content">
+        <ProductMark brand="vfunds" className="ecosystem__mark" />
         <p className="type-eyebrow">A connected financial ecosystem</p>
         <h2 id="ecosystem-title" className="type-display">
           More than access to

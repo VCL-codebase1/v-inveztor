@@ -2,6 +2,7 @@ import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { CreditGauge } from "@/components/ui/CreditGauge";
+import { ProductMark } from "@/components/ui/ProductMark";
 
 export function VeriChek() {
   return (
@@ -17,6 +18,7 @@ export function VeriChek() {
       <div className="insight__orb" aria-hidden="true" />
       <Container className="insight__grid">
         <div>
+          <ProductMark brand="verichek" className="insight__mark" />
           <p className="type-eyebrow">Financial intelligence</p>
           <h2 id="insight-title" className="type-display">
             Make your next financial

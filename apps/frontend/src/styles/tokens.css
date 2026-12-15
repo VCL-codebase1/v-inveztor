@@ -32,12 +32,15 @@
   --color-text-nav: #acbdc8;
   --color-text-inverse: #0b1a28;
   --color-text-on-brand: #0c2430;
+  --color-reagent-gray: #8A96A8; 
+  --color-reagent-form-text-grey: #727374;
+
 
   /* Glass */
   --color-glass: #11192733;
   --color-glass-border: #293740;
   --color-glass-strong: rgba(17, 25, 39, 0.55);
-  --color-line: rgba(172, 189, 200, 0.22);
+  --color-line: rgba(1, 6, 9, 0.22);
   --color-ring: rgba(214, 226, 234, 0.55);
 
   /* Feedback */
