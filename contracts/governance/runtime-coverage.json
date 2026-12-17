@@ -1,14 +1,154 @@
 {
-  "getCurrentUser": [200, 400, 401, 403, 429, 500],
-  "getHealth": [200, 400],
-  "getReadiness": [200, 400, 503],
-  "login": [200, 400, 401, 403, 429, 500],
-  "logout": [204, 400, 401, 403, 429, 500],
-  "refreshSession": [200, 400, 401, 403, 429, 500],
-  "registerAccount": [201, 400, 403, 409, 429, 500],
-  "requestPasswordReset": [202, 400, 403, 429, 500],
-  "resendVerification": [202, 400, 403, 429, 500],
-  "resetPassword": [200, 400, 401, 403, 429, 500],
-  "updateCurrentUser": [200, 400, 401, 403, 422, 429, 500],
-  "verifyEmail": [200, 400, 401, 403, 429, 500]
+  "createOrganization": [
+    201,
+    400,
+    401,
+    403
+  ],
+  "getCurrentUser": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "getHealth": [
+    200,
+    400
+  ],
+  "getOrganization": [
+    200,
+    401,
+    403,
+    404
+  ],
+  "getReadiness": [
+    200,
+    400,
+    503
+  ],
+  "inviteOrganizationMember": [
+    201,
+    400,
+    401,
+    403,
+    404,
+    409
+  ],
+  "listMySessions": [
+    200,
+    400,
+    401,
+    403
+  ],
+  "listOrganizationMembers": [
+    200,
+    401,
+    403,
+    404
+  ],
+  "listOrganizations": [
+    200,
+    401,
+    403
+  ],
+  "login": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "logout": [
+    204,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "refreshSession": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "registerAccount": [
+    201,
+    400,
+    403,
+    409,
+    429,
+    500
+  ],
+  "removeOrganizationMember": [
+    204,
+    401,
+    403,
+    404
+  ],
+  "requestPasswordReset": [
+    202,
+    400,
+    403,
+    429,
+    500
+  ],
+  "resendVerification": [
+    202,
+    400,
+    403,
+    429,
+    500
+  ],
+  "resetPassword": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "revokeMySession": [
+    204,
+    400,
+    401,
+    403,
+    404
+  ],
+  "updateCurrentUser": [
+    200,
+    400,
+    401,
+    403,
+    422,
+    429,
+    500
+  ],
+  "updateOrganization": [
+    200,
+    400,
+    401,
+    403,
+    404
+  ],
+  "updateOrganizationMember": [
+    200,
+    400,
+    401,
+    403,
+    404
+  ],
+  "verifyEmail": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ]
 }
