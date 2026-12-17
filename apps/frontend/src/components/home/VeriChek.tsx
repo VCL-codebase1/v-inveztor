@@ -11,13 +11,12 @@ export function VeriChek() {
         src="/images/finance-desk.jpg"
         alt=""
         fill
-        sizes="100vw"
+        sizes="(max-width: 72rem) 100vw, 60vw"
         className="insight__photo"
       />
       <div className="insight__shade" />
-      <div className="insight__orb" aria-hidden="true" />
       <Container className="insight__grid">
-        <div>
+        <div className="insight__content">
           <ProductMark brand="verichek" className="insight__mark" />
           <p className="type-eyebrow">Financial intelligence</p>
           <h2 id="insight-title" className="type-display">
@@ -47,10 +46,14 @@ export function VeriChek() {
             </div>
           </div>
           <Button href="/creditcheck" arrow>
-            Explore Veri-chek
+            Explore Yaris-AI 
           </Button>
         </div>
-        <CreditGauge value={550} />
+
+        <div className="insight__visual">
+          <CreditGauge value={550} />
+          <div className="insight__orb" aria-hidden="true" />
+        </div>
       </Container>
     </section>
   );

@@ -15,7 +15,7 @@ export function HowItWorks() {
         className="how__arc"
         aria-hidden="true"
       />
-      <Container>
+      <Container className="how__inner">
         <div className="how__head">
           <div>
             <p className="type-eyebrow type-muted">How it works</p>
@@ -33,11 +33,11 @@ export function HowItWorks() {
         <div className="how__grid">
           {steps.map((step) => (
             <GlassCard key={step.n} className="step-card">
-              <div className="step-card__top">
-                <span className="step-card__num">{step.n}</span>
+              <span className="step-card__num">{step.n}</span>
+              <div className="step-card__body">
                 <h3>{step.title}</h3>
+                <p>{step.body}</p>
               </div>
-              <p>{step.body}</p>
             </GlassCard>
           ))}
         </div>

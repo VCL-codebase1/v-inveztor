@@ -223,8 +223,8 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
               : "Your V-Inveztor login is ready. You can choose how to use each product next."}
           </p>
           <div className="auth-form">
-            <Button href="/" size="lg" block>
-              Continue to the marketplace
+            <Button href="/dashboard" size="lg" block>
+            Continue to the dashboard
             </Button>
           </div>
         </div>
