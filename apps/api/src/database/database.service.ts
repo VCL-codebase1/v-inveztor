@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { Inject, Injectable, Logger, OnApplicationShutdown } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
 import {
@@ -122,6 +122,49 @@ interface ApiDatabase {
     created_at: Date;
     updated_at: Date;
   };
+  verification_documents: {
+    id: string;
+    owner_user_id: string;
+    subject_type: components['schemas']['VerificationSubmission']['subjectType'];
+    subject_id: string;
+    file_name: string;
+    content_type: string;
+    size_bytes: number;
+    purpose: components['schemas']['DocumentUploadIntentRequest']['purpose'];
+    upload_token_digest: string;
+    status: components['schemas']['DocumentReference']['status'];
+    upload_expires_at: Date;
+    created_at: Date;
+    updated_at: Date;
+  };
+  verification_submissions: {
+    id: string;
+    subject_type: components['schemas']['VerificationSubmission']['subjectType'];
+    subject_id: string;
+    verification_type: components['schemas']['VerificationSubmission']['verificationType'];
+    status: components['schemas']['VerificationSubmission']['status'];
+    reason_code: string | null;
+    review_reason: string | null;
+    notes: string | null;
+    created_at: Date;
+    updated_at: Date;
+  };
+  verification_submission_documents: {
+    submission_id: string;
+    document_id: string;
+  };
+  credit_assessments: {
+    id: string;
+    subject_type: components['schemas']['CreditAssessment']['subjectType'];
+    subject_id: string;
+    purpose: components['schemas']['CreditAssessment']['purpose'];
+    application_id: string | null;
+    status: components['schemas']['CreditAssessment']['status'];
+    outcome: components['schemas']['CreditAssessment']['outcome'];
+    reason_codes: string[];
+    created_at: Date;
+    completed_at: Date | null;
+  };
 }
 
 interface RefreshWrite {
@@ -142,6 +185,30 @@ interface PasswordResetWrite {
 const accountEmailDigest = sql<string>`encode(sha256(convert_to(account.email, 'UTF8')), 'hex')`;
 
 const sessionStatuses = ['active', 'pending_verification'] as const;
+const activeSubmissionStatuses = [
+  'submitted',
+  'under_review',
+  'more_information_required',
+] as const;
+const activeAssessmentStatuses = ['queued', 'in_progress'] as const;
+
+function isUniqueViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    (error as { code?: unknown }).code === '23505'
+  );
+}
+
+function decodeOffset(cursor: string | undefined): number | 'bad_cursor' {
+  if (cursor === undefined) return 0;
+  try {
+    return Math.max(0, parseInt(Buffer.from(cursor, 'base64url').toString('utf8'), 10) || 0);
+  } catch {
+    return 'bad_cursor';
+  }
+}
 
 function contractUser(
   user: Omit<Selectable<ApiDatabase['identity_users']>, 'password_hash'>,
@@ -162,8 +229,10 @@ function contractUser(
 @Injectable()
 export class DatabaseService implements OnApplicationShutdown {
   private readonly db: Kysely<ApiDatabase>;
+  private readonly documentUploadBaseUrl: string;
 
   constructor(@Inject(API_ENV) config: Environment) {
+    this.documentUploadBaseUrl = config.DOCUMENT_UPLOAD_BASE_URL;
     const pool = new Pool({
       connectionString: config.DATABASE_URL,
       max: 10,
@@ -1224,6 +1293,513 @@ export class DatabaseService implements OnApplicationShutdown {
         .execute();
       return 'removed' as const;
     });
+  }
+
+  private async currentVisibility(authorization: string | undefined) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return { error: 'unauthorized' as const };
+    const locked = await this.db
+      .transaction()
+      .execute((tx) => this.lockAccessSession(tx, accessDigest));
+    if (!locked) return { error: 'unauthorized' as const };
+    if (!sessionStatuses.some((status) => status === locked.user.status))
+      return { error: 'forbidden' as const };
+    const orgIds = await this.db
+      .selectFrom('organization_members')
+      .select('organization_id')
+      .where('user_id', '=', locked.user.id)
+      .where('status', '=', 'active')
+      .execute();
+    return {
+      userId: locked.user.id,
+      orgIds: orgIds.map((row) => row.organization_id),
+    };
+  }
+
+  private async requireSubjectAccess(
+    tx: Transaction<ApiDatabase>,
+    authorization: string | undefined,
+    subjectType: components['schemas']['VerificationSubmissionRequest']['subjectType'],
+    subjectId: string,
+    roles?: readonly string[],
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return { error: 'unauthorized' as const };
+    const locked = await this.lockAccessSession(tx, accessDigest);
+    if (!locked) return { error: 'unauthorized' as const };
+    const { user, now } = locked;
+    if (!sessionStatuses.some((status) => status === user.status))
+      return { error: 'forbidden' as const };
+    if (subjectType === 'user') {
+      if (subjectId !== user.id) return { error: 'not_found' as const };
+      return { user, now };
+    }
+
+    const org = await tx
+      .selectFrom('organizations')
+      .select('id')
+      .where('id', '=', subjectId)
+      .executeTakeFirst();
+    if (!org) return { error: 'not_found' as const };
+    const membership = await tx
+      .selectFrom('organization_members')
+      .select('role')
+      .where('organization_id', '=', subjectId)
+      .where('user_id', '=', user.id)
+      .where('status', '=', 'active')
+      .executeTakeFirst();
+    if (!membership) return { error: 'not_found' as const };
+    if (roles && !roles.includes(membership.role)) return { error: 'forbidden' as const };
+    return { user, now, org };
+  }
+
+  private toSubmission(
+    row: {
+      id: string;
+      subject_type: components['schemas']['VerificationSubmission']['subjectType'];
+      subject_id: string;
+      verification_type: components['schemas']['VerificationSubmission']['verificationType'];
+      status: components['schemas']['VerificationSubmission']['status'];
+      reason_code: string | null;
+      review_reason: string | null;
+      created_at: Date;
+      updated_at: Date;
+    },
+    documentIds: string[],
+  ): components['schemas']['VerificationSubmission'] {
+    return {
+      id: row.id,
+      subjectType: row.subject_type,
+      subjectId: row.subject_id,
+      verificationType: row.verification_type,
+      documentIds,
+      status: row.status,
+      reasonCode: row.reason_code,
+      reviewReason: row.review_reason,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    };
+  }
+
+  private toCreditAssessment(row: {
+    id: string;
+    subject_type: components['schemas']['CreditAssessment']['subjectType'];
+    subject_id: string;
+    purpose: components['schemas']['CreditAssessment']['purpose'];
+    status: components['schemas']['CreditAssessment']['status'];
+    outcome: components['schemas']['CreditAssessment']['outcome'];
+    reason_codes: string[];
+    created_at: Date;
+    completed_at: Date | null;
+  }): components['schemas']['CreditAssessment'] {
+    return {
+      id: row.id,
+      subjectType: row.subject_type,
+      subjectId: row.subject_id,
+      purpose: row.purpose,
+      status: row.status,
+      outcome: row.outcome ?? null,
+      reasonCodes: row.reason_codes ?? [],
+      createdAt: row.created_at.toISOString(),
+      completedAt: row.completed_at?.toISOString() ?? null,
+    };
+  }
+
+  async createDocumentUploadIntent(
+    authorization: string | undefined,
+    input: components['schemas']['DocumentUploadIntentRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const locked = await this.lockAccessSession(tx, accessDigest);
+      if (!locked) return 'unauthorized' as const;
+      const { user, now } = locked;
+      if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
+
+      const documentId = randomUUID();
+      const uploadToken = randomBytes(32).toString('base64url');
+      const expiresAt = new Date(now.getTime() + 15 * 60 * 1000);
+      const document = {
+        id: documentId,
+        owner_user_id: user.id,
+        subject_type: 'user' as const,
+        subject_id: user.id,
+        file_name: input.fileName,
+        content_type: input.contentType,
+        size_bytes: input.sizeBytes,
+        purpose: input.purpose,
+        upload_token_digest: createHash('sha256').update(uploadToken).digest('hex'),
+        status: 'uploaded' as const,
+        upload_expires_at: expiresAt,
+        created_at: now,
+        updated_at: now,
+      };
+      await tx.insertInto('verification_documents').values(document).execute();
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'verification.document_upload_intent_created',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+      const intent: components['schemas']['DocumentUploadIntent'] = {
+        documentId,
+        uploadUrl: `${this.documentUploadBaseUrl}/${documentId}?token=${uploadToken}`,
+        expiresAt: expiresAt.toISOString(),
+        requiredHeaders: { 'Content-Type': input.contentType },
+      };
+      return { intent };
+    });
+  }
+
+  async submitVerification(
+    authorization: string | undefined,
+    input: components['schemas']['VerificationSubmissionRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireSubjectAccess(
+        tx,
+        authorization,
+        input.subjectType,
+        input.subjectId,
+        ['owner', 'admin'],
+      );
+      if ('error' in access) return access.error;
+      const { user, now } = access;
+      const documentIds = [...new Set(input.documentIds)];
+      const documents = await tx
+        .selectFrom('verification_documents')
+        .select(['id', 'status'])
+        .where('id', 'in', documentIds)
+        .where('subject_type', '=', input.subjectType)
+        .where('subject_id', '=', input.subjectId)
+        .execute();
+      if (
+        documents.length !== documentIds.length ||
+        documents.some((document) => document.status !== 'available')
+      )
+        return 'unprocessable' as const;
+      const active = await tx
+        .selectFrom('verification_submissions')
+        .select('id')
+        .where('subject_type', '=', input.subjectType)
+        .where('subject_id', '=', input.subjectId)
+        .where('verification_type', '=', input.verificationType)
+        .where('status', 'in', activeSubmissionStatuses)
+        .executeTakeFirst();
+      if (active) return 'conflict' as const;
+
+      const submission = {
+        id: randomUUID(),
+        subject_type: input.subjectType,
+        subject_id: input.subjectId,
+        verification_type: input.verificationType,
+        status: 'submitted' as const,
+        reason_code: null,
+        review_reason: null,
+        notes: input.notes ?? null,
+        created_at: now,
+        updated_at: now,
+      };
+      try {
+        await tx.insertInto('verification_submissions').values(submission).execute();
+      } catch (error) {
+        if (isUniqueViolation(error)) return 'conflict' as const;
+        throw error;
+      }
+      await tx
+        .insertInto('verification_submission_documents')
+        .values(
+          documentIds.map((documentId) => ({
+            submission_id: submission.id,
+            document_id: documentId,
+          })),
+        )
+        .execute();
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'verification.submitted',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+      return { submission: this.toSubmission(submission, documentIds) };
+    });
+  }
+
+  async listVerificationSubmissions(
+    authorization: string | undefined,
+    cursor?: string,
+    limit = 20,
+  ) {
+    const visible = await this.currentVisibility(authorization);
+    if ('error' in visible) return visible.error;
+    const offset = decodeOffset(cursor);
+    if (offset === 'bad_cursor') return 'bad_cursor' as const;
+    const rows = await this.db
+      .selectFrom('verification_submissions as s')
+      .select([
+        's.id',
+        's.subject_type',
+        's.subject_id',
+        's.verification_type',
+        's.status',
+        's.reason_code',
+        's.review_reason',
+        's.created_at',
+        's.updated_at',
+      ])
+      .where((eb) => {
+        const own = eb.and([
+          eb('s.subject_type', '=', 'user'),
+          eb('s.subject_id', '=', visible.userId),
+        ]);
+        if (visible.orgIds.length === 0) return own;
+        return eb.or([
+          own,
+          eb.and([
+            eb('s.subject_type', '=', 'organization'),
+            eb('s.subject_id', 'in', visible.orgIds),
+          ]),
+        ]);
+      })
+      .orderBy('s.created_at', 'desc')
+      .orderBy('s.id', 'desc')
+      .limit(limit + 1)
+      .offset(offset)
+      .execute();
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    const ids = pageRows.map((row) => row.id);
+    const links = ids.length
+      ? await this.db
+          .selectFrom('verification_submission_documents')
+          .select(['submission_id', 'document_id'])
+          .where('submission_id', 'in', ids)
+          .orderBy('document_id', 'asc')
+          .execute()
+      : [];
+    const bySubmission = new Map<string, string[]>();
+    for (const link of links) {
+      const existing = bySubmission.get(link.submission_id) ?? [];
+      existing.push(link.document_id);
+      bySubmission.set(link.submission_id, existing);
+    }
+    return {
+      submissions: pageRows.map((row) => this.toSubmission(row, bySubmission.get(row.id) ?? [])),
+      page: {
+        nextCursor: hasMore
+          ? Buffer.from(String(offset + limit), 'utf8').toString('base64url')
+          : null,
+        hasMore,
+      },
+    };
+  }
+
+  async getVerificationSubmission(authorization: string | undefined, submissionId: string) {
+    const visible = await this.currentVisibility(authorization);
+    if ('error' in visible) return visible.error;
+    const row = await this.db
+      .selectFrom('verification_submissions as s')
+      .select([
+        's.id',
+        's.subject_type',
+        's.subject_id',
+        's.verification_type',
+        's.status',
+        's.reason_code',
+        's.review_reason',
+        's.created_at',
+        's.updated_at',
+      ])
+      .where('s.id', '=', submissionId)
+      .where((eb) => {
+        const own = eb.and([
+          eb('s.subject_type', '=', 'user'),
+          eb('s.subject_id', '=', visible.userId),
+        ]);
+        if (visible.orgIds.length === 0) return own;
+        return eb.or([
+          own,
+          eb.and([
+            eb('s.subject_type', '=', 'organization'),
+            eb('s.subject_id', 'in', visible.orgIds),
+          ]),
+        ]);
+      })
+      .executeTakeFirst();
+    if (!row) return 'not_found' as const;
+    const links = await this.db
+      .selectFrom('verification_submission_documents')
+      .select('document_id')
+      .where('submission_id', '=', submissionId)
+      .orderBy('document_id', 'asc')
+      .execute();
+    return {
+      submission: this.toSubmission(
+        row,
+        links.map((link) => link.document_id),
+      ),
+    };
+  }
+
+  async createCreditAssessment(
+    authorization: string | undefined,
+    input: components['schemas']['CreditAssessmentRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireSubjectAccess(
+        tx,
+        authorization,
+        input.subjectType,
+        input.subjectId,
+        ['owner', 'admin'],
+      );
+      if ('error' in access) return access.error;
+      const { user, now } = access;
+      const active = await tx
+        .selectFrom('credit_assessments')
+        .select('id')
+        .where('subject_type', '=', input.subjectType)
+        .where('subject_id', '=', input.subjectId)
+        .where('purpose', '=', input.purpose)
+        .where('status', 'in', activeAssessmentStatuses)
+        .executeTakeFirst();
+      if (active) return 'conflict' as const;
+
+      const assessment = {
+        id: randomUUID(),
+        subject_type: input.subjectType,
+        subject_id: input.subjectId,
+        purpose: input.purpose,
+        application_id: input.applicationId ?? null,
+        status: 'queued' as const,
+        outcome: null,
+        reason_codes: [],
+        created_at: now,
+        completed_at: null,
+      };
+      try {
+        await tx.insertInto('credit_assessments').values(assessment).execute();
+      } catch (error) {
+        if (isUniqueViolation(error)) return 'conflict' as const;
+        throw error;
+      }
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'credit_assessment.requested',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+      return { assessment: this.toCreditAssessment(assessment) };
+    });
+  }
+
+  async listCreditAssessments(authorization: string | undefined, cursor?: string, limit = 20) {
+    const visible = await this.currentVisibility(authorization);
+    if ('error' in visible) return visible.error;
+    const offset = decodeOffset(cursor);
+    if (offset === 'bad_cursor') return 'bad_cursor' as const;
+    const rows = await this.db
+      .selectFrom('credit_assessments as c')
+      .select([
+        'c.id',
+        'c.subject_type',
+        'c.subject_id',
+        'c.purpose',
+        'c.status',
+        'c.outcome',
+        'c.reason_codes',
+        'c.created_at',
+        'c.completed_at',
+      ])
+      .where((eb) => {
+        const own = eb.and([
+          eb('c.subject_type', '=', 'user'),
+          eb('c.subject_id', '=', visible.userId),
+        ]);
+        if (visible.orgIds.length === 0) return own;
+        return eb.or([
+          own,
+          eb.and([
+            eb('c.subject_type', '=', 'organization'),
+            eb('c.subject_id', 'in', visible.orgIds),
+          ]),
+        ]);
+      })
+      .orderBy('c.created_at', 'desc')
+      .orderBy('c.id', 'desc')
+      .limit(limit + 1)
+      .offset(offset)
+      .execute();
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    return {
+      assessments: pageRows.map((row) => this.toCreditAssessment(row)),
+      page: {
+        nextCursor: hasMore
+          ? Buffer.from(String(offset + limit), 'utf8').toString('base64url')
+          : null,
+        hasMore,
+      },
+    };
+  }
+
+  async getCreditAssessment(authorization: string | undefined, assessmentId: string) {
+    const visible = await this.currentVisibility(authorization);
+    if ('error' in visible) return visible.error;
+    const row = await this.db
+      .selectFrom('credit_assessments as c')
+      .select([
+        'c.id',
+        'c.subject_type',
+        'c.subject_id',
+        'c.purpose',
+        'c.status',
+        'c.outcome',
+        'c.reason_codes',
+        'c.created_at',
+        'c.completed_at',
+      ])
+      .where('c.id', '=', assessmentId)
+      .where((eb) => {
+        const own = eb.and([
+          eb('c.subject_type', '=', 'user'),
+          eb('c.subject_id', '=', visible.userId),
+        ]);
+        if (visible.orgIds.length === 0) return own;
+        return eb.or([
+          own,
+          eb.and([
+            eb('c.subject_type', '=', 'organization'),
+            eb('c.subject_id', 'in', visible.orgIds),
+          ]),
+        ]);
+      })
+      .executeTakeFirst();
+    if (!row) return 'not_found' as const;
+    return { assessment: this.toCreditAssessment(row) };
   }
 
   async onApplicationShutdown(): Promise<void> {
