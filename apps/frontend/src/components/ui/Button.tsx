@@ -2,9 +2,27 @@ import Link from "next/link";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import { cn } from "@/lib/cn";
 
-type Variant = "primary" | "secondary" | "ghost" | "light" | "dark";
+type Variant = "primary" | "accent" | "secondary" | "ghost" | "light" | "dark";
 type Size = "sm" | "md" | "lg";
 type Rounded = "none" | "sm" | "md" | "lg" | "xl" | "full";
+
+const VARIANT_CLASSES: Record<Variant, string> = {
+  primary:
+    "bg-brand-bar text-text-on-brand shadow-[0_0.5rem_1.25rem_rgba(77,182,157,0.22)] hover:bg-[#5ec4ab]",
+  accent:
+    "bg-brand text-[#04131a] shadow-[0_0.5rem_1.5rem_rgba(0,190,155,0.28)] hover:bg-[#12cba6]",
+  secondary:
+    "border-white/70 bg-transparent text-white hover:border-white hover:bg-white/6",
+  ghost: "border-line bg-transparent text-white",
+  light: "bg-white text-brand",
+  dark: "border-white/18 bg-[rgba(8,16,24,0.55)] text-white",
+};
+
+const SIZE_CLASSES: Record<Size, string> = {
+  sm: "min-h-[2.35rem] px-4 py-[0.55rem] text-xs",
+  md: "min-h-[2.65rem] px-[1.2rem] py-[0.7rem] text-md",
+  lg: "min-h-[3.15rem] px-[1.45rem] py-[0.85rem] text-md",
+};
 
 const ROUNDED_CLASSES: Record<Rounded, string> = {
   none: "rounded-none",
@@ -39,18 +57,18 @@ export function Button(props: ButtonAsButton | ButtonAsLink) {
     children,
     variant = "primary",
     size = "md",
-    rounded,
+    rounded = "full",
     arrow = false,
     block = false,
     className,
   } = props;
 
   const classes = cn(
-    "vi-btn",
-    `vi-btn--${variant}`,
-    `vi-btn--${size}`,
-    rounded && `vi-btn--rounded-${rounded}`,
-    block && "vi-btn--block",
+    "inline-flex cursor-pointer items-center justify-center gap-1.5 border border-transparent font-bold leading-none no-underline whitespace-nowrap transition duration-180 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-px active:translate-y-0 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-55 disabled:hover:translate-y-0",
+    VARIANT_CLASSES[variant],
+    SIZE_CLASSES[size],
+    ROUNDED_CLASSES[rounded],
+    block && "w-full",
     className,
   );
 
@@ -58,7 +76,7 @@ export function Button(props: ButtonAsButton | ButtonAsLink) {
     <>
       <span>{children}</span>
       {arrow ? (
-        <span className="vi-btn__arrow" aria-hidden="true">
+        <span className="text-[0.95em] leading-none" aria-hidden="true">
           ↗
         </span>
       ) : null}

@@ -10,9 +10,11 @@ const suggestions: Record<string, string> = {
   "Equipment or assets": "Equipment Financing",
   "Invoices or receivables": "Invoice Discounting / Factoring",
   "Purchase orders": "LPO / PO Financing",
-  "Rent": "Rent Financing",
+  Rent: "Rent Financing",
   "Salary advance": "Salary Advance",
 };
+
+const finderLabel = "text-[0.68rem] tracking-[0.06em] text-text-muted uppercase";
 
 export function FundingFinder() {
   const [who, setWho] = useState("Small or medium-sized business");
@@ -35,28 +37,34 @@ export function FundingFinder() {
   }
 
   return (
-    <section className="finder" id="funding-finder" aria-labelledby="finder-title">
+    <section className="bg-brand-bar py-[clamp(2rem,5vw,3.5rem)]" id="funding-finder" aria-labelledby="finder-title">
       <Container>
-        <div className="finder__panel">
+        <div className="grid grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)] items-center gap-[clamp(1.25rem,3vw,2.5rem)] rounded-[1.25rem] border border-[rgba(12,48,42,0.28)] bg-[rgba(77,182,157,0.18)] p-[clamp(1.25rem,3vw,2.4rem)] max-nav:grid-cols-1">
           <div>
-            <p className="type-kicker">Dynamic funding finder</p>
-            <h2 id="finder-title">
+            <p className="type-kicker text-[#1d4a42]">Dynamic funding finder</p>
+            <h2
+              id="finder-title"
+              className="mt-2.5 text-[clamp(2rem,4vw,3.15rem)] leading-[1.05] font-medium tracking-[-0.045em] text-[#16324a]"
+            >
               What are you
               <br />
               looking to
               <br />
               finance?
             </h2>
-            <p className="finder__lead">
+            <p className="mt-3.5 max-w-md text-md leading-snug text-[#1b3d48]">
               Tell us a little about your funding needs. We&apos;ll suggest relevant
               financing instruments to help you explore your options.
             </p>
-            <p className="finder__note">
+            <p className="mt-3.5 max-w-md text-sm leading-snug text-[#1b3d48] opacity-85">
               Your result is an indicative product match, not a funding approval.
             </p>
           </div>
-          <form className="finder__form" onSubmit={onSubmit}>
-            <Field label="Who are you?">
+          <form
+            className="grid grid-cols-2 gap-3.5 rounded-2xl bg-navy p-[1.15rem] max-md:grid-cols-1"
+            onSubmit={onSubmit}
+          >
+            <Field label="Who are you?" labelClassName={finderLabel}>
               <Select value={who} onChange={(event) => setWho(event.target.value)}>
                 <option>Small or medium-sized business</option>
                 <option>Individual</option>
@@ -65,7 +73,7 @@ export function FundingFinder() {
                 <option>Entrepreneur</option>
               </Select>
             </Field>
-            <Field label="What do you need funding for?">
+            <Field label="What do you need funding for?" labelClassName={finderLabel}>
               <Select value={need} onChange={(event) => setNeed(event.target.value)}>
                 <option>Working capital</option>
                 <option>Equipment or assets</option>
@@ -75,7 +83,7 @@ export function FundingFinder() {
                 <option>Salary advance</option>
               </Select>
             </Field>
-            <Field label="How much do you need? (₦)">
+            <Field label="How much do you need? (₦)" labelClassName={finderLabel}>
               <Input
                 inputMode="numeric"
                 placeholder="e.g. 500000"
@@ -83,7 +91,7 @@ export function FundingFinder() {
                 onChange={(event) => setAmount(event.target.value)}
               />
             </Field>
-            <Field label="Preferred duration">
+            <Field label="Preferred duration" labelClassName={finderLabel}>
               <Select
                 value={duration}
                 onChange={(event) => setDuration(event.target.value)}
@@ -94,10 +102,12 @@ export function FundingFinder() {
                 <option>More than 12 months</option>
               </Select>
             </Field>
-            <Button type="submit" size="lg" block arrow>
+            <Button type="submit" size="lg" block arrow className="col-span-full">
               Find my financing options
             </Button>
-            {result ? <p className="finder__result">{result}</p> : null}
+            {result ? (
+              <p className="col-span-full text-sm leading-snug text-white">{result}</p>
+            ) : null}
           </form>
         </div>
       </Container>

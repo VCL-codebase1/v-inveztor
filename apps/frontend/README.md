@@ -13,12 +13,13 @@ Open [http://localhost:3000](http://localhost:3000).
 
 ## Design system
 
-Shared values live in `src/styles/tokens.css`. Component styles that consume those tokens live in `src/styles/components.css`.
+Shared values live in `src/styles/tokens.css`. Layout and page styling uses Tailwind utilities. Reusable primitives take size, shape, and extra classes through props and `cn`.
 
 Reusable pieces:
 
-- `Button`, `GlassCard`, `Container`, `Field`, `Input`, `Select`, `Logo`, `SectionHeading`
+- `Button`, `GlassCard`, `Container`, `Field`, `Input`, `Select`, `Logo`, `SectionHeading`, `Pill`
 - Layout: `Header`, `Footer`, `SiteShell`
+- Dashboard: `DashCard`
 
 A visual reference is available at `/design-system`.
 

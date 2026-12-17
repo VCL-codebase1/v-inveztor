@@ -1,6 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { DashCard } from "@/components/dashboard/DashCard";
+import { Pill, PillButton } from "@/components/ui/Pill";
+import { cn } from "@/lib/cn";
 
 type NotificationItem = {
   id: string;
@@ -40,35 +43,31 @@ export default function DashboardNotificationsPage() {
   }
 
   return (
-    <div className="dash-stack">
-      <div className="dash__header" style={{ marginBottom: 0 }}>
-        <h1 className="dash__title">Notifications</h1>
+    <div className="flex flex-col gap-4.5">
+      <div>
+        <h1 className="text-[clamp(1.45rem,2.4vw,1.85rem)] leading-[1.15] font-semibold tracking-[-0.03em] text-white">
+          Notifications
+        </h1>
       </div>
 
       {items.map((item) => (
-        <div
+        <DashCard
           key={item.id}
-          className="dash-card dash-card--beam dash-banner"
-          style={{ marginBottom: 0, opacity: item.read ? 0.65 : 1 }}
+          className={cn(
+            "flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-start",
+            item.read && "opacity-65",
+          )}
         >
-          <div className="dash-card__inner">
-            <h2>{item.title}</h2>
-            <p>{item.body}</p>
+          <div>
+            <h2 className="text-[1.15rem] font-semibold text-white">{item.title}</h2>
+            <p className="mt-1 text-[0.825rem] text-[#c5d0d8]/85">{item.body}</p>
           </div>
-          <div className="dash-card__inner">
-            {item.read ? (
-              <span className="dash-pill dash-pill--muted">Read</span>
-            ) : (
-              <button
-                type="button"
-                className="dash-pill dash-pill--action"
-                onClick={() => markAsRead(item.id)}
-              >
-                Mark as read
-              </button>
-            )}
-          </div>
-        </div>
+          {item.read ? (
+            <Pill variant="muted">Read</Pill>
+          ) : (
+            <PillButton onClick={() => markAsRead(item.id)}>Mark as read</PillButton>
+          )}
+        </DashCard>
       ))}
     </div>
   );

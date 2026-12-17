@@ -1,18 +1,32 @@
 import Image from "next/image";
 import Link from "next/link";
+import { cn } from "@/lib/cn";
 
-export function Logo({ tagline = true }: { tagline?: boolean }) {
+export function Logo({
+  tagline = true,
+  className,
+}: {
+  tagline?: boolean;
+  className?: string;
+}) {
   return (
-    <Link href="/" className="vi-logo" aria-label="V-Inveztor home">
+    <Link
+      href="/"
+      className={cn("inline-flex w-fit flex-col gap-0.5 no-underline", className)}
+      aria-label="V-Inveztor home"
+    >
       <Image
         src="/images/logo.png"
         alt="V-Inveztor"
         width={180}
         height={25}
         preload
+        className="h-auto w-[clamp(8.5rem,14vw,10.6rem)]"
       />
       {tagline ? (
-        <span className="vi-logo__tag">Funding &amp; financing marketplace</span>
+        <span className="text-[0.5rem] font-medium tracking-[0.08em] text-text-muted uppercase">
+          Funding &amp; financing marketplace
+        </span>
       ) : null}
     </Link>
   );

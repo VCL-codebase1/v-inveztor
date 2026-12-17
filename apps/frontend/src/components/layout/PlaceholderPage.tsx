@@ -12,9 +12,11 @@ export function PlaceholderPage({
   return (
     <SiteShell>
       <Container>
-        <section className="placeholder">
+        <section className="flex min-h-[60vh] flex-col items-start gap-4 py-20">
           <p className="type-eyebrow type-muted">V-Inveztor</p>
-          <h1>{title}</h1>
+          <h1 className="text-[clamp(2rem,4vw,3.2rem)] font-medium tracking-[-0.04em]">
+            {title}
+          </h1>
           <p className="type-body type-muted">{body}</p>
           <Button href="/" arrow>
             Back home

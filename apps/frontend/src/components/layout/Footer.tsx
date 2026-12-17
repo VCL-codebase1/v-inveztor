@@ -37,26 +37,33 @@ const columns = [
 
 export function Footer() {
   return (
-    <footer className="site-footer">
-      <Container className="site-footer__grid">
-        <div className="site-footer__brand">
+    <footer className="bg-footer pt-12">
+      <Container className="grid grid-cols-[1.3fr_repeat(3,minmax(0,0.8fr))] gap-6 pb-8 max-nav:grid-cols-2 max-md:grid-cols-1">
+        <div>
           <Logo />
-          <p>Connecting Capital. Financing Growth. Unlocking Opportunities.</p>
+          <p className="mt-3.5 max-w-64 text-[0.9rem] leading-snug text-text-muted">
+            Connecting Capital. Financing Growth. Unlocking Opportunities.
+          </p>
         </div>
         {columns.map((column) => (
           <div key={column.title}>
-            <h2>{column.title}</h2>
-            <ul>
+            <h2 className="mb-3 text-[0.95rem] font-bold">{column.title}</h2>
+            <ul className="grid gap-1.5">
               {column.links.map(([label, href]) => (
                 <li key={label}>
-                  <Link href={href}>{label}</Link>
+                  <Link
+                    href={href}
+                    className="text-[0.9rem] text-text-soft no-underline hover:text-white"
+                  >
+                    {label}
+                  </Link>
                 </li>
               ))}
             </ul>
           </div>
         ))}
       </Container>
-      <Container className="site-footer__legal">
+      <Container className="flex justify-between gap-4 border-t border-text-muted/28 py-4 pb-5 text-[0.82rem] text-text-muted max-md:flex-col">
         <p>© 2026 VethanCon Technologies Ltd. All rights reserved.</p>
         <p>A product of VethanCon Technologies Ltd</p>
       </Container>

@@ -13,8 +13,13 @@ export function CreditGauge({ value = 550 }: { value?: number }) {
   const ny = cy + Math.sin(radians) * needle;
 
   return (
-    <div className="gauge">
-      <svg viewBox="0 0 320 190" role="img" aria-label={`Illustrative credit score ${value}`}>
+    <div className="relative z-2 flex w-full flex-col items-center">
+      <svg
+        viewBox="0 0 320 190"
+        role="img"
+        aria-label={`Illustrative credit score ${value}`}
+        className="h-auto w-[min(100%,29rem)]"
+      >
         <defs>
           <linearGradient id="gaugeArc" x1="0" y1="0" x2="1" y2="0">
             <stop offset="0%" stopColor="#f0a07a" />
@@ -59,8 +64,10 @@ export function CreditGauge({ value = 550 }: { value?: number }) {
         />
         <circle cx={cx} cy={cy} r="6" fill="#f08a62" />
       </svg>
-      <div className="gauge__value">{value}</div>
-      <Button href="/creditcheck" size="sm">
+      <div className="absolute top-[47%] text-[clamp(2.35rem,4vw,3.25rem)] font-medium tracking-[-0.04em] text-white">
+        {value}
+      </div>
+      <Button href="/creditcheck" size="sm" className="mt-2">
         Check your credit score
       </Button>
     </div>

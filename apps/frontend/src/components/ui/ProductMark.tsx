@@ -1,4 +1,5 @@
 import Image from "next/image";
+import { cn } from "@/lib/cn";
 
 export type Brand =
   | "idf"
@@ -104,12 +105,13 @@ export function ProductMark({
   const mark = marks[brand];
 
   return (
-    <span className={`product-mark product-mark--logo ${className ?? ""}`.trim()}>
+    <span className={cn("inline-flex min-h-6 items-center", className)}>
       <Image
         src={mark.src}
         alt={mark.alt}
         width={mark.width}
         height={mark.height}
+        className="h-6 w-auto max-w-[6.5rem] object-contain object-left"
       />
     </span>
   );

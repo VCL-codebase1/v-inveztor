@@ -18,48 +18,44 @@ const swatches = [
 export default function DesignSystemPage() {
   return (
     <SiteShell>
-      <Container className="ds-page">
+      <Container className="grid gap-8 py-12 pb-20">
         <div>
           <p className="type-eyebrow type-muted">Design system</p>
           <h1 className="type-display">Tokens and reusable components</h1>
           <p className="type-body type-muted">
-            Shared values live in src/styles/tokens.css. Update a token there to restyle
-            buttons, cards, type, and layout together.
+            Shared values live in src/styles/tokens.css. Buttons, fields, and cards
+            take size, shape, and extra classes through props and cn.
           </p>
         </div>
 
         <section>
-          <h2 className="type-display" style={{ fontSize: "1.6rem" }}>
-            Color
-          </h2>
-          <div className="ds-swatches">
+          <h2 className="type-display text-[1.6rem]">Color</h2>
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
             {swatches.map(([name, value]) => (
-              <div className="ds-swatch" key={name}>
-                <i style={{ background: value }} />
-                <span>{name}</span>
+              <div
+                className="overflow-hidden rounded-xl border border-glass-border"
+                key={name}
+              >
+                <i className="block h-14" style={{ background: value }} />
+                <span className="block px-2.5 py-2 text-xs text-text-muted">{name}</span>
               </div>
             ))}
           </div>
         </section>
 
         <section>
-          <h2 className="type-display" style={{ fontSize: "1.6rem" }}>
-            Type
-          </h2>
-          <p className="type-hero" style={{ textAlign: "left" }}>
-            Capital for every stage
-          </p>
+          <h2 className="type-display text-[1.6rem]">Type</h2>
+          <p className="type-hero text-left">Capital for every stage</p>
           <p className="type-path-title">Capital works differently</p>
           <p className="type-nav">Home · Financing Solutions · CreditCheck</p>
           <p className="type-announce">A smarter way to connect capital with opportunity</p>
         </section>
 
         <section>
-          <h2 className="type-display" style={{ fontSize: "1.6rem" }}>
-            Buttons
-          </h2>
-          <div className="ds-row">
+          <h2 className="type-display text-[1.6rem]">Buttons</h2>
+          <div className="flex flex-wrap items-center gap-3">
             <Button arrow>Primary</Button>
+            <Button variant="accent">Accent</Button>
             <Button variant="secondary">Secondary</Button>
             <Button variant="light" arrow>
               Light
@@ -72,19 +68,21 @@ export default function DesignSystemPage() {
             <Button size="lg" arrow>
               Large
             </Button>
+            <Button rounded="md">Rounded md</Button>
+            <Button rounded="none" className="px-6">
+              Extra class
+            </Button>
           </div>
         </section>
 
         <section>
-          <h2 className="type-display" style={{ fontSize: "1.6rem" }}>
-            Glass card and fields
-          </h2>
-          <GlassCard className="path-card" style={{ maxWidth: "22rem" }}>
+          <h2 className="type-display text-[1.6rem]">Glass card and fields</h2>
+          <GlassCard className="flex min-h-[14.25rem] max-w-[22rem] flex-col px-5 py-5">
             <h3>I&apos;m looking for funding</h3>
             <p>Explore financing options for personal needs, business operations and expansion.</p>
-            <span className="path-card__cta">Find funding ⟶</span>
+            <span className="mt-4 text-md font-bold text-white">Find funding ⟶</span>
           </GlassCard>
-          <div style={{ maxWidth: "22rem", marginTop: "1rem", display: "grid", gap: "0.8rem" }}>
+          <div className="mt-4 grid max-w-[22rem] gap-3">
             <Field label="Email">
               <Input placeholder="Enter your email" />
             </Field>

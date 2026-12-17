@@ -7,7 +7,13 @@ export function Container({
   ...props
 }: HTMLAttributes<HTMLDivElement> & { children: ReactNode }) {
   return (
-    <div className={cn("vi-container", className)} {...props}>
+    <div
+      className={cn(
+        "mx-auto w-[min(100%-var(--gutter)*2,var(--container-wide))]",
+        className,
+      )}
+      {...props}
+    >
       {children}
     </div>
   );

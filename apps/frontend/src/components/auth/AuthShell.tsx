@@ -9,31 +9,36 @@ export function AuthShell({
   description?: string;
 }) {
   return (
-    <div className="auth">
-      <section className="auth__art">
+    <div className="relative grid min-h-screen grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] overflow-hidden bg-[#071526] max-nav:grid-cols-1">
+      <section className="relative z-2 flex min-h-screen flex-col justify-between gap-8 px-[clamp(1.25rem,5vw,4.5rem)] py-[clamp(1.75rem,4vw,3rem)] max-nav:min-h-auto max-md:gap-5 max-md:pb-1">
         <Logo />
-        <div className="auth__copy">
-          <p className="auth__kicker">One account. Every financing product.</p>
-          <h1>
+        <div className="flex flex-1 flex-col justify-center py-4 max-md:max-w-[34rem]">
+          <p className="text-sm font-medium text-white/92">One account. Every financing product.</p>
+          <h1 className="mt-2.5 max-w-[18ch] text-[clamp(2.1rem,4.2vw,3.45rem)] leading-[1.08] font-semibold tracking-[-0.05em] max-md:max-w-none">
             Capital for every stage
             <br />
-            of <span>your journey.</span>
+            of <span className="text-brand">your journey.</span>
           </h1>
-          <p className="auth__lede">{description}</p>
+          <p className="mt-4 max-w-md text-md leading-normal text-white/86">{description}</p>
         </div>
-        <p className="auth__legal">© 2026 VethanCon Technologies Ltd</p>
+        <p className="text-xs text-white/72 max-nav:hidden">© 2026 VethanCon Technologies Ltd</p>
       </section>
 
-      <div className="auth__eclipse" aria-hidden="true">
+      <div
+        className="pointer-events-none absolute inset-y-0 left-1/2 z-1 flex -translate-x-[82%] items-stretch max-md:opacity-35"
+        aria-hidden="true"
+      >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
           src="/images/auth/authEclipse.svg"
           alt=""
-          className="auth__eclipse-img"
+          className="block h-full w-auto max-w-none max-nav:-translate-x-[5%] max-md:translate-x-[4%]"
         />
       </div>
 
-      <section className="auth__panel">{children}</section>
+      <section className="relative z-2 flex items-center justify-center px-[clamp(1rem,4vw,3rem)] py-[clamp(1.5rem,4vw,2.5rem)] max-md:items-start max-md:pt-2">
+        {children}
+      </section>
     </div>
   );
 }

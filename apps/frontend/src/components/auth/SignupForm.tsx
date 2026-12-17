@@ -3,13 +3,13 @@
 import {
   FormEvent,
   KeyboardEvent,
-  useEffect,
   useMemo,
   useRef,
   useState,
 } from "react";
 import { Button } from "@/components/ui/Button";
-import { Field, Input, Select } from "@/components/ui/Field";
+import { Field, FieldError, Input, Select } from "@/components/ui/Field";
+import { cn } from "@/lib/cn";
 
 type Mode = "signup" | "signin";
 type IdType = "bvn" | "nin";
@@ -25,6 +25,9 @@ function isStrongPassword(value: string) {
     /\d/.test(value)
   );
 }
+
+const authLink =
+  "cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand underline underline-offset-[0.15em]";
 
 export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   const [mode, setMode] = useState<Mode>(initialMode);
@@ -46,10 +49,6 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
     pep: "",
     screening: false,
   });
-
-  useEffect(() => {
-    setMode(initialMode);
-  }, [initialMode]);
 
   const progress = useMemo(() => [1, 2, 3].map((item) => item <= step), [step]);
   const otpValue = otp.join("");
@@ -182,13 +181,21 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
         : "Step 3 of 3. One check unlocks every product.";
 
   return (
-    <div className="auth-card">
-      <div className="auth-tabs mt-16" role="tablist" aria-label="Account access" >
+    <div className="w-[min(100%,26.75rem)]">
+      <div
+        className="mt-16 grid w-[min(100%,38.5rem)] grid-cols-2 rounded-full border border-brand-bar/55 p-0.5"
+        role="tablist"
+        aria-label="Account access"
+      >
         <button
           type="button"
           role="tab"
           aria-selected={mode === "signup"}
           onClick={() => switchMode("signup")}
+          className={cn(
+            "min-h-[2.35rem] cursor-pointer rounded-full border-0 bg-transparent text-sm font-semibold text-white/88",
+            mode === "signup" && "bg-brand text-[#04131a]",
+          )}
         >
           Create account
         </button>
@@ -197,55 +204,61 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           role="tab"
           aria-selected={mode === "signin"}
           onClick={() => switchMode("signin")}
-          className=""
+          className={cn(
+            "min-h-[2.35rem] cursor-pointer rounded-full border-0 bg-transparent text-sm font-semibold text-white/88",
+            mode === "signin" && "bg-brand text-[#04131a]",
+          )}
         >
-
           Sign in
         </button>
       </div>
 
       {mode === "signup" ? (
-        <div className="auth-progress" aria-hidden="true">
+        <div className="my-4 grid w-full grid-cols-3 gap-1.5" aria-hidden="true">
           {progress.map((active, index) => (
-            <span key={index} className={active ? "is-active" : undefined} />
+            <span
+              key={index}
+              className={cn("h-0.5 rounded-full bg-white/82", active && "bg-brand")}
+            />
           ))}
         </div>
       ) : (
-        <div className="auth-progress auth-progress--spacer" aria-hidden="true" />
+        <div className="invisible my-4 grid w-full grid-cols-3 gap-1.5" aria-hidden="true" />
       )}
 
       {done ? (
         <div>
-          <h2>{mode === "signin" ? "Signed in" : "Identity verified"}</h2>
-          <p className="sub">
+          <h2 className="text-[1.2rem] font-bold text-white">
+            {mode === "signin" ? "Signed in" : "Identity verified"}
+          </h2>
+          <p className="mt-1.5 max-w-sm text-sm leading-snug text-text-muted/92">
             {mode === "signin"
               ? "Your sign-in details were accepted for this preview."
               : "Your V-Inveztor login is ready. You can choose how to use each product next."}
           </p>
-          <div className="auth-form">
-            <Button href="/dashboard" size="lg" block>
-            Continue to the dashboard
+          <div className="mt-4 grid gap-3.5">
+            <Button href="/dashboard" variant="accent" size="lg" block>
+              Continue to the dashboard
             </Button>
           </div>
         </div>
-
-        
       ) : (
         <>
-          <h2>{mode === "signin" ? "Sign in to your account" : signupTitle}</h2>
-          <p className="sub">
+          <h2 className="text-[1.2rem] font-bold text-white">
+            {mode === "signin" ? "Sign in to your account" : signupTitle}
+          </h2>
+          <p className="mt-1.5 max-w-sm text-sm leading-snug text-text-muted/92">
             {mode === "signin"
               ? "Use the email and password for your V-Inveztor login."
               : signupSub}
           </p>
 
-          <form className="auth-form" onSubmit={onSubmit} noValidate>
+          <form className="mt-4 grid gap-3.5" onSubmit={onSubmit} noValidate>
             {mode === "signup" && step === 1 ? (
               <>
-                <div className="auth-row">
+                <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
                   <Field label="First name" error={errors.firstName}>
                     <Input
-                    
                       value={form.firstName}
                       placeholder="Enter first name"
                       autoComplete="given-name"
@@ -297,9 +310,10 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                     onChange={(event) => update("confirm", event.target.value)}
                   />
                 </Field>
-                <label className="vi-check">
+                <label className="flex items-start gap-2.5 text-xs leading-snug text-text-soft">
                   <input
                     type="checkbox"
+                    className="mt-0.5 accent-brand-bar"
                     checked={form.terms}
                     onChange={(event) => update("terms", event.target.checked)}
                   />
@@ -308,20 +322,24 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                     my identity data is processed.
                   </span>
                 </label>
-                {errors.terms ? <span className="vi-error">{errors.terms}</span> : null}
+                {errors.terms ? <FieldError>{errors.terms}</FieldError> : null}
               </>
             ) : null}
 
             {mode === "signup" && step === 2 ? (
               <>
-                <div className="otp-grid" role="group" aria-label="One-time passcode">
+                <div
+                  className="grid grid-cols-6 gap-2 max-md:gap-1.5"
+                  role="group"
+                  aria-label="One-time passcode"
+                >
                   {otp.map((digit, index) => (
                     <input
                       key={index}
                       ref={(node) => {
                         otpRefs.current[index] = node;
                       }}
-                      className="otp-input"
+                      className="aspect-square min-h-[2.85rem] w-full rounded-[0.7rem] border border-[#1f8f86] bg-[#0d2138] text-center text-[1.05rem] font-semibold text-white outline-none focus:outline-2 focus:outline-brand-bar focus:outline-offset-px max-md:min-h-[2.55rem]"
                       type="text"
                       inputMode="numeric"
                       autoComplete={index === 0 ? "one-time-code" : "off"}
@@ -337,10 +355,10 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                     />
                   ))}
                 </div>
-                {errors.otp ? <span className="vi-error">{errors.otp}</span> : null}
-                <p className="auth-help">
+                {errors.otp ? <FieldError>{errors.otp}</FieldError> : null}
+                <p className="text-sm text-white/82">
                   Didn&apos;t get it?{" "}
-                  <button type="button" className="auth-link">
+                  <button type="button" className={authLink}>
                     Resend code
                   </button>
                 </p>
@@ -349,29 +367,24 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
 
             {mode === "signup" && step === 3 ? (
               <>
-                <div className="id-toggle" role="group" aria-label="Identity document">
-                  <button
-                    type="button"
-                    className={idType === "bvn" ? "is-active" : undefined}
-                    onClick={() => {
-                      setIdType("bvn");
-                      update("identityNumber", "");
-                      setErrors((current) => ({ ...current, identityNumber: undefined }));
-                    }}
-                  >
-                    BVN
-                  </button>
-                  <button
-                    type="button"
-                    className={idType === "nin" ? "is-active" : undefined}
-                    onClick={() => {
-                      setIdType("nin");
-                      update("identityNumber", "");
-                      setErrors((current) => ({ ...current, identityNumber: undefined }));
-                    }}
-                  >
-                    NIN
-                  </button>
+                <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Identity document">
+                  {(["bvn", "nin"] as const).map((type) => (
+                    <button
+                      key={type}
+                      type="button"
+                      className={cn(
+                        "min-h-[2.65rem] cursor-pointer rounded-[0.7rem] border border-white/18 bg-[#0d2138] font-semibold text-white/78",
+                        idType === type && "border-brand bg-brand/6 text-brand",
+                      )}
+                      onClick={() => {
+                        setIdType(type);
+                        update("identityNumber", "");
+                        setErrors((current) => ({ ...current, identityNumber: undefined }));
+                      }}
+                    >
+                      {type.toUpperCase()}
+                    </button>
+                  ))}
                 </div>
                 <Field
                   label={
@@ -384,7 +397,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                   <Input
                     inputMode="numeric"
                     value={form.identityNumber}
-                    placeholder={idType === "bvn" ? "11 digits" : "11 digits"}
+                    placeholder="11 digits"
                     maxLength={11}
                     onChange={(event) =>
                       update(
@@ -407,9 +420,10 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                     <option value="yes">Yes</option>
                   </Select>
                 </Field>
-                <label className="vi-check">
+                <label className="flex items-start gap-2.5 text-xs leading-snug text-text-soft">
                   <input
                     type="checkbox"
+                    className="mt-0.5 accent-brand-bar"
                     checked={form.screening}
                     onChange={(event) => update("screening", event.target.checked)}
                   />
@@ -418,10 +432,8 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                     lists, as the law requires.
                   </span>
                 </label>
-                {errors.screening ? (
-                  <span className="vi-error">{errors.screening}</span>
-                ) : null}
-                <p className="auth-disclaimer">
+                {errors.screening ? <FieldError>{errors.screening}</FieldError> : null}
+                <p className="text-[0.68rem] leading-snug text-text-muted/78">
                   Used only to confirm who you are, over an encrypted connection. We
                   never ask for your PIN, card details or one-time codes here.
                 </p>
@@ -451,7 +463,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
               </>
             ) : null}
 
-            <Button type="submit" size="md" rounded="xl">
+            <Button type="submit" variant="accent" size="md" rounded="xl">
               {mode === "signin"
                 ? "Sign in"
                 : step === 1
@@ -463,18 +475,18 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           </form>
 
           {mode === "signup" && step === 1 ? (
-            <p className="auth-switch">
+            <p className="mt-4 text-center text-sm text-white/84">
               Already have an account?{" "}
-              <button type="button" onClick={() => switchMode("signin")}>
+              <button type="button" className={authLink} onClick={() => switchMode("signin")}>
                 Sign in
               </button>
             </p>
           ) : null}
 
           {mode === "signin" ? (
-            <p className="auth-switch">
+            <p className="mt-4 text-center text-sm text-white/84">
               Need an account?{" "}
-              <button type="button" onClick={() => switchMode("signup")}>
+              <button type="button" className={authLink} onClick={() => switchMode("signup")}>
                 Create account
               </button>
             </p>
