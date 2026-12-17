@@ -12,9 +12,9 @@ const CONTROL_BASE =
 
 const CONTROL_TONE: Record<Tone, string> = {
   default:
-    "rounded-xl border-2 border-solid border-[#1f8f86] bg-[#20345C] text-form placeholder:text-text-muted/70",
+    "rounded-[var(--radius-input)] border border-solid border-[#1f8f86] bg-[#0d2138] text-white placeholder:text-text-muted/70",
   dashboard:
-    "rounded-[0.55rem] border border-[rgba(45,118,168,0.45)] bg-[#12294d] text-white placeholder:text-text-muted/70",
+    "rounded-[var(--radius-input)] border border-[rgba(45,118,168,0.45)] bg-[#12294d] text-white placeholder:text-text-muted/70",
 };
 
 export function Field({

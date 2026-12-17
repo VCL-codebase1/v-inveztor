@@ -1,9 +1,10 @@
 import { Logo } from "@/components/ui/Logo";
+import { AUTH_COPY } from "@/lib/auth-copy";
 import type { ReactNode } from "react";
 
 export function AuthShell({
   children,
-  description = "Create one V-Inveztor login, verify your identity once, then pick the products you want to use.",
+  description = AUTH_COPY.leftBody,
 }: {
   children: ReactNode;
   description?: string;
@@ -13,7 +14,7 @@ export function AuthShell({
       <section className="relative z-2 flex min-h-screen flex-col justify-between gap-8 px-[clamp(1.25rem,5vw,4.5rem)] py-[clamp(1.75rem,4vw,3rem)] max-nav:min-h-auto max-md:gap-5 max-md:pb-1">
         <Logo />
         <div className="flex flex-1 flex-col justify-center py-4 max-md:max-w-[34rem]">
-          <p className="text-sm font-medium text-white/92">One account. Every financing product.</p>
+          <p className="text-sm font-medium text-white/92">{AUTH_COPY.leftEyebrow}</p>
           <h1 className="mt-2.5 max-w-[18ch] text-[clamp(2.1rem,4.2vw,3.45rem)] leading-[1.08] font-semibold tracking-[-0.05em] max-md:max-w-none">
             Capital for every stage
             <br />
@@ -21,7 +22,7 @@ export function AuthShell({
           </h1>
           <p className="mt-4 max-w-md text-md leading-normal text-white/86">{description}</p>
         </div>
-        <p className="text-xs text-white/72 max-nav:hidden">© 2026 VethanCon Technologies Ltd</p>
+        <p className="text-xs text-white/72 max-nav:hidden">{AUTH_COPY.copyright}</p>
       </section>
 
       <div
@@ -30,8 +31,11 @@ export function AuthShell({
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/images/auth/authEclipse.svg"
+          src="/images/auth/AuthEclipse.svg"
           alt=""
+          width={240}
+          height={900}
+          decoding="async"
           className="block h-full w-auto max-w-none max-nav:-translate-x-[5%] max-md:translate-x-[4%]"
         />
       </div>

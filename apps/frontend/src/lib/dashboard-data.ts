@@ -15,7 +15,6 @@ export type DashboardProduct = {
       description:
         "Get cash against unpaid invoices from approved principals, or fund them.",
       available: true,
-      href: "/dashboard/idf",
     },
     {
       id: "lpo",

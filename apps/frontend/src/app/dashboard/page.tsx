@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 import { DashCard } from "@/components/dashboard/DashCard";
 import { Button } from "@/components/ui/Button";
@@ -14,9 +13,31 @@ import { cn } from "@/lib/cn";
 const productCardClass =
   "relative flex min-h-[9.75rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.34)] bg-[rgba(10,30,62,0.78)] px-5 py-[1.15rem] text-left text-inherit no-underline transition hover:-translate-y-0.5 hover:border-[rgba(0,190,155,0.65)] hover:bg-[rgba(14,41,82,0.92)]";
 
+const IDF_ROLES = [
+  {
+    id: "vendor",
+    title: "Vendor",
+    description: "I want to finance my invoices",
+  },
+  {
+    id: "financier",
+    title: "Financier",
+    description: "I want to fund invoices",
+  },
+] as const;
+
 export default function DashboardHomePage() {
   const [comingSoonProduct, setComingSoonProduct] =
     useState<DashboardProduct | null>(null);
+  const [idfOpen, setIdfOpen] = useState(false);
+
+  function handleProductClick(product: DashboardProduct) {
+    if (product.id === "idf") {
+      setIdfOpen(true);
+      return;
+    }
+    setComingSoonProduct(product);
+  }
 
   return (
     <>
@@ -40,74 +61,104 @@ export default function DashboardHomePage() {
         <Pill variant="verified">Verified</Pill>
       </DashCard>
 
-      <section className="grid grid-cols-3 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Financing products">
-        {DASHBOARD_PRODUCTS.map((product) => {
-          const cardContent = (
-            <>
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="inline-flex h-[1.85rem] items-center justify-center rounded-[0.45rem] bg-white px-2.5 py-1.5">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={product.logo}
-                      alt={product.name}
-                      className="h-[1.15rem] w-auto max-w-[5.5rem] object-contain"
-                    />
-                  </div>
-                  <span
-                    className={cn(
-                      "rounded-full bg-white/8 px-2.5 py-1 text-[0.68rem] font-medium text-white/78",
-                      product.available && "bg-brand/16 text-brand-bar",
-                    )}
-                  >
-                    {product.available ? "Available now" : "Coming soon"}
-                  </span>
+      <section className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1" aria-label="Financing products">
+        {DASHBOARD_PRODUCTS.map((product) => (
+          <button
+            key={product.id}
+            type="button"
+            className={productCardClass}
+            onClick={() => handleProductClick(product)}
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <div className="inline-flex h-[1.85rem] items-center justify-center rounded-[0.45rem] bg-white px-2.5 py-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={product.logo}
+                    alt={product.name}
+                    className="h-[1.15rem] w-auto max-w-[5.5rem] object-contain"
+                    loading="lazy"
+                    decoding="async"
+                  />
                 </div>
-
-                <h3 className="mt-3.5 text-[0.95rem] font-semibold text-white">{product.name}</h3>
-                <p className="mt-1 text-[0.76rem] leading-snug text-[#c5d0d8]/80">
-                  {product.description}
-                </p>
+                <span
+                  className={cn(
+                    "rounded-full bg-white/8 px-2.5 py-1 text-[0.68rem] font-medium text-white/78",
+                    product.available && "bg-brand/16 text-brand-bar",
+                  )}
+                >
+                  {product.available ? "Available now" : "Coming soon"}
+                </span>
               </div>
 
-              <span className="mt-3.5 inline-flex items-center gap-1 text-[0.78rem] font-semibold text-brand">
-                {product.available ? "Get started" : "Coming soon"} ↗
-              </span>
-            </>
-          );
+              <h3 className="mt-3.5 text-[0.95rem] font-semibold text-white">{product.name}</h3>
+              <p className="mt-1 text-[0.76rem] leading-snug text-[#c5d0d8]/80">
+                {product.description}
+              </p>
+            </div>
 
-          if (product.available && product.href) {
-            return (
-              <Link key={product.id} href={product.href} className={productCardClass}>
-                {cardContent}
-              </Link>
-            );
-          }
-
-          return (
-            <button
-              key={product.id}
-              type="button"
-              className={productCardClass}
-              onClick={() => setComingSoonProduct(product)}
-            >
-              {cardContent}
-            </button>
-          );
-        })}
+            <span className="mt-3.5 inline-flex items-center gap-1 text-[0.78rem] font-semibold text-brand">
+              {product.available ? "Get started" : "Coming soon"} ↗
+            </span>
+          </button>
+        ))}
       </section>
+
+      {idfOpen ? (
+        <div
+          className="fixed inset-0 z-60 grid place-items-center bg-[rgba(3,10,22,0.74)] p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="idf-role-title"
+          onClick={() => setIdfOpen(false)}
+        >
+          <div
+            className="w-[min(100%,26.5rem)] rounded-[1.15rem] border border-[rgba(45,118,168,0.45)] bg-[#0d2242] p-6 shadow-[0_1.5rem_3.5rem_rgba(0,0,0,0.45)]"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="idf-role-title" className="text-[1.35rem] font-semibold text-white">
+              IDF
+            </h3>
+            <p className="mt-1 text-[0.9rem] text-white/82">How do you want to use it?</p>
+            <div className="mt-4 grid gap-3">
+              {IDF_ROLES.map((role) => (
+                <button
+                  key={role.id}
+                  type="button"
+                  className="cursor-pointer rounded-[var(--radius-cta)] border border-transparent bg-[#16325a] px-4 py-3.5 text-left transition hover:border-brand/45 hover:bg-[#1b3b68]"
+                  onClick={() => setIdfOpen(false)}
+                >
+                  <span className="block text-[0.95rem] font-semibold text-white">
+                    {role.title}
+                  </span>
+                  <span className="mt-0.5 block text-[0.8rem] text-white/78">
+                    {role.description}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="mt-4 cursor-pointer border-0 bg-transparent p-0 text-[0.88rem] font-semibold text-brand"
+              onClick={() => setIdfOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {comingSoonProduct ? (
         <div
-          className="fixed inset-0 z-60 grid place-items-center bg-[rgba(3,10,22,0.74)] p-4 backdrop-blur-[6px]"
+          className="fixed inset-0 z-60 grid place-items-center bg-[rgba(3,10,22,0.74)] p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="coming-soon-title"
           onClick={() => setComingSoonProduct(null)}
         >
           <div
-            className="w-[min(100%,26rem)] rounded-2xl border border-brand/42 bg-[#0d2242] p-6 text-center shadow-[0_1.5rem_3.5rem_rgba(0,0,0,0.45)]"
-            onClick={(e) => e.stopPropagation()}
+            className="w-[min(100%,26rem)] rounded-[1.15rem] border border-brand/42 bg-[#0d2242] p-6 text-center shadow-[0_1.5rem_3.5rem_rgba(0,0,0,0.45)]"
+            onClick={(event) => event.stopPropagation()}
           >
             <div className="mb-4 inline-flex items-center justify-center rounded-[0.55rem] bg-white px-3.5 py-2">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -130,7 +181,7 @@ export default function DashboardHomePage() {
                 type="button"
                 variant="accent"
                 size="md"
-                rounded="md"
+                rounded="cta"
                 block
                 onClick={() => setComingSoonProduct(null)}
               >

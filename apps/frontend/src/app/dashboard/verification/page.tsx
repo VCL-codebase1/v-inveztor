@@ -140,7 +140,7 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
         type="button"
         variant="accent"
         size="md"
-        rounded="md"
+        rounded="cta"
         block
         disabled={submitting}
         onClick={handleSubmit}

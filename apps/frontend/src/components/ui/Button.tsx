@@ -4,7 +4,7 @@ import { cn } from "@/lib/cn";
 
 type Variant = "primary" | "accent" | "secondary" | "ghost" | "light" | "dark";
 type Size = "sm" | "md" | "lg";
-type Rounded = "none" | "sm" | "md" | "lg" | "xl" | "full";
+type Rounded = "none" | "sm" | "md" | "lg" | "xl" | "full" | "cta" | "input";
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
@@ -26,11 +26,13 @@ const SIZE_CLASSES: Record<Size, string> = {
 
 const ROUNDED_CLASSES: Record<Rounded, string> = {
   none: "rounded-none",
-  sm: "rounded-sm",
-  md: "rounded-md",
-  lg: "rounded-lg",
-  xl: "rounded-xl",
+  sm: "rounded-[var(--radius-sm)]",
+  md: "rounded-[var(--radius-cta)]",
+  lg: "rounded-[var(--radius-lg)]",
+  xl: "rounded-[var(--radius-xl)]",
   full: "rounded-full",
+  cta: "rounded-[var(--radius-cta)]",
+  input: "rounded-[var(--radius-input)]",
 };
 
 type Common = {

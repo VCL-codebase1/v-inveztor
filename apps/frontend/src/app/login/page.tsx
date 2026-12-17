@@ -3,7 +3,7 @@ import { SignupForm } from "@/components/auth/SignupForm";
 
 export default function LoginPage() {
   return (
-    <AuthShell description="Sign in to your V-Inveztor login, then continue with the products you use.">
+    <AuthShell>
       <SignupForm initialMode="signin" />
     </AuthShell>
   );

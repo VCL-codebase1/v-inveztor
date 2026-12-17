@@ -46,6 +46,8 @@
   --text-path: var(--text-path);
   --text-hero: var(--text-hero);
 
+  --radius-input: var(--radius-input);
+  --radius-cta: var(--radius-cta);
   --radius-pill: var(--radius-pill);
   --container-wide: var(--container-wide);
   --spacing-gutter: var(--gutter);

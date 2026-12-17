@@ -179,6 +179,9 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </button>
 
           <div className="ml-auto flex items-center gap-3">
+            <span className="text-[0.9rem] font-medium text-white/92 max-sm:hidden">
+              Victor Simon Murana
+            </span>
             <div
               className="grid size-[2.35rem] place-items-center rounded-full bg-brand text-[0.9rem] font-bold text-[#04131a]"
               aria-hidden="true"
