@@ -29,4 +29,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 
 ## Proposed, not approved
 
-None.
+- [007. S4 bid tenant selection](007-s4-bid-organization-selection.md) — proposes adding a required `organizationId` to `CreateBidRequest` so bids are attributed to an explicit investor tenant; bid implementation remains blocked pending approval.
