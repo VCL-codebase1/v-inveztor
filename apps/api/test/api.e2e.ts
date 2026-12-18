@@ -2904,14 +2904,17 @@ describe('Sprint 3 verification and credit assessment', () => {
 
 describe('Sprint 4 invoices', () => {
   let s4App: INestApplication;
+  let docsApp: INestApplication;
   const token = () => randomBytes(32).toString('base64url');
   const digest = (v: string) => createHash('sha256').update(v).digest('hex');
 
   beforeAll(async () => {
     s4App = await startApi(testDatabaseUrl, 'test');
+    docsApp = await startApi(testDatabaseUrl, 'test');
   });
 
   afterAll(async () => {
+    await docsApp?.close();
     await s4App?.close();
   });
 
@@ -3423,6 +3426,347 @@ describe('Sprint 4 invoices', () => {
     expectContractResponse(
       'getInvoice',
       await auth(request(s4App.getHttpServer()).get(draftPath), owner.accessToken).expect(403),
+    );
+    await database.query("UPDATE public.identity_users SET status='active' WHERE id=$1", [
+      owner.user.id,
+    ]);
+  });
+
+  test('attaches invoice documents and lists safe metadata for the owning organization', async () => {
+    const owner = await registerAndLogin('s4-doc-owner');
+    const viewer = await registerAndLogin('s4-doc-viewer');
+    const investor = await registerAndLogin('s4-doc-investor');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+    const investorOrgId = await seedOrg(investor.user.id, 'investor');
+    const invoiceId = await seedInvoice(organizationId, { invoiceNumber: 'INV-S4-DOC-1' });
+    const invoiceDocumentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const purchaseOrderDocumentId = await seedDocument(
+      owner.user.id,
+      'organization',
+      organizationId,
+    );
+    const documentsPath = `/api/v1/invoices/${invoiceId}/documents`;
+
+    const attached = await auth(
+      request(docsApp.getHttpServer()).post(documentsPath).set('X-Request-Id', 's4-attach'),
+      owner.accessToken,
+    )
+      .send({ documentId: invoiceDocumentId, documentType: 'invoice' })
+      .expect(201);
+    expectContractResponse('attachInvoiceDocument', attached);
+    expect(attached.body.meta.requestId).toBe('s4-attach');
+    expect(attached.body.data).toMatchObject({
+      id: invoiceDocumentId,
+      documentType: 'invoice',
+      fileName: 'invoice.pdf',
+      contentType: 'application/pdf',
+      status: 'available',
+    });
+    const audit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s4-attach'",
+    );
+    expect(audit.rows).toEqual([
+      { action: 'invoice.document_attached', result: 'success', request_id: 's4-attach' },
+    ]);
+
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId: purchaseOrderDocumentId, documentType: 'purchase_order' })
+        .expect(201),
+    );
+
+    const firstPage = await auth(
+      request(docsApp.getHttpServer())
+        .get(`${documentsPath}?limit=1`)
+        .set('X-Request-Id', 's4-docs'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listInvoiceDocuments', firstPage);
+    expect(firstPage.body.meta.requestId).toBe('s4-docs');
+    expect(firstPage.body.data.documents).toHaveLength(1);
+    const firstPageDocumentId = firstPage.body.data.documents[0].id as string;
+    expect([invoiceDocumentId, purchaseOrderDocumentId]).toContain(firstPageDocumentId);
+    expect(firstPage.body.data.page.hasMore).toBe(true);
+    const cursor = firstPage.body.data.page.nextCursor as string;
+    expect(cursor).toBeTruthy();
+
+    const secondPage = await auth(
+      request(docsApp.getHttpServer()).get(
+        `${documentsPath}?limit=1&cursor=${encodeURIComponent(cursor)}`,
+      ),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listInvoiceDocuments', secondPage);
+    expect(secondPage.body.data.documents).toHaveLength(1);
+    const secondPageDocumentId = secondPage.body.data.documents[0].id as string;
+    expect([invoiceDocumentId, purchaseOrderDocumentId]).toContain(secondPageDocumentId);
+    expect(secondPageDocumentId).not.toBe(firstPageDocumentId);
+    expect(secondPage.body.data.page.hasMore).toBe(false);
+    expect(secondPage.body.data.page.nextCursor).toBeNull();
+
+    const viewerList = await auth(
+      request(docsApp.getHttpServer()).get(documentsPath),
+      viewer.accessToken,
+    ).expect(200);
+    expectContractResponse('listInvoiceDocuments', viewerList);
+    expect(viewerList.body.data.documents).toHaveLength(2);
+    expect(investorOrgId).toBeTruthy();
+
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await auth(request(docsApp.getHttpServer()).get(documentsPath), investor.accessToken).expect(
+        404,
+      ),
+    );
+  });
+
+  test('keeps organization documents in their tenant even when the caller uploaded them', async () => {
+    const owner = await registerAndLogin('s4-doc-tenant-owner');
+    const organizationId = await seedOrg(owner.user.id);
+    const foreignOrganizationId = await seedOrg(owner.user.id);
+    const invoiceId = await seedInvoice(organizationId);
+    const foreignDocumentId = await seedDocument(
+      owner.user.id,
+      'organization',
+      foreignOrganizationId,
+    );
+    const personalDocumentId = await seedDocument(owner.user.id, 'user', owner.user.id);
+    const path = `/api/v1/invoices/${invoiceId}/documents`;
+
+    const rejected = await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+      .send({ documentId: foreignDocumentId, documentType: 'invoice' })
+      .expect(404);
+    expectContractResponse('attachInvoiceDocument', rejected);
+
+    const attached = await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+      .send({ documentId: personalDocumentId, documentType: 'invoice' })
+      .expect(201);
+    expectContractResponse('attachInvoiceDocument', attached);
+    const listed = await auth(request(s4App.getHttpServer()).get(path), owner.accessToken).expect(
+      200,
+    );
+    expectContractResponse('listInvoiceDocuments', listed);
+    expect(listed.body.data.documents.map(({ id }: { id: string }) => id)).toEqual([
+      personalDocumentId,
+    ]);
+  });
+
+  test('rejects an attachment once a concurrent submission commits', async () => {
+    const owner = await registerAndLogin('s4-doc-submit-owner');
+    const organizationId = await seedOrg(owner.user.id);
+    const invoiceId = await seedInvoice(organizationId);
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const writer = await database.connect();
+    try {
+      await writer.query('BEGIN');
+      const process = await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const pid = process.rows[0]!.pid;
+      await writer.query("UPDATE public.invoices SET status = 'submitted' WHERE id = $1", [
+        invoiceId,
+      ]);
+      let finished = false;
+      const attachment = auth(
+        request(s4App.getHttpServer()).post(`/api/v1/invoices/${invoiceId}/documents`),
+        owner.accessToken,
+      )
+        .send({ documentId, documentType: 'invoice' })
+        .then((response) => {
+          finished = true;
+          return response;
+        });
+
+      // Commit after the HTTP handler reaches the locked invoice or finishes without waiting.
+      let waitedForInvoice = false;
+      for (let attempt = 0; attempt < 100 && !finished; attempt++) {
+        const blocked = await database.query(
+          'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+          [pid],
+        );
+        if (blocked.rows.length > 0) {
+          waitedForInvoice = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      await writer.query('COMMIT');
+      const response = await attachment;
+      expect(waitedForInvoice).toBe(true);
+      expect(response.status).toBe(409);
+      expectContractResponse('attachInvoiceDocument', response);
+      const links = await database.query(
+        'SELECT document_id FROM public.invoice_documents WHERE invoice_id = $1',
+        [invoiceId],
+      );
+      expect(links.rows).toEqual([]);
+    } catch (error) {
+      await writer.query('ROLLBACK');
+      throw error;
+    } finally {
+      writer.release();
+    }
+  });
+
+  test('rejects invalid, unauthorized, foreign, duplicate and unavailable document operations', async () => {
+    const owner = await registerAndLogin('s4-doc-guard-owner');
+    const viewer = await registerAndLogin('s4-doc-guard-viewer');
+    const outsider = await registerAndLogin('s4-doc-guard-outsider');
+    const investor = await registerAndLogin('s4-doc-guard-investor');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+    const investorOrgId = await seedOrg(investor.user.id, 'investor');
+    const draftId = await seedInvoice(organizationId, {
+      invoiceNumber: 'INV-S4-DOC-GUARD-DRAFT',
+    });
+    const submittedId = await seedInvoice(organizationId, {
+      status: 'submitted',
+      invoiceNumber: 'INV-S4-DOC-GUARD-SUBMITTED',
+    });
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const submittedDocumentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const foreignDocumentId = await seedDocument(investor.user.id, 'organization', investorOrgId);
+    const scanningDocumentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    await database.query("UPDATE public.verification_documents SET status='scanning' WHERE id=$1", [
+      scanningDocumentId,
+    ]);
+    const documentsPath = `/api/v1/invoices/${draftId}/documents`;
+
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId, documentType: 'invoice' })
+        .expect(201),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(
+        request(docsApp.getHttpServer()).post(`/api/v1/invoices/not-a-uuid/documents`),
+        owner.accessToken,
+      )
+        .send({ documentId, documentType: 'invoice' })
+        .expect(400),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId, documentType: 'identity' })
+        .expect(400),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId, extra: true })
+        .expect(400),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await request(docsApp.getHttpServer())
+        .post(documentsPath)
+        .send({ documentId, documentType: 'invoice' })
+        .expect(401),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), viewer.accessToken)
+        .send({ documentId: submittedDocumentId, documentType: 'invoice' })
+        .expect(403),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), outsider.accessToken)
+        .send({ documentId: submittedDocumentId, documentType: 'invoice' })
+        .expect(404),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(
+        request(docsApp.getHttpServer()).post(`/api/v1/invoices/${randomUUID()}/documents`),
+        owner.accessToken,
+      )
+        .send({ documentId: submittedDocumentId, documentType: 'invoice' })
+        .expect(404),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId: randomUUID(), documentType: 'invoice' })
+        .expect(404),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId: foreignDocumentId, documentType: 'invoice' })
+        .expect(404),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId: scanningDocumentId, documentType: 'invoice' })
+        .expect(422),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId, documentType: 'invoice' })
+        .expect(409),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(
+        request(docsApp.getHttpServer()).post(`/api/v1/invoices/${submittedId}/documents`),
+        owner.accessToken,
+      )
+        .send({ documentId: submittedDocumentId, documentType: 'invoice' })
+        .expect(409),
+    );
+
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await auth(
+        request(docsApp.getHttpServer()).get(`${documentsPath}?limit=0`),
+        owner.accessToken,
+      ).expect(400),
+    );
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await request(docsApp.getHttpServer()).get(documentsPath).expect(401),
+    );
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await auth(request(docsApp.getHttpServer()).get(documentsPath), outsider.accessToken).expect(
+        404,
+      ),
+    );
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await auth(request(docsApp.getHttpServer()).get(documentsPath), investor.accessToken).expect(
+        404,
+      ),
+    );
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await auth(
+        request(docsApp.getHttpServer()).get(`/api/v1/invoices/${randomUUID()}/documents`),
+        owner.accessToken,
+      ).expect(404),
+    );
+
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      owner.user.id,
+    ]);
+    expectContractResponse(
+      'listInvoiceDocuments',
+      await auth(request(docsApp.getHttpServer()).get(documentsPath), owner.accessToken).expect(
+        403,
+      ),
+    );
+    expectContractResponse(
+      'attachInvoiceDocument',
+      await auth(request(docsApp.getHttpServer()).post(documentsPath), owner.accessToken)
+        .send({ documentId: submittedDocumentId, documentType: 'invoice' })
+        .expect(403),
     );
     await database.query("UPDATE public.identity_users SET status='active' WHERE id=$1", [
       owner.user.id,

@@ -1509,6 +1509,24 @@ export class DatabaseService implements OnApplicationShutdown {
     };
   }
 
+  private toDocumentReference(row: {
+    id: string;
+    document_type: components['schemas']['AttachDocumentRequest']['documentType'];
+    file_name: string;
+    content_type: string;
+    status: components['schemas']['DocumentReference']['status'];
+    created_at: Date;
+  }): components['schemas']['DocumentReference'] {
+    return {
+      id: row.id,
+      documentType: row.document_type,
+      fileName: row.file_name,
+      contentType: row.content_type,
+      status: row.status,
+      createdAt: row.created_at.toISOString(),
+    };
+  }
+
   async createDocumentUploadIntent(
     authorization: string | undefined,
     input: components['schemas']['DocumentUploadIntentRequest'],
@@ -2166,6 +2184,125 @@ export class DatabaseService implements OnApplicationShutdown {
         })
         .execute();
       return { invoice: this.toInvoice(updated) };
+    });
+  }
+
+  async attachInvoiceDocument(
+    authorization: string | undefined,
+    invoiceId: string,
+    input: components['schemas']['AttachDocumentRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireInvoiceMutation(tx, authorization, invoiceId);
+      if ('error' in access) return access.error;
+      if (access.invoice.status !== 'draft') return 'conflict' as const;
+      const document = await tx
+        .selectFrom('verification_documents')
+        .selectAll()
+        .where('id', '=', input.documentId)
+        .executeTakeFirst();
+      if (!document) return 'not_found' as const;
+      const accessible =
+        document.subject_type === 'organization'
+          ? document.subject_id === access.invoice.organization_id
+          : document.subject_id === access.user.id && document.owner_user_id === access.user.id;
+      if (!accessible) return 'not_found' as const;
+      if (document.status !== 'available') return 'unprocessable' as const;
+      const duplicate = await tx
+        .selectFrom('invoice_documents')
+        .select('document_id')
+        .where('invoice_id', '=', invoiceId)
+        .where('document_id', '=', input.documentId)
+        .executeTakeFirst();
+      if (duplicate) return 'conflict' as const;
+      try {
+        await tx
+          .insertInto('invoice_documents')
+          .values({
+            invoice_id: invoiceId,
+            document_id: input.documentId,
+            document_type: input.documentType,
+            attached_at: access.now,
+          })
+          .execute();
+      } catch (error) {
+        if (isUniqueViolation(error)) return 'conflict' as const;
+        throw error;
+      }
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'invoice.document_attached',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+      return {
+        document: this.toDocumentReference({
+          id: document.id,
+          document_type: input.documentType,
+          file_name: document.file_name,
+          content_type: document.content_type,
+          status: document.status,
+          created_at: document.created_at,
+        }),
+      };
+    });
+  }
+
+  async listInvoiceDocuments(
+    authorization: string | undefined,
+    invoiceId: string,
+    cursor?: string,
+    limit = 20,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const invoice = await tx
+        .selectFrom('invoices')
+        .select(['id', 'organization_id'])
+        .where('id', '=', invoiceId)
+        .executeTakeFirst();
+      if (!invoice) return 'not_found' as const;
+      const access = await this.requireOrgAccess(tx, authorization, invoice.organization_id);
+      if ('error' in access) return access.error;
+      const offset = decodeOffset(cursor);
+      if (offset === 'bad_cursor') return 'bad_cursor' as const;
+      const rows = await tx
+        .selectFrom('invoice_documents as d')
+        .innerJoin('verification_documents as v', 'v.id', 'd.document_id')
+        .select([
+          'v.id',
+          'd.document_type',
+          'v.file_name',
+          'v.content_type',
+          'v.status',
+          'v.created_at',
+        ])
+        .where('d.invoice_id', '=', invoiceId)
+        .orderBy('v.created_at', 'desc')
+        .orderBy('v.id', 'desc')
+        .limit(limit + 1)
+        .offset(offset)
+        .execute();
+      const hasMore = rows.length > limit;
+      const pageRows = hasMore ? rows.slice(0, limit) : rows;
+      return {
+        documents: pageRows.map((row) => this.toDocumentReference(row)),
+        page: {
+          nextCursor: hasMore
+            ? Buffer.from(String(offset + limit), 'utf8').toString('base64url')
+            : null,
+          hasMore,
+        },
+      };
     });
   }
 
