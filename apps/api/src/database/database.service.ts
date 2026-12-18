@@ -2392,6 +2392,97 @@ export class DatabaseService implements OnApplicationShutdown {
     });
   }
 
+  async withdrawBid(authorization: string | undefined, bidId: string, requestId: string) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+
+    return this.db.transaction().execute(async (tx) => {
+      const session = await this.lockAccessSession(tx, accessDigest);
+      if (!session) return 'unauthorized' as const;
+      if (!sessionStatuses.some((status) => status === session.user.status))
+        return 'forbidden' as const;
+
+      const owners = await tx
+        .selectFrom('invoice_bids')
+        .innerJoin('invoices', 'invoices.id', 'invoice_bids.invoice_id')
+        .select([
+          'invoice_bids.invoice_id',
+          'invoice_bids.investor_organization_id',
+          'invoices.organization_id',
+        ])
+        .where('invoice_bids.id', '=', bidId)
+        .executeTakeFirst();
+      if (!owners) return 'not_found' as const;
+
+      const investorMembership = await tx
+        .selectFrom('organization_members as member')
+        .innerJoin('organizations as investor', 'investor.id', 'member.organization_id')
+        .select(['member.role', 'investor.type', 'investor.status'])
+        .where('member.user_id', '=', session.user.id)
+        .where('member.organization_id', '=', owners.investor_organization_id)
+        .where('member.status', '=', 'active')
+        .forShare(['member', 'investor'])
+        .executeTakeFirst();
+      if (!investorMembership) {
+        const invoiceMembership = await tx
+          .selectFrom('organization_members')
+          .select('id')
+          .where('user_id', '=', session.user.id)
+          .where('organization_id', '=', owners.organization_id)
+          .where('status', '=', 'active')
+          .executeTakeFirst();
+        return invoiceMembership ? ('forbidden' as const) : ('not_found' as const);
+      }
+      if (
+        investorMembership.type !== 'investor' ||
+        investorMembership.status !== 'active' ||
+        !['owner', 'admin', 'finance'].includes(investorMembership.role)
+      )
+        return 'forbidden' as const;
+
+      // Lock invoice state before bid state so the decision and write use the committed cutoff.
+      const invoice = await tx
+        .selectFrom('invoices')
+        .select('status')
+        .where('id', '=', owners.invoice_id)
+        .forShare()
+        .executeTakeFirst();
+      if (!invoice) return 'not_found' as const;
+
+      const bid = await tx
+        .selectFrom('invoice_bids')
+        .select([...createdBidColumns, 'invoice_bids.status'])
+        .where('id', '=', bidId)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!bid) return 'not_found' as const;
+      if (bid.status === 'withdrawn') return toBid(bid);
+      if (
+        bid.status !== 'submitted' ||
+        !discoverableInvoiceStatuses.some((status) => status === invoice.status)
+      )
+        return 'conflict' as const;
+
+      await tx
+        .updateTable('invoice_bids')
+        .set({ status: 'withdrawn' })
+        .where('id', '=', bidId)
+        .execute();
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: session.user.id,
+          target_user_id: session.user.id,
+          action: 'invoice.bid_withdrawn',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: new Date(),
+        })
+        .execute();
+      return toBid({ ...bid, status: 'withdrawn' });
+    });
+  }
+
   async listInvoiceBids(
     authorization: string | undefined,
     invoiceId: string,
