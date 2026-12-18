@@ -3051,6 +3051,62 @@ describe('Sprint 4 invoices', () => {
   const auth = <T extends { set(field: string, val: string): T }>(t: T, tokenValue: string) =>
     t.set('Authorization', `Bearer ${tokenValue}`);
 
+  test('round-trips an invoice face value with more than fourteen integer digits', async () => {
+    const owner = await registerAndLogin('s4-wide-value');
+    const organizationId = await seedOrg(owner.user.id);
+    const faceValue = '123456789012345.6789';
+    const created = await auth(
+      request(s4App.getHttpServer()).post('/api/v1/invoices'),
+      owner.accessToken,
+    )
+      .send({ ...createInput(organizationId, 'INV-S4-WIDE-VALUE'), faceValue })
+      .expect(201);
+    expectContractResponse('createInvoice', created);
+    expect(created.body.data.faceValue).toBe(faceValue);
+
+    const stored = await auth(
+      request(s4App.getHttpServer()).get(`/api/v1/invoices/${created.body.data.id}`),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('getInvoice', stored);
+    expect(stored.body.data.faceValue).toBe(faceValue);
+  });
+
+  test('allows only one submission when two authorized users submit the same draft', async () => {
+    const owner = await registerAndLogin('s4-submit-owner');
+    const finance = await registerAndLogin('s4-submit-finance');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, finance.user.id, 'finance');
+    const invoiceId = await seedInvoice(organizationId);
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    await database.query(
+      `INSERT INTO public.invoice_documents (invoice_id, document_id, document_type, attached_at)
+       VALUES ($1, $2, 'invoice', now())`,
+      [invoiceId, documentId],
+    );
+
+    const path = `/api/v1/invoices/${invoiceId}/submit`;
+    const requestIds = [randomUUID(), randomUUID()];
+    const responses = await Promise.all(
+      [owner, finance].map(({ accessToken }, index) =>
+        auth(request(s4App.getHttpServer()).post(path), accessToken).set(
+          'X-Request-Id',
+          requestIds[index]!,
+        ),
+      ),
+    );
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([202, 409]);
+    for (const response of responses) expectContractResponse('submitInvoice', response);
+    const audit = await database.query(
+      'SELECT request_id FROM public.identity_audit_events WHERE action = $1 AND request_id = ANY($2)',
+      ['invoice.submitted', requestIds],
+    );
+    expect(audit.rows).toEqual([
+      { request_id: responses.find(({ status }) => status === 202)!.body.meta.requestId },
+    ]);
+  });
+
   test('creates, lists, updates and submits an owned invoice with generic audit events', async () => {
     const owner = await registerAndLogin('s4-owner');
     const viewer = await registerAndLogin('s4-viewer');

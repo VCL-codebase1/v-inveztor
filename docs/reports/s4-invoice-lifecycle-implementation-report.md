@@ -68,3 +68,20 @@ Use only `PASS`, `FAIL`, `BLOCKED`, `NOT RUN`, `NOT APPLICABLE`.
 - Investor visibility currently covers `listed` and `partially_funded` invoices seeded in tests because the reviewed workflow that transitions invoices into those states is outside S4.
 - The remaining S4 document and bid operations are implemented in separate PRs. Runtime coverage and cleanup will be extended there.
 - CI has not yet run for this branch; the local run mirrors the relevant CI gates. Confirm the PR checks are green.
+
+## PR review follow-up
+
+`updateInvoice`, `submitInvoice`, and the shared mutation check now read the invoice status under
+an invoice row lock after organization authorization. Concurrent submissions produce one success
+audit event. The accepted OpenAPI request and response schemas and runtime coverage statuses are unchanged.
+
+Migration `20261218000300_remove_invoice_face_value_precision_limit.sql` allows the decimal range
+accepted by the API and retains positive values with up to four fractional digits. The rollback to
+`numeric(18,4)` requires the stored values to fit that older representation.
+
+| Commands                                                                                             | Result | Evidence                                                                                            |
+| ---------------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------- |
+| `pnpm docker:up`, `pnpm db:migrate`, `pnpm db:migrate --test`                                        | PASS   | Isolated PostgreSQL services healthy. The new migration applied to both databases.                  |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`                        | PASS   | Repository quality checks passed.                                                                   |
+| `pnpm test:e2e`                                                                                      | PASS   | 79 tests passed, including exact decimal round-trip and concurrent submission.                      |
+| `pnpm openapi:lint`, `pnpm openapi:check`, `pnpm openapi:mock:check`, `pnpm openapi:diff <dev-spec>` | PASS   | Three existing Redocly warnings. The mock workflow passed and oasdiff found no changes against dev. |
