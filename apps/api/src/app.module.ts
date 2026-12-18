@@ -4,8 +4,18 @@ import { HealthModule } from './health/health.module';
 import { AuthenticationModule } from './modules/authentication/authentication.module';
 import { UsersModule } from './modules/users/users.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
+import { VerificationModule } from './modules/verification/verification.module';
+import { CreditModule } from './modules/credit/credit.module';
 
 @Module({
-  imports: [ConfigModule, HealthModule, AuthenticationModule, UsersModule, OrganizationsModule],
+  imports: [
+    ConfigModule,
+    HealthModule,
+    AuthenticationModule,
+    UsersModule,
+    OrganizationsModule,
+    VerificationModule,
+    CreditModule,
+  ],
 })
 export class AppModule {}

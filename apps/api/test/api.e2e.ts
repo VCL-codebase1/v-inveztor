@@ -88,6 +88,29 @@ afterAll(async () => {
         [passwordResetRequestIds],
       );
       const selectUsers = '(SELECT id FROM public.identity_users WHERE email = ANY($1))';
+      const selectOrgs =
+        '(SELECT organization_id FROM public.organization_members WHERE user_id IN ' +
+        `${selectUsers})`;
+      const submissionSubjects =
+        `(subject_type = 'user' AND subject_id IN ${selectUsers}) OR ` +
+        `(subject_type = 'organization' AND subject_id IN ${selectOrgs})`;
+      await database.query(
+        `DELETE FROM public.verification_submission_documents WHERE submission_id IN (
+          SELECT id FROM public.verification_submissions WHERE ${submissionSubjects}
+        )`,
+        [registrationEmails],
+      );
+      await database.query(
+        `DELETE FROM public.verification_submissions WHERE ${submissionSubjects}`,
+        [registrationEmails],
+      );
+      await database.query(`DELETE FROM public.credit_assessments WHERE ${submissionSubjects}`, [
+        registrationEmails,
+      ]);
+      await database.query(
+        `DELETE FROM public.verification_documents WHERE owner_user_id IN ${selectUsers}`,
+        [registrationEmails],
+      );
       await database.query(
         `DELETE FROM public.identity_audit_events WHERE target_user_id IN ${selectUsers}`,
         [registrationEmails],
@@ -2400,6 +2423,421 @@ describe('Sprint 2 sessions and organizations', () => {
     expectContractResponse('removeOrganizationMember', missing);
   });
 });
+describe('Sprint 3 verification and credit assessment', () => {
+  let s3App: INestApplication;
+  const token = () => randomBytes(32).toString('base64url');
+  const digest = (v: string) => createHash('sha256').update(v).digest('hex');
+
+  beforeAll(async () => {
+    s3App = await startApi(testDatabaseUrl, 'test');
+  });
+
+  afterAll(async () => {
+    await s3App?.close();
+  });
+
+  async function seedUser(prefix = 's3') {
+    const id = randomUUID();
+    const email = `${prefix}-${randomUUID()}@example.test`;
+    registrationEmails.push(email);
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.identity_users (id,email,phone_number,first_name,last_name,password_hash,status,email_verified,created_at,updated_at)
+       VALUES ($1,$2,NULL,'S3','User','x','active',true,$3,$3)`,
+      [id, email, now.toISOString()],
+    );
+    return { id, email };
+  }
+
+  async function seedSession(userId: string) {
+    const access = token();
+    const refresh = token();
+    const sessionId = randomUUID();
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.identity_sessions (id,user_id,access_token_digest,refresh_token_digest,access_expires_at,refresh_expires_at,created_at,last_seen_at,user_agent,ip_address)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$7,'jest','127.0.0.1')`,
+      [
+        sessionId,
+        userId,
+        digest(access),
+        digest(refresh),
+        new Date(now.getTime() + 600000).toISOString(),
+        new Date(now.getTime() + 604800000).toISOString(),
+        now.toISOString(),
+      ],
+    );
+    return { sessionId, accessToken: access };
+  }
+
+  async function registerAndLogin(prefix = 's3') {
+    const user = await seedUser(prefix);
+    const session = await seedSession(user.id);
+    return { accessToken: session.accessToken, user };
+  }
+
+  async function seedOrg(ownerUserId: string) {
+    const organizationId = randomUUID();
+    const now = new Date().toISOString();
+    await database.query(
+      `INSERT INTO public.organizations (id,legal_name,trading_name,type,registration_number,status,created_at,updated_at)
+       VALUES ($1,'S3 Org',NULL,'vendor',NULL,'active',$2,$2)`,
+      [organizationId, now],
+    );
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at)
+       VALUES ($1,$2,$3,'owner','active',$4,$4)`,
+      [randomUUID(), organizationId, ownerUserId, now],
+    );
+    return organizationId;
+  }
+
+  async function seedOrgMember(organizationId: string, userId: string, role: string) {
+    const now = new Date().toISOString();
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at)
+       VALUES ($1,$2,$3,$4,'active',$5,$5)`,
+      [randomUUID(), organizationId, userId, role, now],
+    );
+  }
+
+  async function seedDocument(
+    subjectType: 'user' | 'organization',
+    subjectId: string,
+    status = 'available',
+  ) {
+    const documentId = randomUUID();
+    const owner = token();
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.verification_documents
+        (id,owner_user_id,subject_type,subject_id,file_name,content_type,size_bytes,purpose,upload_token_digest,status,upload_expires_at,created_at,updated_at)
+       VALUES ($1,$2,$3,$4,'kyc.pdf','application/pdf',1024,'kyc',$5,$6,$7,$8,$8)`,
+      [
+        documentId,
+        subjectId,
+        subjectType,
+        subjectId,
+        digest(owner),
+        status,
+        new Date(now.getTime() + 600000).toISOString(),
+        now.toISOString(),
+      ],
+    );
+    return documentId;
+  }
+
+  const auth = <T extends { set(field: string, val: string): T }>(t: T, tokenValue: string) =>
+    t.set('Authorization', `Bearer ${tokenValue}`);
+
+  test('submits verification with document and tenant checks, then lists and gets it', async () => {
+    const owner = await registerAndLogin('s3-verify');
+    const outsider = await registerAndLogin('s3-verify-out');
+    const documentId = await seedDocument('user', owner.user.id);
+    const foreignDocumentId = await seedDocument('user', outsider.user.id);
+    const payload = {
+      subjectType: 'user',
+      subjectId: owner.user.id,
+      verificationType: 'identity',
+      documentIds: [documentId],
+    };
+    const path = '/api/v1/verification/submissions';
+
+    const created = await auth(
+      request(s3App.getHttpServer()).post(path).set('X-Request-Id', 's3-submit'),
+      owner.accessToken,
+    )
+      .send(payload)
+      .expect(202);
+    expectContractResponse('submitVerification', created);
+    expect(created.body.meta.requestId).toBe('s3-submit');
+    expect(created.body.data).toMatchObject({
+      subjectType: 'user',
+      subjectId: owner.user.id,
+      verificationType: 'identity',
+      status: 'submitted',
+      documentIds: [documentId],
+    });
+    const audit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s3-submit'",
+    );
+    expect(audit.rows).toContainEqual({
+      action: 'verification.submitted',
+      result: 'success',
+      request_id: 's3-submit',
+    });
+
+    expectContractResponse(
+      'submitVerification',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send(payload)
+        .expect(409),
+    );
+    expectContractResponse(
+      'submitVerification',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...payload, documentIds: [] })
+        .expect(400),
+    );
+    expectContractResponse(
+      'submitVerification',
+      await request(s3App.getHttpServer()).post(path).send(payload).expect(401),
+    );
+    expectContractResponse(
+      'submitVerification',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...payload, documentIds: [foreignDocumentId] })
+        .expect(422),
+    );
+
+    const list = await auth(
+      request(s3App.getHttpServer()).get(path).set('X-Request-Id', 's3-submit-list'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listVerificationSubmissions', list);
+    expect(list.body.meta.requestId).toBe('s3-submit-list');
+    expect(
+      list.body.data.submissions.some((item: { id: string }) => item.id === created.body.data.id),
+    ).toBe(true);
+    expectContractResponse(
+      'listVerificationSubmissions',
+      await request(s3App.getHttpServer()).get(path).expect(401),
+    );
+
+    const submissionPath = `${path}/${created.body.data.id}`;
+    const fetched = await auth(
+      request(s3App.getHttpServer()).get(submissionPath).set('X-Request-Id', 's3-submit-get'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('getVerificationSubmission', fetched);
+    expect(fetched.body.meta.requestId).toBe('s3-submit-get');
+    expect(fetched.body.data.documentIds).toEqual([documentId]);
+    expectContractResponse(
+      'getVerificationSubmission',
+      await request(s3App.getHttpServer()).get(submissionPath).expect(401),
+    );
+    expectContractResponse(
+      'getVerificationSubmission',
+      await auth(request(s3App.getHttpServer()).get(submissionPath), outsider.accessToken).expect(
+        404,
+      ),
+    );
+
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      owner.user.id,
+    ]);
+    expectContractResponse(
+      'submitVerification',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send(payload)
+        .expect(403),
+    );
+    expectContractResponse(
+      'listVerificationSubmissions',
+      await auth(request(s3App.getHttpServer()).get(path), owner.accessToken).expect(403),
+    );
+    expectContractResponse(
+      'getVerificationSubmission',
+      await auth(request(s3App.getHttpServer()).get(submissionPath), owner.accessToken).expect(403),
+    );
+  });
+
+  test('creates a short-lived upload intent without persisting the raw URL or token', async () => {
+    const owner = await registerAndLogin('s3-upload');
+    const path = '/api/v1/verification/document-upload-intents';
+    const payload = {
+      fileName: 'identity.pdf',
+      contentType: 'application/pdf',
+      sizeBytes: 1024,
+      purpose: 'kyc',
+    };
+
+    const created = await auth(
+      request(s3App.getHttpServer()).post(path).set('X-Request-Id', 's3-upload-intent'),
+      owner.accessToken,
+    )
+      .send(payload)
+      .expect(201);
+    expectContractResponse('createDocumentUploadIntent', created);
+    expect(created.body.meta.requestId).toBe('s3-upload-intent');
+    expect(created.body.data).toMatchObject({
+      documentId: expect.any(String),
+      requiredHeaders: { 'Content-Type': 'application/pdf' },
+    });
+    const upload = new URL(created.body.data.uploadUrl);
+    const uploadToken = upload.searchParams.get('token');
+    assert.ok(uploadToken);
+    expect(upload.pathname.endsWith(`/${created.body.data.documentId}`)).toBe(true);
+    const stored = await database.query<{
+      upload_token_digest: string;
+      status: string;
+      purpose: string;
+    }>(`SELECT upload_token_digest,status,purpose FROM public.verification_documents WHERE id=$1`, [
+      created.body.data.documentId,
+    ]);
+    const [document] = stored.rows;
+    assert.ok(document);
+    expect(document).toMatchObject({ status: 'uploaded', purpose: 'kyc' });
+    expect(document.upload_token_digest).toBe(
+      createHash('sha256').update(uploadToken).digest('hex'),
+    );
+    expect(created.text).not.toContain(document.upload_token_digest);
+    expect(document.upload_token_digest).not.toBe(uploadToken);
+    const audit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s3-upload-intent'",
+    );
+    expect(audit.rows).toContainEqual({
+      action: 'verification.document_upload_intent_created',
+      result: 'success',
+      request_id: 's3-upload-intent',
+    });
+
+    expectContractResponse(
+      'createDocumentUploadIntent',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...payload, sizeBytes: 0 })
+        .expect(400),
+    );
+    expectContractResponse(
+      'createDocumentUploadIntent',
+      await request(s3App.getHttpServer()).post(path).send(payload).expect(401),
+    );
+
+    const conflict = jest
+      .spyOn(s3App.get(DatabaseService), 'createDocumentUploadIntent')
+      .mockResolvedValueOnce('conflict' as never);
+    try {
+      expectContractResponse(
+        'createDocumentUploadIntent',
+        await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+          .send(payload)
+          .expect(409),
+      );
+    } finally {
+      conflict.mockRestore();
+    }
+
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      owner.user.id,
+    ]);
+    expectContractResponse(
+      'createDocumentUploadIntent',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send(payload)
+        .expect(403),
+    );
+  });
+
+  test('queues credit assessments with tenant isolation and safe read models', async () => {
+    const owner = await registerAndLogin('s3-credit');
+    const outsider = await registerAndLogin('s3-credit-out');
+    const viewer = await registerAndLogin('s3-credit-viewer');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+    const payload = {
+      subjectType: 'organization',
+      subjectId: organizationId,
+      purpose: 'invoice_financing',
+      applicationId: randomUUID(),
+    };
+    const path = '/api/v1/credit-assessments';
+
+    const created = await auth(
+      request(s3App.getHttpServer()).post(path).set('X-Request-Id', 's3-credit-create'),
+      owner.accessToken,
+    )
+      .send(payload)
+      .expect(202);
+    expectContractResponse('createCreditAssessment', created);
+    expect(created.body.meta.requestId).toBe('s3-credit-create');
+    expect(created.body.data).toMatchObject({
+      subjectType: 'organization',
+      subjectId: organizationId,
+      purpose: 'invoice_financing',
+      status: 'queued',
+      outcome: null,
+      reasonCodes: [],
+    });
+    expect(created.body.data).not.toHaveProperty('model');
+    const audit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s3-credit-create'",
+    );
+    expect(audit.rows).toContainEqual({
+      action: 'credit_assessment.requested',
+      result: 'success',
+      request_id: 's3-credit-create',
+    });
+
+    expectContractResponse(
+      'createCreditAssessment',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send(payload)
+        .expect(409),
+    );
+    expectContractResponse(
+      'createCreditAssessment',
+      await auth(request(s3App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...payload, purpose: undefined })
+        .expect(400),
+    );
+    expectContractResponse(
+      'createCreditAssessment',
+      await request(s3App.getHttpServer()).post(path).send(payload).expect(401),
+    );
+    expectContractResponse(
+      'createCreditAssessment',
+      await auth(request(s3App.getHttpServer()).post(path), viewer.accessToken)
+        .send(payload)
+        .expect(403),
+    );
+
+    const list = await auth(
+      request(s3App.getHttpServer()).get(path).set('X-Request-Id', 's3-credit-list'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listCreditAssessments', list);
+    expect(list.body.meta.requestId).toBe('s3-credit-list');
+    expect(
+      list.body.data.assessments.some((item: { id: string }) => item.id === created.body.data.id),
+    ).toBe(true);
+    expectContractResponse(
+      'listCreditAssessments',
+      await request(s3App.getHttpServer()).get(path).expect(401),
+    );
+
+    const assessmentPath = `${path}/${created.body.data.id}`;
+    const fetched = await auth(
+      request(s3App.getHttpServer()).get(assessmentPath).set('X-Request-Id', 's3-credit-get'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('getCreditAssessment', fetched);
+    expect(fetched.body.meta.requestId).toBe('s3-credit-get');
+    expect(fetched.body.data.outcome).toBeNull();
+    expectContractResponse(
+      'getCreditAssessment',
+      await request(s3App.getHttpServer()).get(assessmentPath).expect(401),
+    );
+    expectContractResponse(
+      'getCreditAssessment',
+      await auth(request(s3App.getHttpServer()).get(assessmentPath), outsider.accessToken).expect(
+        404,
+      ),
+    );
+
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      owner.user.id,
+    ]);
+    expectContractResponse(
+      'listCreditAssessments',
+      await auth(request(s3App.getHttpServer()).get(path), owner.accessToken).expect(403),
+    );
+    expectContractResponse(
+      'getCreditAssessment',
+      await auth(request(s3App.getHttpServer()).get(assessmentPath), owner.accessToken).expect(403),
+    );
+  });
+});
+
 test('exercises the recorded runtime contract coverage', () => {
   expectRuntimeCoverage();
 });

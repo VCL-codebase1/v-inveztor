@@ -33,6 +33,7 @@ const schema = z.object({
     .default('')
     .transform((value) => (value ? value.split(',').map((entry) => entry.trim()) : []))
     .pipe(z.array(origin)),
+  DOCUMENT_UPLOAD_BASE_URL: origin.default('https://uploads.v-inveztor.invalid'),
 });
 
 export type Environment = z.infer<typeof schema>;
