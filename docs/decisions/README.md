@@ -27,3 +27,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [005. S2 invalid-state and duplicate 409 rules](005-s2-invalid-state-rules.md) — rules approved by the contract owner; implemented in PR #29.
 - [006. S4 invoice and bid business rules](006-s4-invoice-and-bid-rules.md) — rules approved by the contract owner in PR #31; backend implementation may proceed.
 - [007. S4 bid tenant selection](007-s4-bid-organization-selection.md) — requires an explicit investor organization and defines the inactive-organization response. The schema change follows through the compatibility approval process.
+- [008. S5 bid withdrawal rules](008-s5-bid-withdrawal-rules.md) — defines the state-based cutoff, tenant permissions, retry behavior, and audit requirements for `withdrawBid`.
