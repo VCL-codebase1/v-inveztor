@@ -3,7 +3,7 @@
 - **Task / issue:** Implement the approved S4 invoice document operations under decision 006.
 - **Sprint / operation IDs:** S4 — `attachInvoiceDocument`, `listInvoiceDocuments`.
 - **Branch / PR:** `feature/s4-invoice-documents` / pending
-- **Commit SHA:** pending
+- **Commit SHA:** `6253585` (implementation)
 - **Agent / owner:** OpenCode agent
 - **Date:** 2026-12-18
 
