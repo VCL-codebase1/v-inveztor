@@ -28,3 +28,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [006. S4 invoice and bid business rules](006-s4-invoice-and-bid-rules.md) — rules approved by the contract owner in PR #31; backend implementation may proceed.
 - [007. S4 bid tenant selection](007-s4-bid-organization-selection.md) — requires an explicit investor organization and defines the inactive-organization response. The schema change follows through the compatibility approval process.
 - [008. S5 bid withdrawal rules](008-s5-bid-withdrawal-rules.md) — defines the state-based cutoff, tenant permissions, retry behavior, and audit requirements for `withdrawBid`.
+- [009. S5 bid acceptance and reservation rules](009-s5-accept-bid-rules.md) — defines tenant permissions, invoice capacity, reserved funding states, and the reservation prerequisite for `acceptBid`.
