@@ -25,7 +25,8 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 ## Approved
 
 - [005. S2 invalid-state and duplicate 409 rules](005-s2-invalid-state-rules.md) — rules approved by the contract owner; implemented in PR #29.
+- [006. S4 invoice and bid business rules](006-s4-invoice-and-bid-rules.md) — rules approved by the contract owner in PR #31; backend implementation may proceed.
 
 ## Proposed, not approved
 
-- [006. S4 invoice and bid business rules](006-s4-invoice-and-bid-rules.md) — defines the missing invoice lifecycle, visibility, validation, and bid eligibility/idempotency rules for the ten S4 operations. Implementation is blocked pending contract-owner approval.
+None.

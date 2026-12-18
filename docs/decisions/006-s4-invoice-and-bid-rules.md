@@ -1,6 +1,6 @@
-# 006. Proposed S4 invoice and bid business rules
+# 006. Approved S4 invoice and bid business rules
 
-- **Status:** Proposed — not approved. Backend implementation is blocked pending contract-owner review.
+- **Status:** Approved by the contract owner. Backend implementation may proceed under these rules.
 - **Date:** 2026-12-18
 - **Sprint / operations:** S4 — `createInvoice`, `listInvoices`, `getInvoice`, `updateInvoice`, `submitInvoice`, `attachInvoiceDocument`, `listInvoiceDocuments`, `listInvoiceBids`, `createInvoiceBid`, `getBid`.
 - **Contract impact:** behavior clarification only. No method, path, operationId, auth scheme, request/response schema, or new status code is proposed. `400`, `401`, `403`, `404`, `409`, `422`, `429`, and `500` are already documented for all ten operations.
@@ -9,7 +9,7 @@
 
 OpenAPI defines the shapes and status codes for S4, and the test matrix requires `invalid_state_or_duplicate_returns_documented_4xx`, tenant isolation, and role checks. It does not define the business triggers for those statuses. In particular, `listInvoiceBids` says the visibility policy "must be approved" and `createInvoiceBid` refers to an "eligible invoice" without defining eligibility. Implementing any of these rules would otherwise invent behavior.
 
-This proposal supplies the missing rules for review. It changes no runtime behavior until a separate implementation PR is approved.
+This decision supplies the approved interpretation of that behavior. Implementation is delivered in separate PRs with migrations, conformance tests, and runtime-coverage updates.
 
 ## Proposed shared definitions
 
@@ -56,11 +56,9 @@ Additional proposed behavior:
 
 Status codes and envelope remain those already documented by OpenAPI. Error code, correlation ID, and generic messages follow the existing `ErrorResponse` filter. Failed requests do not write a success audit event.
 
-## Approval requested
+## Implementation plan
 
-Approve or reject these rules as the approved interpretation of the documented S4 behavior. If rejected, name the changes required before backend implementation starts.
-
-If approved, separate implementation PRs will:
+The contract owner approved these rules for PR #31. Separate implementation PRs will:
 
 1. Add the migration for `invoices`, `invoice_documents`, `invoice_bids`, and idempotency records; no existing migration is edited.
 2. Add DTO validation, controllers, and Kysely database logic with the role/tenant checks above.
