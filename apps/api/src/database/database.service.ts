@@ -1947,17 +1947,25 @@ export class DatabaseService implements OnApplicationShutdown {
     authorization: string | undefined,
     invoiceId: string,
   ) {
-    const invoice = await tx
+    const owner = await tx
       .selectFrom('invoices as i')
-      .select(invoiceColumns)
+      .select('i.organization_id')
       .where('i.id', '=', invoiceId)
       .executeTakeFirst();
-    if (!invoice) return { error: 'not_found' as const };
-    const access = await this.requireOrgAccess(tx, authorization, invoice.organization_id, [
+    if (!owner) return { error: 'not_found' as const };
+    const access = await this.requireOrgAccess(tx, authorization, owner.organization_id, [
       ...invoiceMutationRoles,
     ]);
     if ('error' in access) return { error: access.error } as const;
     if (access.org.type !== 'vendor') return { error: 'forbidden' as const };
+    // Re-read the status under a row lock shared by all draft-only mutations.
+    const invoice = await tx
+      .selectFrom('invoices as i')
+      .select(invoiceColumns)
+      .where('i.id', '=', invoiceId)
+      .forUpdate('i')
+      .executeTakeFirst();
+    if (!invoice) return { error: 'not_found' as const };
     return {
       user: access.user,
       now: access.now,
@@ -2198,9 +2206,9 @@ export class DatabaseService implements OnApplicationShutdown {
         .executeTakeFirst();
       if (!document) return 'not_found' as const;
       const accessible =
-        document.owner_user_id === access.user.id ||
-        (document.subject_type === 'organization' &&
-          document.subject_id === access.invoice.organization_id);
+        document.subject_type === 'organization'
+          ? document.subject_id === access.invoice.organization_id
+          : document.subject_id === access.user.id && document.owner_user_id === access.user.id;
       if (!accessible) return 'not_found' as const;
       if (document.status !== 'available') return 'unprocessable' as const;
       const duplicate = await tx

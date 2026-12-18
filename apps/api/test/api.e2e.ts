@@ -3051,6 +3051,62 @@ describe('Sprint 4 invoices', () => {
   const auth = <T extends { set(field: string, val: string): T }>(t: T, tokenValue: string) =>
     t.set('Authorization', `Bearer ${tokenValue}`);
 
+  test('round-trips an invoice face value with more than fourteen integer digits', async () => {
+    const owner = await registerAndLogin('s4-wide-value');
+    const organizationId = await seedOrg(owner.user.id);
+    const faceValue = '123456789012345.6789';
+    const created = await auth(
+      request(s4App.getHttpServer()).post('/api/v1/invoices'),
+      owner.accessToken,
+    )
+      .send({ ...createInput(organizationId, 'INV-S4-WIDE-VALUE'), faceValue })
+      .expect(201);
+    expectContractResponse('createInvoice', created);
+    expect(created.body.data.faceValue).toBe(faceValue);
+
+    const stored = await auth(
+      request(s4App.getHttpServer()).get(`/api/v1/invoices/${created.body.data.id}`),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('getInvoice', stored);
+    expect(stored.body.data.faceValue).toBe(faceValue);
+  });
+
+  test('allows only one submission when two authorized users submit the same draft', async () => {
+    const owner = await registerAndLogin('s4-submit-owner');
+    const finance = await registerAndLogin('s4-submit-finance');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, finance.user.id, 'finance');
+    const invoiceId = await seedInvoice(organizationId);
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    await database.query(
+      `INSERT INTO public.invoice_documents (invoice_id, document_id, document_type, attached_at)
+       VALUES ($1, $2, 'invoice', now())`,
+      [invoiceId, documentId],
+    );
+
+    const path = `/api/v1/invoices/${invoiceId}/submit`;
+    const requestIds = [randomUUID(), randomUUID()];
+    const responses = await Promise.all(
+      [owner, finance].map(({ accessToken }, index) =>
+        auth(request(s4App.getHttpServer()).post(path), accessToken).set(
+          'X-Request-Id',
+          requestIds[index]!,
+        ),
+      ),
+    );
+
+    expect(responses.map(({ status }) => status).sort()).toEqual([202, 409]);
+    for (const response of responses) expectContractResponse('submitInvoice', response);
+    const audit = await database.query(
+      'SELECT request_id FROM public.identity_audit_events WHERE action = $1 AND request_id = ANY($2)',
+      ['invoice.submitted', requestIds],
+    );
+    expect(audit.rows).toEqual([
+      { request_id: responses.find(({ status }) => status === 202)!.body.meta.requestId },
+    ]);
+  });
+
   test('creates, lists, updates and submits an owned invoice with generic audit events', async () => {
     const owner = await registerAndLogin('s4-owner');
     const viewer = await registerAndLogin('s4-viewer');
@@ -3464,6 +3520,93 @@ describe('Sprint 4 invoices', () => {
         404,
       ),
     );
+  });
+
+  test('keeps organization documents in their tenant even when the caller uploaded them', async () => {
+    const owner = await registerAndLogin('s4-doc-tenant-owner');
+    const organizationId = await seedOrg(owner.user.id);
+    const foreignOrganizationId = await seedOrg(owner.user.id);
+    const invoiceId = await seedInvoice(organizationId);
+    const foreignDocumentId = await seedDocument(
+      owner.user.id,
+      'organization',
+      foreignOrganizationId,
+    );
+    const personalDocumentId = await seedDocument(owner.user.id, 'user', owner.user.id);
+    const path = `/api/v1/invoices/${invoiceId}/documents`;
+
+    const rejected = await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+      .send({ documentId: foreignDocumentId, documentType: 'invoice' })
+      .expect(404);
+    expectContractResponse('attachInvoiceDocument', rejected);
+
+    const attached = await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+      .send({ documentId: personalDocumentId, documentType: 'invoice' })
+      .expect(201);
+    expectContractResponse('attachInvoiceDocument', attached);
+    const listed = await auth(request(s4App.getHttpServer()).get(path), owner.accessToken).expect(
+      200,
+    );
+    expectContractResponse('listInvoiceDocuments', listed);
+    expect(listed.body.data.documents.map(({ id }: { id: string }) => id)).toEqual([
+      personalDocumentId,
+    ]);
+  });
+
+  test('rejects an attachment once a concurrent submission commits', async () => {
+    const owner = await registerAndLogin('s4-doc-submit-owner');
+    const organizationId = await seedOrg(owner.user.id);
+    const invoiceId = await seedInvoice(organizationId);
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const writer = await database.connect();
+    try {
+      await writer.query('BEGIN');
+      const process = await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const pid = process.rows[0]!.pid;
+      await writer.query("UPDATE public.invoices SET status = 'submitted' WHERE id = $1", [
+        invoiceId,
+      ]);
+      let finished = false;
+      const attachment = auth(
+        request(s4App.getHttpServer()).post(`/api/v1/invoices/${invoiceId}/documents`),
+        owner.accessToken,
+      )
+        .send({ documentId, documentType: 'invoice' })
+        .then((response) => {
+          finished = true;
+          return response;
+        });
+
+      // Commit after the HTTP handler reaches the locked invoice or finishes without waiting.
+      let waitedForInvoice = false;
+      for (let attempt = 0; attempt < 100 && !finished; attempt++) {
+        const blocked = await database.query(
+          'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+          [pid],
+        );
+        if (blocked.rows.length > 0) {
+          waitedForInvoice = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      await writer.query('COMMIT');
+      const response = await attachment;
+      expect(waitedForInvoice).toBe(true);
+      expect(response.status).toBe(409);
+      expectContractResponse('attachInvoiceDocument', response);
+      const links = await database.query(
+        'SELECT document_id FROM public.invoice_documents WHERE invoice_id = $1',
+        [invoiceId],
+      );
+      expect(links.rows).toEqual([]);
+    } catch (error) {
+      await writer.query('ROLLBACK');
+      throw error;
+    } finally {
+      writer.release();
+    }
   });
 
   test('rejects invalid, unauthorized, foreign, duplicate and unavailable document operations', async () => {
