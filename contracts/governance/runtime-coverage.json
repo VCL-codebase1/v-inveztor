@@ -1,9 +1,29 @@
 {
+  "createCreditAssessment": [
+    202,
+    400,
+    401,
+    403,
+    409
+  ],
+  "createDocumentUploadIntent": [
+    201,
+    400,
+    401,
+    403,
+    409
+  ],
   "createOrganization": [
     201,
     400,
     401,
     403
+  ],
+  "getCreditAssessment": [
+    200,
+    401,
+    403,
+    404
   ],
   "getCurrentUser": [
     200,
@@ -28,6 +48,12 @@
     400,
     503
   ],
+  "getVerificationSubmission": [
+    200,
+    401,
+    403,
+    404
+  ],
   "inviteOrganizationMember": [
     201,
     400,
@@ -35,6 +61,11 @@
     403,
     404,
     409
+  ],
+  "listCreditAssessments": [
+    200,
+    401,
+    403
   ],
   "listMySessions": [
     200,
@@ -49,6 +80,11 @@
     404
   ],
   "listOrganizations": [
+    200,
+    401,
+    403
+  ],
+  "listVerificationSubmissions": [
     200,
     401,
     403
@@ -119,6 +155,14 @@
     401,
     403,
     404
+  ],
+  "submitVerification": [
+    202,
+    400,
+    401,
+    403,
+    409,
+    422
   ],
   "updateCurrentUser": [
     200,
