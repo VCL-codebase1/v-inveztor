@@ -153,6 +153,26 @@ function parseStatus(v: unknown): InvoiceStatus | undefined {
   return v as InvoiceStatus;
 }
 
+function parseAttachDocument(body: unknown): components['schemas']['AttachDocumentRequest'] {
+  const b = asObject(body);
+  rejectUnknownFields(b, ['documentId', 'documentType']);
+  if (typeof b.documentId !== 'string') throw new BadRequestException();
+  requireUuid(b.documentId);
+  const documentTypes: string[] = [
+    'invoice',
+    'purchase_order',
+    'delivery_note',
+    'contract',
+    'other',
+  ];
+  if (typeof b.documentType !== 'string' || !documentTypes.includes(b.documentType))
+    throw new BadRequestException();
+  return {
+    documentId: b.documentId,
+    documentType: b.documentType as components['schemas']['AttachDocumentRequest']['documentType'],
+  };
+}
+
 type InvoiceResult =
   | 'unauthorized'
   | 'forbidden'
@@ -303,5 +323,61 @@ export class InvoicesController {
       data: result.invoice,
       meta: { requestId },
     } satisfies components['schemas']['InvoiceResponse'];
+  }
+
+  @Post(':invoiceId/documents')
+  async attachDocument(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('invoiceId') invoiceId: string,
+    @Body() body: unknown,
+    @Headers('x-request-id') requestId: string,
+  ) {
+    requireUuid(invoiceId);
+    if (!request.is('application/json')) throw new BadRequestException();
+    const input = parseAttachDocument(body);
+    const result = authResult(
+      await this.db.attachInvoiceDocument(
+        this.auth(request, response),
+        invoiceId,
+        input,
+        requestId,
+      ),
+      response,
+    );
+    if (!('document' in result)) throw new BadRequestException();
+    response.status(201);
+    return {
+      success: true,
+      data: result.document,
+      meta: { requestId },
+    } satisfies components['schemas']['DocumentReferenceResponse'];
+  }
+
+  @Get(':invoiceId/documents')
+  async listDocuments(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('invoiceId') invoiceId: string,
+    @Query('cursor') cursor: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Headers('x-request-id') requestId: string,
+  ) {
+    requireUuid(invoiceId);
+    const result = authResult(
+      await this.db.listInvoiceDocuments(
+        this.auth(request, response),
+        invoiceId,
+        parseCursor(cursor),
+        parseLimit(limit),
+      ),
+      response,
+    );
+    if (!('documents' in result)) throw new BadRequestException();
+    return {
+      success: true,
+      data: result,
+      meta: { requestId },
+    } satisfies components['schemas']['DocumentReferenceListResponse'];
   }
 }

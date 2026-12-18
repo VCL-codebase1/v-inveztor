@@ -1,4 +1,13 @@
 {
+  "attachInvoiceDocument": [
+    201,
+    400,
+    401,
+    403,
+    404,
+    409,
+    422
+  ],
   "createCreditAssessment": [
     202,
     400,
@@ -83,6 +92,13 @@
     200,
     401,
     403
+  ],
+  "listInvoiceDocuments": [
+    200,
+    400,
+    401,
+    403,
+    404
   ],
   "listInvoices": [
     200,
