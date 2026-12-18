@@ -4286,6 +4286,8 @@ components:
     CreateBidRequest:
       type: object
       properties:
+        organizationId:
+          $ref: '#/components/schemas/UUID'
         offeredAmount:
           $ref: '#/components/schemas/Money'
         currency:
@@ -4301,6 +4303,7 @@ components:
           maxLength: 1000
       additionalProperties: false
       required:
+      - organizationId
       - offeredAmount
       - currency
       - discountRate
