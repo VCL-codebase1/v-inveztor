@@ -1,11 +1,13 @@
 import {
   BadRequestException,
+  ConflictException,
   Controller,
   ForbiddenException,
   Get,
   Headers,
   NotFoundException,
   Param,
+  Post,
   Req,
   Res,
   UnauthorizedException,
@@ -31,12 +33,34 @@ export class BidsController {
   ) {
     if (!isUUID(bidId)) throw new BadRequestException();
     const result = await this.db.getBid(request.get('Authorization'), bidId);
+    return this.bidResponse(result, response, requestId);
+  }
+
+  @Post(':bidId/withdraw')
+  async withdrawBid(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('bidId') bidId: string,
+    @Headers('x-request-id') requestId: string,
+  ) {
+    if (!isUUID(bidId)) throw new BadRequestException();
+    const result = await this.db.withdrawBid(request.get('Authorization'), bidId, requestId);
+    response.status(200);
+    return this.bidResponse(result, response, requestId);
+  }
+
+  private bidResponse(
+    result: components['schemas']['Bid'] | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict',
+    response: Response,
+    requestId: string,
+  ) {
     if (result === 'unauthorized') {
       response.setHeader('WWW-Authenticate', 'Bearer');
       throw new UnauthorizedException();
     }
     if (result === 'forbidden') throw new ForbiddenException();
     if (result === 'not_found') throw new NotFoundException();
+    if (result === 'conflict') throw new ConflictException();
 
     return {
       success: true,
