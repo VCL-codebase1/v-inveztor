@@ -108,6 +108,15 @@ afterAll(async () => {
         registrationEmails,
       ]);
       await database.query(
+        `DELETE FROM public.invoice_documents WHERE invoice_id IN (
+          SELECT id FROM public.invoices WHERE organization_id IN ${selectOrgs}
+        )`,
+        [registrationEmails],
+      );
+      await database.query(`DELETE FROM public.invoices WHERE organization_id IN ${selectOrgs}`, [
+        registrationEmails,
+      ]);
+      await database.query(
         `DELETE FROM public.verification_documents WHERE owner_user_id IN ${selectUsers}`,
         [registrationEmails],
       );
@@ -2890,6 +2899,478 @@ describe('Sprint 3 verification and credit assessment', () => {
       'getCreditAssessment',
       await auth(request(s3App.getHttpServer()).get(assessmentPath), owner.accessToken).expect(403),
     );
+  });
+});
+
+describe('Sprint 4 invoices', () => {
+  let s4App: INestApplication;
+  const token = () => randomBytes(32).toString('base64url');
+  const digest = (v: string) => createHash('sha256').update(v).digest('hex');
+
+  beforeAll(async () => {
+    s4App = await startApi(testDatabaseUrl, 'test');
+  });
+
+  afterAll(async () => {
+    await s4App?.close();
+  });
+
+  async function seedUser(prefix = 's4') {
+    const id = randomUUID();
+    const email = `${prefix}-${randomUUID()}@example.test`;
+    registrationEmails.push(email);
+    const now = new Date().toISOString();
+    await database.query(
+      `INSERT INTO public.identity_users (id,email,phone_number,first_name,last_name,password_hash,status,email_verified,created_at,updated_at)
+       VALUES ($1,$2,NULL,'S4','User','x','active',true,$3,$3)`,
+      [id, email, now],
+    );
+    return { id, email };
+  }
+
+  async function seedSession(userId: string) {
+    const access = token();
+    const refresh = token();
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.identity_sessions (id,user_id,access_token_digest,refresh_token_digest,access_expires_at,refresh_expires_at,created_at,last_seen_at,user_agent,ip_address)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$7,'jest','127.0.0.1')`,
+      [
+        randomUUID(),
+        userId,
+        digest(access),
+        digest(refresh),
+        new Date(now.getTime() + 600000).toISOString(),
+        new Date(now.getTime() + 604800000).toISOString(),
+        now.toISOString(),
+      ],
+    );
+    return { accessToken: access };
+  }
+
+  async function registerAndLogin(prefix = 's4') {
+    const user = await seedUser(prefix);
+    const session = await seedSession(user.id);
+    return { user, accessToken: session.accessToken };
+  }
+
+  async function seedOrg(ownerUserId: string, type = 'vendor') {
+    const organizationId = randomUUID();
+    const now = new Date().toISOString();
+    await database.query(
+      `INSERT INTO public.organizations (id,legal_name,legal_name_normalized,trading_name,type,registration_number,status,created_at,updated_at)
+       VALUES ($1,'S4 Org','s4 org',NULL,$2,NULL,'active',$3,$3)`,
+      [organizationId, type, now],
+    );
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at)
+       VALUES ($1,$2,$3,'owner','active',$4,$4)`,
+      [randomUUID(), organizationId, ownerUserId, now],
+    );
+    return organizationId;
+  }
+
+  async function seedOrgMember(organizationId: string, userId: string, role: string) {
+    const now = new Date().toISOString();
+    await database.query(
+      `INSERT INTO public.organization_members (id,organization_id,user_id,role,status,created_at,updated_at)
+       VALUES ($1,$2,$3,$4,'active',$5,$5)`,
+      [randomUUID(), organizationId, userId, role, now],
+    );
+  }
+
+  async function seedDocument(
+    ownerUserId: string,
+    subjectType: 'user' | 'organization',
+    subjectId: string,
+  ) {
+    const documentId = randomUUID();
+    const now = new Date();
+    await database.query(
+      `INSERT INTO public.verification_documents
+        (id,owner_user_id,subject_type,subject_id,file_name,content_type,size_bytes,purpose,upload_token_digest,status,upload_expires_at,created_at,updated_at)
+       VALUES ($1,$2,$3,$4,'invoice.pdf','application/pdf',1024,'invoice',$5,'available',$6,$7,$7)`,
+      [
+        documentId,
+        ownerUserId,
+        subjectType,
+        subjectId,
+        digest(token()),
+        new Date(now.getTime() + 600000).toISOString(),
+        now.toISOString(),
+      ],
+    );
+    return documentId;
+  }
+
+  async function seedInvoice(
+    organizationId: string,
+    overrides: Partial<{
+      status: string;
+      invoiceNumber: string;
+      issueDate: string;
+      dueDate: string;
+    }> = {},
+  ) {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const number = overrides.invoiceNumber ?? `INV-S4-${randomUUID().slice(0, 12)}`;
+    await database.query(
+      `INSERT INTO public.invoices
+        (id,organization_id,invoice_number,invoice_number_normalized,debtor_name,debtor_organization_id,
+         issue_date,due_date,face_value,currency,status,description,created_at,updated_at)
+       VALUES ($1,$2,$3,$4,'Seed Debtor',NULL,$5,$6,'1000.0000','USD',$7,NULL,$8,$8)`,
+      [
+        id,
+        organizationId,
+        number,
+        number.trim().replace(/\s+/g, ' ').toLocaleLowerCase('und'),
+        overrides.issueDate ?? '2026-01-01',
+        overrides.dueDate ?? '2026-02-01',
+        overrides.status ?? 'draft',
+        now,
+      ],
+    );
+    return id;
+  }
+
+  const createInput = (organizationId: string, invoiceNumber: string) => ({
+    organizationId,
+    invoiceNumber,
+    debtorName: 'Example Debtor',
+    issueDate: '2026-01-01',
+    dueDate: '2026-02-01',
+    faceValue: '1250.5000',
+    currency: 'USD',
+    description: 'S4 invoice',
+  });
+
+  const auth = <T extends { set(field: string, val: string): T }>(t: T, tokenValue: string) =>
+    t.set('Authorization', `Bearer ${tokenValue}`);
+
+  test('creates, lists, updates and submits an owned invoice with generic audit events', async () => {
+    const owner = await registerAndLogin('s4-owner');
+    const viewer = await registerAndLogin('s4-viewer');
+    const investor = await registerAndLogin('s4-investor');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+    const investorOrgId = await seedOrg(investor.user.id, 'investor');
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const path = '/api/v1/invoices';
+    const payload = createInput(organizationId, 'INV-S4-1001');
+
+    const created = await auth(
+      request(s4App.getHttpServer()).post(path).set('X-Request-Id', 's4-create'),
+      owner.accessToken,
+    )
+      .send(payload)
+      .expect(201);
+    expectContractResponse('createInvoice', created);
+    expect(created.body.meta.requestId).toBe('s4-create');
+    expect(created.body.data).toMatchObject({
+      organizationId,
+      invoiceNumber: 'INV-S4-1001',
+      debtorName: 'Example Debtor',
+      faceValue: '1250.5000',
+      currency: 'USD',
+      status: 'draft',
+      description: 'S4 invoice',
+    });
+    const invoiceId = created.body.data.id;
+    const createAudit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s4-create'",
+    );
+    expect(createAudit.rows).toEqual([
+      { action: 'invoice.created', result: 'success', request_id: 's4-create' },
+    ]);
+
+    const listed = await auth(
+      request(s4App.getHttpServer()).get(path).set('X-Request-Id', 's4-list'),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('listInvoices', listed);
+    expect(listed.body.meta.requestId).toBe('s4-list');
+    expect(listed.body.data.invoices.map((invoice: { id: string }) => invoice.id)).toContain(
+      invoiceId,
+    );
+
+    const viewerList = await auth(
+      request(s4App.getHttpServer()).get(path),
+      viewer.accessToken,
+    ).expect(200);
+    expectContractResponse('listInvoices', viewerList);
+
+    const fetched = await auth(
+      request(s4App.getHttpServer()).get(`${path}/${invoiceId}`),
+      owner.accessToken,
+    ).expect(200);
+    expectContractResponse('getInvoice', fetched);
+    expect(fetched.body.data.status).toBe('draft');
+
+    const listedInvoiceId = await seedInvoice(organizationId, {
+      status: 'listed',
+      invoiceNumber: 'INV-S4-LISTED',
+    });
+    const investorList = await auth(
+      request(s4App.getHttpServer()).get(path),
+      investor.accessToken,
+    ).expect(200);
+    expectContractResponse('listInvoices', investorList);
+    const investorIds = investorList.body.data.invoices.map(
+      (invoice: { id: string }) => invoice.id,
+    );
+    expect(investorIds).toContain(listedInvoiceId);
+    expect(investorIds).not.toContain(invoiceId);
+    expect(investorOrgId).toBeTruthy();
+
+    const investorFetched = await auth(
+      request(s4App.getHttpServer()).get(`${path}/${listedInvoiceId}`),
+      investor.accessToken,
+    ).expect(200);
+    expectContractResponse('getInvoice', investorFetched);
+
+    const updated = await auth(
+      request(s4App.getHttpServer()).patch(`${path}/${invoiceId}`).set('X-Request-Id', 's4-update'),
+      owner.accessToken,
+    )
+      .send({ debtorName: 'Updated Debtor', dueDate: '2026-03-01', description: 'updated' })
+      .expect(200);
+    expectContractResponse('updateInvoice', updated);
+    expect(updated.body.data).toMatchObject({
+      debtorName: 'Updated Debtor',
+      dueDate: '2026-03-01',
+      description: 'updated',
+    });
+    const updateAudit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s4-update'",
+    );
+    expect(updateAudit.rows).toEqual([
+      { action: 'invoice.updated', result: 'success', request_id: 's4-update' },
+    ]);
+
+    await database.query(
+      `INSERT INTO public.invoice_documents (invoice_id,document_id,document_type,attached_at)
+       VALUES ($1,$2,'invoice',$3)`,
+      [invoiceId, documentId, new Date().toISOString()],
+    );
+    const submitted = await auth(
+      request(s4App.getHttpServer())
+        .post(`${path}/${invoiceId}/submit`)
+        .set('X-Request-Id', 's4-submit'),
+      owner.accessToken,
+    ).expect(202);
+    expectContractResponse('submitInvoice', submitted);
+    expect(submitted.body.data.status).toBe('submitted');
+    const submitAudit = await database.query(
+      "SELECT action,result,request_id FROM public.identity_audit_events WHERE request_id='s4-submit'",
+    );
+    expect(submitAudit.rows).toEqual([
+      { action: 'invoice.submitted', result: 'success', request_id: 's4-submit' },
+    ]);
+  });
+
+  test('rejects invalid, unauthorized, foreign and conflicting invoice creates', async () => {
+    const owner = await registerAndLogin('s4-create-owner');
+    const viewer = await registerAndLogin('s4-create-viewer');
+    const outsider = await registerAndLogin('s4-create-outsider');
+    const investor = await registerAndLogin('s4-create-investor');
+    const organizationId = await seedOrg(owner.user.id);
+    const investorOrgId = await seedOrg(investor.user.id, 'investor');
+    await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+    await seedInvoice(organizationId, { invoiceNumber: '  inv-s4-dup  ' });
+    const path = '/api/v1/invoices';
+
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...createInput(organizationId, 'INV-S4-BAD'), extra: true })
+        .expect(400),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...createInput(organizationId, 'INV-S4-BAD'), invoiceNumber: undefined })
+        .expect(400),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...createInput(organizationId, 'INV-S4-BAD'), dueDate: '2025-12-31' })
+        .expect(422),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+        .send({ ...createInput(organizationId, 'INV-S4-BAD'), faceValue: '0' })
+        .expect(422),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+        .send(createInput(organizationId, 'INV-S4-DUP'))
+        .expect(409),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), viewer.accessToken)
+        .send(createInput(organizationId, 'INV-S4-VIEWER'))
+        .expect(403),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), investor.accessToken)
+        .send(createInput(investorOrgId, 'INV-S4-INVESTOR'))
+        .expect(403),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await auth(request(s4App.getHttpServer()).post(path), outsider.accessToken)
+        .send(createInput(organizationId, 'INV-S4-OUTSIDER'))
+        .expect(404),
+    );
+    expectContractResponse(
+      'createInvoice',
+      await request(s4App.getHttpServer())
+        .post(path)
+        .send(createInput(organizationId, 'INV-S4-NOAUTH'))
+        .expect(401),
+    );
+  });
+
+  test('protects invoice reads, updates and submissions', async () => {
+    const owner = await registerAndLogin('s4-guard-owner');
+    const viewer = await registerAndLogin('s4-guard-viewer');
+    const outsider = await registerAndLogin('s4-guard-outsider');
+    const investor = await registerAndLogin('s4-guard-investor');
+    const organizationId = await seedOrg(owner.user.id);
+    await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+    const draftId = await seedInvoice(organizationId, { invoiceNumber: 'INV-S4-GUARD-DRAFT' });
+    const submittedId = await seedInvoice(organizationId, {
+      status: 'submitted',
+      invoiceNumber: 'INV-S4-GUARD-SUBMITTED',
+    });
+    const path = '/api/v1/invoices';
+    const draftPath = `${path}/${draftId}`;
+
+    expectContractResponse(
+      'listInvoices',
+      await auth(request(s4App.getHttpServer()).get(`${path}?limit=0`), owner.accessToken).expect(
+        400,
+      ),
+    );
+    expectContractResponse(
+      'listInvoices',
+      await request(s4App.getHttpServer()).get(path).expect(401),
+    );
+    expectContractResponse(
+      'getInvoice',
+      await auth(
+        request(s4App.getHttpServer()).get(`${path}/not-a-uuid`),
+        owner.accessToken,
+      ).expect(400),
+    );
+    expectContractResponse(
+      'getInvoice',
+      await request(s4App.getHttpServer()).get(draftPath).expect(401),
+    );
+    expectContractResponse(
+      'getInvoice',
+      await auth(request(s4App.getHttpServer()).get(draftPath), outsider.accessToken).expect(404),
+    );
+    expectContractResponse(
+      'getInvoice',
+      await auth(request(s4App.getHttpServer()).get(draftPath), investor.accessToken).expect(404),
+    );
+
+    expectContractResponse(
+      'updateInvoice',
+      await auth(request(s4App.getHttpServer()).patch(draftPath), owner.accessToken)
+        .send({})
+        .expect(400),
+    );
+    expectContractResponse(
+      'updateInvoice',
+      await request(s4App.getHttpServer()).patch(draftPath).send({ debtorName: 'x' }).expect(401),
+    );
+    expectContractResponse(
+      'updateInvoice',
+      await auth(request(s4App.getHttpServer()).patch(draftPath), viewer.accessToken)
+        .send({ debtorName: 'Viewer' })
+        .expect(403),
+    );
+    expectContractResponse(
+      'updateInvoice',
+      await auth(request(s4App.getHttpServer()).patch(draftPath), outsider.accessToken)
+        .send({ debtorName: 'Outsider' })
+        .expect(404),
+    );
+    expectContractResponse(
+      'updateInvoice',
+      await auth(request(s4App.getHttpServer()).patch(`${path}/${submittedId}`), owner.accessToken)
+        .send({ debtorName: 'Submitted' })
+        .expect(409),
+    );
+    expectContractResponse(
+      'updateInvoice',
+      await auth(request(s4App.getHttpServer()).patch(draftPath), owner.accessToken)
+        .send({ dueDate: '2025-12-01' })
+        .expect(422),
+    );
+
+    expectContractResponse(
+      'submitInvoice',
+      await auth(
+        request(s4App.getHttpServer()).post(`${path}/not-a-uuid/submit`),
+        owner.accessToken,
+      ).expect(400),
+    );
+    expectContractResponse(
+      'submitInvoice',
+      await request(s4App.getHttpServer()).post(`${path}/${draftId}/submit`).expect(401),
+    );
+    expectContractResponse(
+      'submitInvoice',
+      await auth(
+        request(s4App.getHttpServer()).post(`${path}/${draftId}/submit`),
+        viewer.accessToken,
+      ).expect(403),
+    );
+    expectContractResponse(
+      'submitInvoice',
+      await auth(
+        request(s4App.getHttpServer()).post(`${path}/${draftId}/submit`),
+        outsider.accessToken,
+      ).expect(404),
+    );
+    expectContractResponse(
+      'submitInvoice',
+      await auth(
+        request(s4App.getHttpServer()).post(`${path}/${submittedId}/submit`),
+        owner.accessToken,
+      ).expect(409),
+    );
+    expectContractResponse(
+      'submitInvoice',
+      await auth(
+        request(s4App.getHttpServer()).post(`${draftPath}/submit`),
+        owner.accessToken,
+      ).expect(409),
+    );
+
+    await database.query("UPDATE public.identity_users SET status='suspended' WHERE id=$1", [
+      owner.user.id,
+    ]);
+    expectContractResponse(
+      'listInvoices',
+      await auth(request(s4App.getHttpServer()).get(path), owner.accessToken).expect(403),
+    );
+    expectContractResponse(
+      'getInvoice',
+      await auth(request(s4App.getHttpServer()).get(draftPath), owner.accessToken).expect(403),
+    );
+    await database.query("UPDATE public.identity_users SET status='active' WHERE id=$1", [
+      owner.user.id,
+    ]);
   });
 });
 

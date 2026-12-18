@@ -170,6 +170,28 @@ interface ApiDatabase {
     created_at: Date;
     completed_at: Date | null;
   };
+  invoices: {
+    id: string;
+    organization_id: string;
+    invoice_number: string;
+    invoice_number_normalized: string;
+    debtor_name: string;
+    debtor_organization_id: string | null;
+    issue_date: string;
+    due_date: string;
+    face_value: string;
+    currency: string;
+    status: components['schemas']['Invoice']['status'];
+    description: string | null;
+    created_at: Date;
+    updated_at: Date;
+  };
+  invoice_documents: {
+    invoice_id: string;
+    document_id: string;
+    document_type: components['schemas']['AttachDocumentRequest']['documentType'];
+    attached_at: Date;
+  };
 }
 
 interface RefreshWrite {
@@ -196,6 +218,24 @@ const activeSubmissionStatuses = [
   'more_information_required',
 ] as const;
 const activeAssessmentStatuses = ['queued', 'in_progress'] as const;
+const discoverableInvoiceStatuses = ['listed', 'partially_funded'] as const;
+const invoiceMutationRoles = ['owner', 'admin', 'finance'] as const;
+const invoiceColumns = [
+  'id',
+  'organization_id',
+  'invoice_number',
+  'invoice_number_normalized',
+  'debtor_name',
+  'debtor_organization_id',
+  sql<string>`to_char(i.issue_date, 'YYYY-MM-DD')`.as('issue_date'),
+  sql<string>`to_char(i.due_date, 'YYYY-MM-DD')`.as('due_date'),
+  'face_value',
+  'currency',
+  'status',
+  'description',
+  'created_at',
+  'updated_at',
+] as const;
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -1451,6 +1491,24 @@ export class DatabaseService implements OnApplicationShutdown {
     };
   }
 
+  private toInvoice(row: Selectable<ApiDatabase['invoices']>): components['schemas']['Invoice'] {
+    return {
+      id: row.id,
+      organizationId: row.organization_id,
+      invoiceNumber: row.invoice_number,
+      debtorName: row.debtor_name,
+      debtorOrganizationId: row.debtor_organization_id,
+      issueDate: row.issue_date,
+      dueDate: row.due_date,
+      faceValue: row.face_value,
+      currency: row.currency,
+      status: row.status,
+      description: row.description,
+      createdAt: row.created_at.toISOString(),
+      updatedAt: row.updated_at.toISOString(),
+    };
+  }
+
   async createDocumentUploadIntent(
     authorization: string | undefined,
     input: components['schemas']['DocumentUploadIntentRequest'],
@@ -1846,6 +1904,261 @@ export class DatabaseService implements OnApplicationShutdown {
       .executeTakeFirst();
     if (!row) return 'not_found' as const;
     return { assessment: this.toCreditAssessment(row) };
+  }
+
+  private async invoiceVisibility(authorization: string | undefined) {
+    const visible = await this.currentVisibility(authorization);
+    if ('error' in visible) return { error: visible.error } as const;
+    if (visible.orgIds.length === 0) {
+      return { userId: visible.userId, orgIds: [] as string[], investorOrgIds: [] as string[] };
+    }
+    const orgs = await this.db
+      .selectFrom('organizations')
+      .select(['id', 'type'])
+      .where('id', 'in', visible.orgIds)
+      .execute();
+    return {
+      userId: visible.userId,
+      orgIds: visible.orgIds,
+      investorOrgIds: orgs.filter((org) => org.type === 'investor').map((org) => org.id),
+    };
+  }
+
+  private async requireInvoiceMutation(
+    tx: Transaction<ApiDatabase>,
+    authorization: string | undefined,
+    invoiceId: string,
+  ) {
+    const invoice = await tx
+      .selectFrom('invoices as i')
+      .select(invoiceColumns)
+      .where('i.id', '=', invoiceId)
+      .executeTakeFirst();
+    if (!invoice) return { error: 'not_found' as const };
+    const access = await this.requireOrgAccess(tx, authorization, invoice.organization_id, [
+      ...invoiceMutationRoles,
+    ]);
+    if ('error' in access) return { error: access.error } as const;
+    if (access.org.type !== 'vendor') return { error: 'forbidden' as const };
+    return {
+      user: access.user,
+      now: access.now,
+      org: access.org,
+      membership: access.membership,
+      invoice,
+    };
+  }
+
+  async createInvoice(
+    authorization: string | undefined,
+    input: components['schemas']['CreateInvoiceRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireOrgAccess(tx, authorization, input.organizationId, [
+        ...invoiceMutationRoles,
+      ]);
+      if ('error' in access) return access.error;
+      if (access.org.type !== 'vendor') return 'forbidden' as const;
+      const invoiceNumberNormalized = input.invoiceNumber.trim().replace(/\s+/g, ' ');
+      const duplicate = await tx
+        .selectFrom('invoices')
+        .select('id')
+        .where('organization_id', '=', input.organizationId)
+        .where('invoice_number_normalized', '=', invoiceNumberNormalized.toLocaleLowerCase('und'))
+        .executeTakeFirst();
+      if (duplicate) return 'conflict' as const;
+      const invoice = {
+        id: randomUUID(),
+        organization_id: input.organizationId,
+        invoice_number: input.invoiceNumber,
+        invoice_number_normalized: invoiceNumberNormalized.toLocaleLowerCase('und'),
+        debtor_name: input.debtorName,
+        debtor_organization_id: input.debtorOrganizationId ?? null,
+        issue_date: input.issueDate,
+        due_date: input.dueDate,
+        face_value: input.faceValue,
+        currency: input.currency,
+        status: 'draft' as const,
+        description: input.description ?? null,
+        created_at: access.now,
+        updated_at: access.now,
+      };
+      try {
+        await tx.insertInto('invoices').values(invoice).execute();
+      } catch (error) {
+        if (isUniqueViolation(error)) return 'conflict' as const;
+        throw error;
+      }
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'invoice.created',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+      return { invoice: this.toInvoice(invoice) };
+    });
+  }
+
+  async listInvoices(
+    authorization: string | undefined,
+    cursor?: string,
+    limit = 20,
+    status?: components['schemas']['Invoice']['status'],
+  ) {
+    const visible = await this.invoiceVisibility(authorization);
+    if ('error' in visible) return visible.error;
+    const offset = decodeOffset(cursor);
+    if (offset === 'bad_cursor') return 'bad_cursor' as const;
+    let query = this.db
+      .selectFrom('invoices as i')
+      .select(invoiceColumns)
+      .where((eb) => {
+        const owned =
+          visible.orgIds.length > 0
+            ? eb('i.organization_id', 'in', visible.orgIds)
+            : eb('i.id', 'is', null);
+        const discoverable =
+          visible.investorOrgIds.length > 0
+            ? eb('i.status', 'in', [...discoverableInvoiceStatuses])
+            : eb('i.id', 'is', null);
+        return eb.or([owned, discoverable]);
+      });
+    if (status !== undefined) query = query.where('i.status', '=', status);
+    const rows = await query
+      .orderBy('i.created_at', 'desc')
+      .orderBy('i.id', 'desc')
+      .limit(limit + 1)
+      .offset(offset)
+      .execute();
+    const hasMore = rows.length > limit;
+    const pageRows = hasMore ? rows.slice(0, limit) : rows;
+    return {
+      invoices: pageRows.map((row) => this.toInvoice(row)),
+      page: {
+        nextCursor: hasMore
+          ? Buffer.from(String(offset + limit), 'utf8').toString('base64url')
+          : null,
+        hasMore,
+      },
+    };
+  }
+
+  async getInvoice(authorization: string | undefined, invoiceId: string) {
+    const visible = await this.invoiceVisibility(authorization);
+    if ('error' in visible) return visible.error;
+    const row = await this.db
+      .selectFrom('invoices as i')
+      .select(invoiceColumns)
+      .where('i.id', '=', invoiceId)
+      .where((eb) => {
+        const owned =
+          visible.orgIds.length > 0
+            ? eb('i.organization_id', 'in', visible.orgIds)
+            : eb('i.id', 'is', null);
+        const discoverable =
+          visible.investorOrgIds.length > 0
+            ? eb('i.status', 'in', [...discoverableInvoiceStatuses])
+            : eb('i.id', 'is', null);
+        return eb.or([owned, discoverable]);
+      })
+      .executeTakeFirst();
+    if (!row) return 'not_found' as const;
+    return { invoice: this.toInvoice(row) };
+  }
+
+  async updateInvoice(
+    authorization: string | undefined,
+    invoiceId: string,
+    input: components['schemas']['UpdateInvoiceRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireInvoiceMutation(tx, authorization, invoiceId);
+      if ('error' in access) return access.error;
+      if (access.invoice.status !== 'draft') return 'conflict' as const;
+      const patch: Partial<{
+        debtor_name: string;
+        debtor_organization_id: string | null;
+        due_date: string;
+        description: string | null;
+        updated_at: Date;
+      }> = { updated_at: access.now };
+      if (input.debtorName !== undefined) patch.debtor_name = input.debtorName;
+      if (input.debtorOrganizationId !== undefined)
+        patch.debtor_organization_id = input.debtorOrganizationId;
+      if (input.dueDate !== undefined) {
+        if (input.dueDate < access.invoice.issue_date) return 'unprocessable' as const;
+        patch.due_date = input.dueDate;
+      }
+      if (input.description !== undefined) patch.description = input.description;
+      await tx.updateTable('invoices').set(patch).where('id', '=', invoiceId).execute();
+      const updated = await tx
+        .selectFrom('invoices as i')
+        .select(invoiceColumns)
+        .where('i.id', '=', invoiceId)
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'invoice.updated',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+      return { invoice: this.toInvoice(updated) };
+    });
+  }
+
+  async submitInvoice(authorization: string | undefined, invoiceId: string, requestId: string) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireInvoiceMutation(tx, authorization, invoiceId);
+      if ('error' in access) return access.error;
+      if (access.invoice.status !== 'draft') return 'conflict' as const;
+      const invoiceDocument = await tx
+        .selectFrom('invoice_documents')
+        .select('document_id')
+        .where('invoice_id', '=', invoiceId)
+        .where('document_type', '=', 'invoice')
+        .executeTakeFirst();
+      if (!invoiceDocument) return 'conflict' as const;
+      await tx
+        .updateTable('invoices')
+        .set({ status: 'submitted', updated_at: access.now })
+        .where('id', '=', invoiceId)
+        .execute();
+      const updated = await tx
+        .selectFrom('invoices as i')
+        .select(invoiceColumns)
+        .where('i.id', '=', invoiceId)
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'invoice.submitted',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+      return { invoice: this.toInvoice(updated) };
+    });
   }
 
   async onApplicationShutdown(): Promise<void> {
