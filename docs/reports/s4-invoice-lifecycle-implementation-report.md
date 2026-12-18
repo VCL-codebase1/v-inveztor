@@ -3,7 +3,7 @@
 - **Task / issue:** Implement the approved S4 invoice lifecycle backend operations under decision 006.
 - **Sprint / operation IDs:** S4 — `createInvoice`, `listInvoices`, `getInvoice`, `updateInvoice`, `submitInvoice`.
 - **Branch / PR:** `feature/s4-invoice-lifecycle` / pending
-- **Commit SHA:** pending
+- **Commit SHA:** `f4197d8` (implementation)
 - **Agent / owner:** OpenCode agent
 - **Date:** 2026-12-18
 
