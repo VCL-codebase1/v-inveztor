@@ -2042,6 +2042,19 @@ describe('Sprint 2 sessions and organizations', () => {
       a.accessToken,
     ).expect(200);
     const sessionId = list.body.data.sessions[0].id;
+    const extraSession = await seedSession(a.user.id);
+    expectContractResponse(
+      'revokeMySession',
+      await auth(
+        request(app.getHttpServer()).delete(`/api/v1/users/me/sessions/${extraSession.sessionId}`),
+        a.accessToken,
+      ).expect(204),
+    );
+    const repeatedRevoke = await auth(
+      request(app.getHttpServer()).delete(`/api/v1/users/me/sessions/${extraSession.sessionId}`),
+      a.accessToken,
+    ).expect(409);
+    expectContractResponse('revokeMySession', repeatedRevoke);
     const unauthList = await request(app.getHttpServer())
       .delete(`/api/v1/users/me/sessions/${sessionId}`)
       .expect(401);
@@ -2118,6 +2131,23 @@ describe('Sprint 2 sessions and organizations', () => {
       result: 'success',
       request_id: 'org-create',
     });
+
+    const duplicateCreate = await auth(
+      request(app.getHttpServer()).post('/api/v1/organizations'),
+      owner.accessToken,
+    )
+      .send({ legalName: '  acme   ltd ', type: 'vendor' })
+      .expect(409);
+    expectContractResponse('createOrganization', duplicateCreate);
+
+    const secondOrg = await auth(
+      request(app.getHttpServer()).post('/api/v1/organizations'),
+      owner.accessToken,
+    )
+      .send({ legalName: 'Other Ltd', type: 'vendor' })
+      .expect(201);
+    expectContractResponse('createOrganization', secondOrg);
+    const secondOrgId = secondOrg.body.data.id;
 
     const noAuthCreate = await request(app.getHttpServer())
       .post('/api/v1/organizations')
@@ -2242,6 +2272,14 @@ describe('Sprint 2 sessions and organizations', () => {
       .send({ tradingName: 'Nope' })
       .expect(403);
     expectContractResponse('updateOrganization', roleForbidden);
+
+    const duplicatePatch = await auth(
+      request(app.getHttpServer()).patch(`/api/v1/organizations/${secondOrgId}`),
+      owner.accessToken,
+    )
+      .send({ legalName: ' ACME ltd ' })
+      .expect(409);
+    expectContractResponse('updateOrganization', duplicatePatch);
   });
 
   test('lists/invites/updates/removes organization members with access controls', async () => {
@@ -2263,6 +2301,7 @@ describe('Sprint 2 sessions and organizations', () => {
     expectContractResponse('listOrganizationMembers', members);
     expect(members.body.data.members.length).toBe(1);
     expect(members.body.data.members[0].role).toBe('owner');
+    const ownerMemberId = members.body.data.members[0].id;
     expectContractResponse(
       'listOrganizationMembers',
       await request(app.getHttpServer()).get(`/api/v1/organizations/${orgId}/members`).expect(401),
@@ -2394,6 +2433,14 @@ describe('Sprint 2 sessions and organizations', () => {
         .expect(403),
     );
 
+    const ownerRoleConflict = await auth(
+      request(app.getHttpServer()).patch(`/api/v1/organizations/${orgId}/members/${ownerMemberId}`),
+      owner.accessToken,
+    )
+      .send({ role: 'viewer' })
+      .expect(409);
+    expectContractResponse('updateOrganizationMember', ownerRoleConflict);
+
     expectContractResponse(
       'removeOrganizationMember',
       await request(app.getHttpServer())
@@ -2421,6 +2468,14 @@ describe('Sprint 2 sessions and organizations', () => {
       owner.accessToken,
     ).expect(404);
     expectContractResponse('removeOrganizationMember', missing);
+
+    const ownerRemoveConflict = await auth(
+      request(app.getHttpServer()).delete(
+        `/api/v1/organizations/${orgId}/members/${ownerMemberId}`,
+      ),
+      owner.accessToken,
+    ).expect(409);
+    expectContractResponse('removeOrganizationMember', ownerRemoveConflict);
   });
 });
 describe('Sprint 3 verification and credit assessment', () => {
@@ -2480,8 +2535,8 @@ describe('Sprint 3 verification and credit assessment', () => {
     const organizationId = randomUUID();
     const now = new Date().toISOString();
     await database.query(
-      `INSERT INTO public.organizations (id,legal_name,trading_name,type,registration_number,status,created_at,updated_at)
-       VALUES ($1,'S3 Org',NULL,'vendor',NULL,'active',$2,$2)`,
+      `INSERT INTO public.organizations (id,legal_name,legal_name_normalized,trading_name,type,registration_number,status,created_at,updated_at)
+       VALUES ($1,'S3 Org','s3 org',NULL,'vendor',NULL,'active',$2,$2)`,
       [organizationId, now],
     );
     await database.query(

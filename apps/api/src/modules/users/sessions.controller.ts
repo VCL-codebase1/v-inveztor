@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Controller,
   Delete,
   ForbiddenException,
@@ -35,7 +36,7 @@ function requireUuid(v: string) {
   return v;
 }
 function auth<T>(
-  result: T | 'unauthorized' | 'forbidden' | 'not_found' | 'bad_cursor',
+  result: T | 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'bad_cursor',
   res: Response,
 ) {
   if (result === 'unauthorized') {
@@ -44,6 +45,7 @@ function auth<T>(
   }
   if (result === 'forbidden') throw new ForbiddenException();
   if (result === 'not_found') throw new NotFoundException();
+  if (result === 'conflict') throw new ConflictException();
   if (result === 'bad_cursor') throw new BadRequestException();
   return result as T;
 }

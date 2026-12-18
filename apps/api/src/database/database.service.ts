@@ -13,6 +13,10 @@ import { Pool } from 'pg';
 import { API_ENV, type Environment } from '../config/environment';
 import { accessTokenDigest } from '../modules/authentication/credentials';
 
+function normalizeOrganizationName(value: string) {
+  return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('und');
+}
+
 interface RegistrationWrite {
   user: components['schemas']['User'];
   passwordHash: string;
@@ -96,6 +100,7 @@ interface ApiDatabase {
   organizations: {
     id: string;
     legal_name: string;
+    legal_name_normalized: string;
     trading_name: string | null;
     type: components['schemas']['Organization']['type'];
     registration_number: string | null;
@@ -874,7 +879,8 @@ export class DatabaseService implements OnApplicationShutdown {
         .where('user_id', '=', user.id)
         .forUpdate()
         .executeTakeFirst();
-      if (!target || target.revoked_at || target.refresh_expires_at <= now) return 'not_found';
+      if (!target || target.refresh_expires_at <= now) return 'not_found';
+      if (target.revoked_at) return 'conflict';
       await tx
         .updateTable('identity_sessions')
         .set({ revoked_at: now })
@@ -883,6 +889,26 @@ export class DatabaseService implements OnApplicationShutdown {
       await this.recordIdentityEvent(tx, user.id, requestId, now, 'session.logged_out', 'success');
       return 'revoked';
     });
+  }
+
+  private async hasVisibleOrganizationNameConflict(
+    tx: Transaction<ApiDatabase>,
+    userId: string,
+    normalizedName: string,
+    excludeOrganizationId?: string,
+  ) {
+    const duplicate = await tx
+      .selectFrom('organization_members as m')
+      .innerJoin('organizations as o', 'o.id', 'm.organization_id')
+      .select('o.id')
+      .where('m.user_id', '=', userId)
+      .where('m.status', '=', 'active')
+      .where('o.legal_name_normalized', '=', normalizedName)
+      .$if(excludeOrganizationId !== undefined, (qb) =>
+        qb.where('o.id', '!=', excludeOrganizationId!),
+      )
+      .executeTakeFirst();
+    return duplicate !== undefined;
   }
 
   async createOrganization(
@@ -897,11 +923,16 @@ export class DatabaseService implements OnApplicationShutdown {
       if (!locked) return 'unauthorized' as const;
       const { user, now } = locked;
       if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
+      const legalNameNormalized = normalizeOrganizationName(input.legalName);
+      if (await this.hasVisibleOrganizationNameConflict(tx, user.id, legalNameNormalized)) {
+        return 'conflict' as const;
+      }
       const orgId = randomUUID();
       const memberId = randomUUID();
       const org = {
         id: orgId,
         legal_name: input.legalName,
+        legal_name_normalized: legalNameNormalized,
         trading_name: input.tradingName ?? null,
         type: input.type,
         registration_number: input.registrationNumber ?? null,
@@ -1091,11 +1122,26 @@ export class DatabaseService implements OnApplicationShutdown {
       if ('error' in r) return r.error;
       const patch: Partial<{
         legal_name: string;
+        legal_name_normalized: string;
         trading_name: string | null;
         registration_number: string | null;
         updated_at: Date;
       }> = { updated_at: r.now };
-      if (input.legalName !== undefined) patch.legal_name = input.legalName;
+      if (input.legalName !== undefined) {
+        const legalNameNormalized = normalizeOrganizationName(input.legalName);
+        if (
+          await this.hasVisibleOrganizationNameConflict(
+            tx,
+            r.user.id,
+            legalNameNormalized,
+            organizationId,
+          )
+        ) {
+          return 'conflict' as const;
+        }
+        patch.legal_name = input.legalName;
+        patch.legal_name_normalized = legalNameNormalized;
+      }
       if (input.tradingName !== undefined) patch.trading_name = input.tradingName;
       if (input.registrationNumber !== undefined)
         patch.registration_number = input.registrationNumber;
