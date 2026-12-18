@@ -61,9 +61,12 @@ Use only `PASS`, `FAIL`, `BLOCKED`, `NOT RUN`, `NOT APPLICABLE`.
 | Business fixture       | `K6_FIXTURE_PATH=… node infrastructure/performance/prepare-business-fixture.mjs` | PASS    | 5 authenticated fixtures with available documents created                                                         |
 | Business k6 check      | `K6_FIXTURE_PATH=… k6 run infrastructure/performance/business.js`                | PASS    | 31/31 checks, 0 failed requests, 0 dropped iterations, p95 30.76ms overall (16 credit / 15 verification requests) |
 | Mock dry run           | k6 run against a local stub API                                                  | PASS    | 32/32 checks, 0 duplicate subject/type slots, auth and request-id headers present                                 |
+| PR CI                  | GitHub Actions run `50292915823`                                                 | PASS    | All four checks passed; new fixture and business k6 steps green in `integration-and-containers`                   |
+
+CI artifact `performance/k6-business.json` records 32/32 checks passed, 16 requests per scenario, 0 dropped iterations, and p95 durations of 46.33 ms (verification), 81.15 ms (credit), and 86.39 ms overall — all below the 500 ms threshold.
 
 ## Risks / follow-ups
 
 - The fixture provides 20 unique subject/type slots (5 users × 4 types). Raising the scenario rate or duration beyond ~20 iterations would cause deliberate `409` conflicts; expand the fixture or lower the rate if the load profile changes.
-- CI execution for this branch has not yet run; the local run mirrors the CI step order and passed. Confirm the `integration-and-containers` job is green on the PR.
+- The business check is intentionally a short CI guardrail, not a sustained soak test; longer load profiles need their own fixture sizing and thresholds.
 - The fixture file is ephemeral runner-local data and is intentionally excluded from uploaded artifacts; do not reuse tokens across runs.
