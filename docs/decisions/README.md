@@ -22,6 +22,11 @@ The task defines current work. The architecture PDF is a proposed engineering re
 
 CTO review covers the OpenAPI format migration and generator choice, GitHub ownership and branch rules, future ingress for health probes, and production architecture. Management, Product and Legal/Compliance, Finance, and Risk retain the sign-offs recorded in the supplied handoff. Confirm the future product scope for rent and salary financing before implementing those flows.
 
+## Approved
+
+- [005. S2 invalid-state and duplicate 409 rules](005-s2-invalid-state-rules.md) — rules approved by the contract owner; implemented in PR #29.
+- [006. S4 invoice and bid business rules](006-s4-invoice-and-bid-rules.md) — rules approved by the contract owner in PR #31; backend implementation may proceed.
+
 ## Proposed, not approved
 
-- [005. S2 invalid-state and duplicate 409 rules](005-s2-invalid-state-rules.md) — defines the missing 409 triggers for five S2 operations found during the accuracy audit. Implementation is blocked pending contract-owner approval.
+None.

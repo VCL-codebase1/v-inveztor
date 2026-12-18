@@ -1,6 +1,6 @@
 # 005. Proposed S2 invalid-state and duplicate 409 rules
 
-- **Status:** Proposed — not approved. Implementation is blocked pending contract-owner review.
+- **Status:** Approved by the contract owner. Implemented in PR #29.
 - **Date:** 2026-12-18
 - **Audit source:** `docs/reports/s2-s3-accuracy-security-audit.md` finding A-01.
 - **Operations:** `createOrganization`, `revokeMySession`, `updateOrganization`, `updateOrganizationMember`, `removeOrganizationMember`.
