@@ -2,7 +2,7 @@
 
 - **Task / issue:** Implement approved S3 backend APIs
 - **Sprint / operation IDs:** S3 — `submitVerification`, `listVerificationSubmissions`, `getVerificationSubmission`, `createDocumentUploadIntent`, `createCreditAssessment`, `listCreditAssessments`, `getCreditAssessment`
-- **Branch / PR:** `feature/s3-verification-credit` / PR pending
+- **Branch / PR:** `feature/s3-verification-credit` / [PR #27](https://github.com/VCL-codebase1/v-inveztor/pull/27)
 - **Commit SHA:** `014322e` (implementation commit)
 - **Agent / owner:** OpenCode agent / Backend developer
 - **Date:** 2026-12-17
