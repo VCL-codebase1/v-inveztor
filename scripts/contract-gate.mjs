@@ -99,11 +99,13 @@ function compare(base, candidate, output, label, target, approvals, policyRevisi
   const endpointDiff = run('diff', 'markdown').trim();
   const breaking = JSON.parse(run('breaking', 'json'));
   assert.ok(Array.isArray(breaking), 'Unexpected oasdiff breaking result');
+  // Integration approvals must be committed before the change. Their baseline bundle can
+  // stay identical while the approval itself creates a new protected branch commit.
   const approval = approvals.find(
     (entry) =>
       entry.target === target &&
-      entry.baseCommit === base &&
-      entry.candidateBundleSha256 === candidateDigest,
+      entry.candidateBundleSha256 === candidateDigest &&
+      (target === 'main' ? entry.baseCommit === base : entry.baseBundleSha256 === baseDigest),
   );
   if (breaking.length && approval) {
     assert.match(approval.plan, /^docs\/decisions\/[a-z0-9-]+\.md$/);
