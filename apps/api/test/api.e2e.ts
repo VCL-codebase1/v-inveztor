@@ -3773,6 +3773,141 @@ describe('Sprint 4 invoices', () => {
     ]);
   });
 
+  describe('listInvoiceBids', () => {
+    const path = (invoiceId: string) => `/api/v1/invoices/${invoiceId}/bids`;
+    const list = (invoiceId: string, accessToken: string) =>
+      auth(request(s4App.getHttpServer()).get(path(invoiceId)), accessToken);
+
+    async function seedBid(
+      invoiceId: string,
+      investorOrg: string,
+      status: string,
+      createdAt: string,
+    ) {
+      const id = randomUUID();
+      await database.query(
+        `INSERT INTO public.invoice_bids
+         (id, invoice_id, investor_organization_id, offered_amount, currency, discount_rate, message, status, created_at)
+         VALUES ($1, $2, $3, '42.5000', 'USD', '2.0000', 'private note', $4, $5)`,
+        [id, invoiceId, investorOrg, status, createdAt],
+      );
+      return id;
+    }
+
+    test('paginates only visible bids and returns their current statuses', async () => {
+      const vendor = await registerAndLogin('s4-list-vendor');
+      const vendorViewer = await registerAndLogin('s4-list-vendor-viewer');
+      const investor = await registerAndLogin('s4-list-investor');
+      const investorViewer = await registerAndLogin('s4-list-investor-viewer');
+      const otherInvestor = await registerAndLogin('s4-list-other-investor');
+      const vendorOrg = await seedOrg(vendor.user.id);
+      const investorOrg = await seedOrg(investor.user.id, 'investor');
+      const otherInvestorOrg = await seedOrg(otherInvestor.user.id, 'investor');
+      await seedOrgMember(vendorOrg, vendorViewer.user.id, 'viewer');
+      await seedOrgMember(investorOrg, investorViewer.user.id, 'viewer');
+      const invoice = await seedInvoice(vendorOrg, { status: 'funded' });
+      const anotherInvoice = await seedInvoice(vendorOrg, { status: 'listed' });
+      const older = await seedBid(invoice, investorOrg, 'withdrawn', '2026-01-01T00:00:00Z');
+      const newer = await seedBid(invoice, investorOrg, 'accepted', '2026-01-02T00:00:00Z');
+      const newest = await seedBid(invoice, otherInvestorOrg, 'submitted', '2026-01-03T00:00:00Z');
+      await seedBid(anotherInvoice, investorOrg, 'submitted', '2026-01-04T00:00:00Z');
+
+      const vendorPage = await list(invoice, vendorViewer.accessToken)
+        .set('X-Request-Id', 's4-list-bids-correlation')
+        .expect(200);
+      expectContractResponse('listInvoiceBids', vendorPage);
+      expect(vendorPage.body.meta.requestId).toBe('s4-list-bids-correlation');
+      expect(
+        vendorPage.body.data.bids.map(({ id, status }: { id: string; status: string }) => [
+          id,
+          status,
+        ]),
+      ).toEqual([
+        [newest, 'submitted'],
+        [newer, 'accepted'],
+        [older, 'withdrawn'],
+      ]);
+
+      const first = await list(invoice, investorViewer.accessToken).query({ limit: 1 }).expect(200);
+      expectContractResponse('listInvoiceBids', first);
+      expect(first.body.data.bids.map(({ id }: { id: string }) => id)).toEqual([newer]);
+      expect(first.body.data.bids[0]).toMatchObject({
+        investorOrganizationId: investorOrg,
+        offeredAmount: '42.5000',
+      });
+      expect(first.body.data.bids[0]).not.toHaveProperty('message');
+      expect(first.body.data.page.hasMore).toBe(true);
+
+      const second = await list(invoice, investorViewer.accessToken)
+        .query({ limit: 1, cursor: first.body.data.page.nextCursor })
+        .expect(200);
+      expectContractResponse('listInvoiceBids', second);
+      expect(second.body.data.bids.map(({ id }: { id: string }) => id)).toEqual([older]);
+      expect(second.body.data.page).toEqual({ hasMore: false, nextCursor: null });
+
+      const exhausted = await list(invoice, investorViewer.accessToken)
+        .query({ cursor: Buffer.from('2').toString('base64url') })
+        .expect(200);
+      expectContractResponse('listInvoiceBids', exhausted);
+      expect(exhausted.body.data).toEqual({ bids: [], page: { hasMore: false, nextCursor: null } });
+
+      const empty = await list(await seedInvoice(vendorOrg), vendorViewer.accessToken).expect(200);
+      expectContractResponse('listInvoiceBids', empty);
+      expect(empty.body.data).toEqual({ bids: [], page: { hasMore: false, nextCursor: null } });
+    });
+
+    test('conceals unknown and inaccessible invoices and rejects invalid sessions and pagination', async () => {
+      const vendor = await registerAndLogin('s4-list-access-vendor');
+      const investor = await registerAndLogin('s4-list-access-investor');
+      const outsider = await registerAndLogin('s4-list-access-outsider');
+      const vendorOrg = await seedOrg(vendor.user.id);
+      const investorOrg = await seedOrg(investor.user.id, 'investor');
+      await seedOrg(outsider.user.id, 'investor');
+      const invoice = await seedInvoice(vendorOrg, { status: 'listed' });
+      await seedBid(invoice, investorOrg, 'submitted', '2026-01-01T00:00:00Z');
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [investorOrg, investor.user.id],
+      );
+
+      for (const [id, caller] of [
+        [invoice, outsider],
+        [invoice, investor],
+        [randomUUID(), vendor],
+      ] as const) {
+        const response = await list(id, caller.accessToken).expect(404);
+        expectContractResponse('listInvoiceBids', response);
+      }
+
+      for (const response of [
+        await request(s4App.getHttpServer()).get(path(invoice)).expect(401),
+        await list(invoice, token()).expect(401),
+      ]) {
+        expectContractResponse('listInvoiceBids', response);
+        expect(response.headers['www-authenticate']).toBe('Bearer');
+      }
+
+      for (const query of [{ limit: 0 }, { limit: 101 }, { cursor: 'bad!' }]) {
+        expectContractResponse(
+          'listInvoiceBids',
+          await list(invoice, vendor.accessToken).query(query).expect(400),
+        );
+      }
+      expectContractResponse(
+        'listInvoiceBids',
+        await list('not-a-uuid', vendor.accessToken).expect(400),
+      );
+
+      await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+        vendor.user.id,
+      ]);
+      expectContractResponse(
+        'listInvoiceBids',
+        await list(invoice, vendor.accessToken).expect(403),
+      );
+    });
+  });
+
   describe('createInvoiceBid', () => {
     let bidApp: INestApplication;
 

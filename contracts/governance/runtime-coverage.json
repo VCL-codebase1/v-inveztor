@@ -94,6 +94,7 @@
     401,
     403
   ],
+  "listInvoiceBids": [200, 400, 401, 403, 404],
   "listInvoiceDocuments": [
     200,
     400,

@@ -256,19 +256,19 @@ const invoiceColumns = [
 ] as const;
 
 const createdBidColumns = [
-  'id',
-  'invoice_id',
-  'investor_organization_id',
-  'offered_amount',
-  'currency',
-  'discount_rate',
-  sql<string | null>`to_char(maturity_date, 'YYYY-MM-DD')`.as('maturity_date'),
-  'created_at',
+  'invoice_bids.id',
+  'invoice_bids.invoice_id',
+  'invoice_bids.investor_organization_id',
+  'invoice_bids.offered_amount',
+  'invoice_bids.currency',
+  'invoice_bids.discount_rate',
+  sql<string | null>`to_char(invoice_bids.maturity_date, 'YYYY-MM-DD')`.as('maturity_date'),
+  'invoice_bids.created_at',
 ] as const;
 
-function toCreatedBid(
-  row: Omit<Selectable<ApiDatabase['invoice_bids']>, 'status' | 'message'>,
-): components['schemas']['Bid'] {
+type BidRow = Omit<Selectable<ApiDatabase['invoice_bids']>, 'message'>;
+
+function toBid(row: BidRow): components['schemas']['Bid'] {
   return {
     id: row.id,
     invoiceId: row.invoice_id,
@@ -277,7 +277,7 @@ function toCreatedBid(
     currency: row.currency,
     discountRate: row.discount_rate,
     ...(row.maturity_date === null ? {} : { maturityDate: row.maturity_date }),
-    status: 'submitted',
+    status: row.status,
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -2272,7 +2272,7 @@ export class DatabaseService implements OnApplicationShutdown {
           .select(createdBidColumns)
           .where('id', '=', prior.bid_id)
           .executeTakeFirstOrThrow();
-        return { bid: toCreatedBid(bid) };
+        return { bid: toBid({ ...bid, status: 'submitted' }) };
       }
 
       const invoice = await tx
@@ -2342,7 +2342,120 @@ export class DatabaseService implements OnApplicationShutdown {
           occurred_at: access.now,
         })
         .execute();
-      return { bid: toCreatedBid(bid) };
+      return { bid: toBid({ ...bid, status: 'submitted' }) };
+    });
+  }
+
+  async listInvoiceBids(
+    authorization: string | undefined,
+    invoiceId: string,
+    offset: number,
+    limit: number,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const session = await this.lockAccessSession(tx, accessDigest);
+      if (!session) return 'unauthorized' as const;
+      if (!sessionStatuses.some((status) => status === session.user.status))
+        return 'forbidden' as const;
+
+      // Determine visibility and select the page within the same database snapshot.
+      const rows = await tx
+        .with('active_memberships', (db) =>
+          db
+            .selectFrom('organization_members')
+            .select('organization_id')
+            .where('user_id', '=', session.user.id)
+            .where('status', '=', 'active'),
+        )
+        .with('invoice_access', (db) =>
+          db
+            .selectFrom('invoices')
+            .select('invoices.id')
+            .where('invoices.id', '=', invoiceId)
+            .select((eb) =>
+              eb
+                .exists(
+                  eb
+                    .selectFrom('active_memberships as member')
+                    .select('member.organization_id')
+                    .whereRef('member.organization_id', '=', 'invoices.organization_id'),
+                )
+                .as('invoice_member'),
+            ),
+        )
+        .with(
+          (cte) => cte('visible_bids').notMaterialized(),
+          (db) =>
+            db
+              .selectFrom('invoice_bids')
+              .innerJoin('invoice_access as invoice', 'invoice.id', 'invoice_bids.invoice_id')
+              .select([...createdBidColumns, 'invoice_bids.status'])
+              .where((eb) =>
+                eb.or([
+                  eb('invoice.invoice_member', '=', true),
+                  eb.exists(
+                    eb
+                      .selectFrom('active_memberships as member')
+                      .innerJoin(
+                        'organizations as investor',
+                        'investor.id',
+                        'member.organization_id',
+                      )
+                      .select('investor.id')
+                      .where('investor.type', '=', 'investor')
+                      .whereRef('investor.id', '=', 'invoice_bids.investor_organization_id'),
+                  ),
+                ]),
+              ),
+        )
+        .selectFrom('invoice_access')
+        .where((eb) =>
+          eb.or([
+            eb('invoice_access.invoice_member', '=', true),
+            eb.exists(eb.selectFrom('visible_bids').select('id')),
+          ]),
+        )
+        .leftJoinLateral(
+          (eb) =>
+            eb
+              .selectFrom('visible_bids')
+              .select([
+                'visible_bids.id',
+                'visible_bids.invoice_id',
+                'visible_bids.investor_organization_id',
+                'visible_bids.offered_amount',
+                'visible_bids.currency',
+                'visible_bids.discount_rate',
+                'visible_bids.maturity_date',
+                'visible_bids.status',
+                'visible_bids.created_at',
+              ])
+              .orderBy('created_at', 'desc')
+              .orderBy('id', 'desc')
+              .limit(limit + 1)
+              .offset(offset)
+              .as('bid_page'),
+          (join) => join.onTrue(),
+        )
+        .selectAll('bid_page')
+        .orderBy('bid_page.created_at', 'desc')
+        .orderBy('bid_page.id', 'desc')
+        .execute();
+      if (rows.length === 0) return 'not_found' as const;
+
+      const bids = rows.filter((row): row is BidRow => row.id !== null);
+      const hasMore = bids.length > limit;
+      return {
+        bids: bids.slice(0, limit).map(toBid),
+        page: {
+          nextCursor: hasMore
+            ? Buffer.from(String(offset + limit), 'utf8').toString('base64url')
+            : null,
+          hasMore,
+        },
+      };
     });
   }
 
