@@ -6761,6 +6761,9 @@
       "CreateBidRequest": {
         "type": "object",
         "properties": {
+          "organizationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
           "offeredAmount": {
             "$ref": "#/components/schemas/Money"
           },
@@ -6781,6 +6784,7 @@
         },
         "additionalProperties": false,
         "required": [
+          "organizationId",
           "offeredAmount",
           "currency",
           "discountRate"

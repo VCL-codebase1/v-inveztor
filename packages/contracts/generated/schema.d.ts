@@ -1705,6 +1705,7 @@ export interface components {
             documentType: "invoice" | "purchase_order" | "delivery_note" | "contract" | "other";
         };
         CreateBidRequest: {
+            organizationId: components["schemas"]["UUID"];
             offeredAmount: components["schemas"]["Money"];
             currency: components["schemas"]["Currency"];
             /** @description Decimal percentage encoded as a string; interpretation and limits are governed by approved deal policy. */
