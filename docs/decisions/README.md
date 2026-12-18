@@ -21,3 +21,7 @@ Use the pack's openapi-typescript generator with a small openapi-fetch adapter. 
 The task defines current work. The architecture PDF is a proposed engineering reference. The MRD/BRD/PRD draft informs invoice and purchase order boundaries. The machine-readable supplied contract controls paths and schemas, including the approved health routes under `/api/v1`. The broader endpoint examples and product proposals in the reference documents are inputs for future review.
 
 CTO review covers the OpenAPI format migration and generator choice, GitHub ownership and branch rules, future ingress for health probes, and production architecture. Management, Product and Legal/Compliance, Finance, and Risk retain the sign-offs recorded in the supplied handoff. Confirm the future product scope for rent and salary financing before implementing those flows.
+
+## Proposed, not approved
+
+- [005. S2 invalid-state and duplicate 409 rules](005-s2-invalid-state-rules.md) — defines the missing 409 triggers for five S2 operations found during the accuracy audit. Implementation is blocked pending contract-owner approval.
