@@ -52,6 +52,22 @@ function parseCursor(v: unknown) {
   return v;
 }
 
+function parseBidOffset(value: unknown): number {
+  const cursor = parseCursor(value);
+  if (cursor === undefined) return 0;
+  if (cursor.length > 22) throw new BadRequestException();
+  const decoded = Buffer.from(cursor, 'base64url').toString('utf8');
+  const offset = Number(decoded);
+  if (
+    !/^(0|[1-9][0-9]*)$/.test(decoded) ||
+    !Number.isSafeInteger(offset) ||
+    offset > Number.MAX_SAFE_INTEGER - 100 ||
+    Buffer.from(decoded, 'utf8').toString('base64url') !== cursor
+  )
+    throw new BadRequestException();
+  return offset;
+}
+
 function requireUuid(v: string) {
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(v))
     throw new BadRequestException();
@@ -353,6 +369,33 @@ export class InvoicesController {
       data: result.invoice,
       meta: { requestId },
     } satisfies components['schemas']['InvoiceResponse'];
+  }
+
+  @Get(':invoiceId/bids')
+  async listBids(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('invoiceId') invoiceId: string,
+    @Query('cursor') cursor: string | undefined,
+    @Query('limit') limit: string | undefined,
+    @Headers('x-request-id') requestId: string,
+  ) {
+    const authorization = this.auth(request, response);
+    if (!isUUID(invoiceId)) throw new BadRequestException();
+    const result = authResult(
+      await this.db.listInvoiceBids(
+        authorization,
+        invoiceId,
+        parseBidOffset(cursor),
+        parseLimit(limit),
+      ),
+      response,
+    );
+    return {
+      success: true,
+      data: result,
+      meta: { requestId },
+    } satisfies components['schemas']['BidListResponse'];
   }
 
   @Post(':invoiceId/bids')
