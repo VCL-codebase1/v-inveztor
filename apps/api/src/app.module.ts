@@ -6,6 +6,7 @@ import { UsersModule } from './modules/users/users.module';
 import { OrganizationsModule } from './modules/organizations/organizations.module';
 import { VerificationModule } from './modules/verification/verification.module';
 import { CreditModule } from './modules/credit/credit.module';
+import { InvoicesModule } from './modules/invoices/invoices.module';
 
 @Module({
   imports: [
@@ -16,6 +17,7 @@ import { CreditModule } from './modules/credit/credit.module';
     OrganizationsModule,
     VerificationModule,
     CreditModule,
+    InvoicesModule,
   ],
 })
 export class AppModule {}
