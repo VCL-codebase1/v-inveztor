@@ -5,12 +5,23 @@ import { useRouter } from "next/navigation";
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
   type ChangeEvent,
-  type ReactNode,
 } from "react";
-import { Logo } from "@/components/ui/Logo";
+import {
+  ActionRow,
+  FileUpload,
+  INDUSTRIES,
+  OnboardingField as Field,
+  OnboardingFrame,
+  StepPin as SharedStepPin,
+  StepReviewList,
+  StepShell,
+  SubmittedView,
+  VerifyBanner,
+  fieldClass,
+  resolveAccountName,
+} from "@/components/onboarding/shared";
 import { cn } from "@/lib/cn";
 import {
   emptyContact,
@@ -30,274 +41,53 @@ import {
 
 const STEPS = [
   {
-    kicker: "Step 1 of 9",
     title: "Tell us about your business",
     copy: "This becomes your verified profile — the same details principals and financiers see before trading with you.",
     illustration: "/images/onboarding/step-1-business.png",
   },
   {
-    kicker: "Step 2 of 9",
     title: "Let's verify your registration",
     copy: "We crosscheck this against CAC and Tax records. So accuracy here speeds up verification",
     illustration: "/images/onboarding/step-2-registration.png",
   },
   {
-    kicker: "Step 3 of 9",
     title: "Where you operate",
     copy: "Your operational address, NIPOST code and a utility bill that matches it.",
     illustration: "/images/onboarding/step-3-location.png",
   },
   {
-    kicker: "Step 4 of 9",
     title: "Who owns and runs the company",
     copy: "List every director and shareholder with their role and position. Compliance checks each one.",
     illustration: "/images/onboarding/step-4-ownership.png",
   },
   {
-    kicker: "Step 5 of 9",
     title: "Your main point of contact",
     copy: "The representative is who we reach for confirmations, queries and day-to-day activity on this account.",
     illustration: "/images/onboarding/step-5-contacts.png",
   },
   {
-    kicker: "Step 6 of 9",
     title: "Where funds will land",
     copy: "Your Operational Account is where disbursed financing becomes available to withdraw.",
     illustration: "/images/onboarding/step-6-bank.png",
   },
   {
-    kicker: "Step 7 of 9",
     title: "Two trusted guarantors",
     copy: "Required for every vendor. This is what protects the platform's zero-default standard.",
     illustration: "/images/onboarding/step-7-guarantors.png",
   },
   {
-    kicker: "Step 8 of 9",
     title: "Secure your money movement",
     copy: "Your transaction PIN approves every withdrawal to your bank and every transfer on the platform.",
     illustration: "/images/onboarding/step-8-pin.png",
   },
   {
-    kicker: "Step 9 of 9",
     title: "Almost there",
     copy: "One last look, then it's off to our compliance team.",
     illustration: "/images/onboarding/step-9-review.png",
   },
 ] as const;
 
-const INDUSTRIES = [
-  "Distribution & FMCG",
-  "Manufacturing",
-  "Agriculture",
-  "Technology",
-  "Healthcare",
-  "Logistics",
-  "Construction",
-  "Retail",
-  "Other",
-];
-
-const MAX_FILE_BYTES = 10 * 1024 * 1024;
-const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
-
-const fieldClass =
-  "h-11 w-full rounded-[0.625rem] border border-[#16325a]/70 bg-white px-3.5 text-[0.88rem] text-[#10243f] outline-none placeholder:text-[#9aa7b5] focus:border-[#0b6e4f] focus:shadow-[0_0_0_3px_rgba(0,190,155,0.16)]";
-
-function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
-  return (
-    <label className="flex flex-col gap-1.5">
-      <span className="text-[0.8rem] font-medium text-[#16325a]">{label}</span>
-      {children}
-    </label>
-  );
-}
-
-function VerifyBanner({
-  title,
-  copy,
-}: {
-  title: string;
-  copy: string;
-}) {
-  return (
-    <div className="rounded-[0.85rem] border border-dashed border-[#d7c27a] bg-[#f8f1d8] px-4 py-3.5">
-      <p className="text-[0.86rem] font-semibold text-[#16325a]">{title}</p>
-      <p className="mt-1 text-[0.74rem] leading-snug text-[#5c6b7a]">{copy}</p>
-      <Link
-        href="/dashboard/verification"
-        className="mt-2.5 inline-flex min-h-11 items-center rounded-full bg-[#122140] px-3.5 text-[0.74rem] font-semibold text-white no-underline"
-      >
-        Go to verification
-      </Link>
-    </div>
-  );
-}
-
-function FileUpload({
-  title,
-  hint,
-  value,
-  onChange,
-}: {
-  title: string;
-  hint: string;
-  value: string;
-  onChange: (name: string) => void;
-}) {
-  const inputRef = useRef<HTMLInputElement | null>(null);
-
-  function handleFile(file: File | undefined) {
-    if (!file) {
-      onChange("");
-      return;
-    }
-    if (!ALLOWED_TYPES.includes(file.type) || file.size > MAX_FILE_BYTES) {
-      onChange("");
-      return;
-    }
-    onChange(file.name);
-  }
-
-  return (
-    <button
-      type="button"
-      className="flex w-full cursor-pointer items-start gap-3 rounded-[0.7rem] border border-[#d5dee7] bg-[#f7fafc] px-3.5 py-3 text-left sm:items-center"
-      onClick={() => inputRef.current?.click()}
-    >
-      <span className="grid size-8 shrink-0 place-items-center rounded-md bg-white text-[#16325a]">
-        <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6">
-          <path d="M6 3.5h5.2L15 7.3V16.5H6z" />
-          <path d="M11.2 3.5V7.3H15" />
-        </svg>
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[0.82rem] leading-snug font-semibold break-words text-[#16325a]">
-          {value || title}
-        </span>
-        <span className="block text-[0.7rem] text-[#7b8896]">{hint}</span>
-      </span>
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".pdf,.jpg,.jpeg,.png"
-        hidden
-        onChange={(event) => handleFile(event.target.files?.[0])}
-      />
-    </button>
-  );
-}
-
-function PinBoxes({
-  value,
-  hidden,
-  onChange,
-}: {
-  value: string;
-  hidden: boolean;
-  onChange: (value: string) => void;
-}) {
-  const refs = useRef<Array<HTMLInputElement | null>>([]);
-  const digits = value.padEnd(4, " ").slice(0, 4).split("");
-
-  function setDigit(index: number, digit: string) {
-    const next = value.split("");
-    next[index] = digit;
-    const joined = next.join("").replace(/\s/g, "").slice(0, 4);
-    onChange(joined);
-    if (digit && index < 3) refs.current[index + 1]?.focus();
-  }
-
-  return (
-    <div className="flex w-full max-w-[16rem] gap-2 sm:max-w-none sm:gap-3">
-      {digits.map((digit, index) => (
-        <input
-          key={index}
-          ref={(node) => {
-            refs.current[index] = node;
-          }}
-          inputMode="numeric"
-          maxLength={1}
-          value={digit.trim()}
-          type={hidden ? "password" : "text"}
-          className="aspect-square min-h-11 w-full min-w-0 max-w-[2.75rem] flex-1 rounded-[0.7rem] border border-[#16325a]/55 bg-white text-center text-[1.05rem] font-semibold text-[#122140] outline-none focus:border-brand sm:max-w-[3.15rem] sm:text-[1.15rem]"
-          onChange={(event) => {
-            const next = event.target.value.replace(/\D/g, "").slice(-1);
-            setDigit(index, next);
-          }}
-          onKeyDown={(event) => {
-            if (event.key === "Backspace" && !value[index] && index > 0) {
-              refs.current[index - 1]?.focus();
-            }
-          }}
-        />
-      ))}
-    </div>
-  );
-}
-
-function Progress({ step }: { step: number }) {
-  return (
-    <div className="relative h-[0.42rem] overflow-visible rounded-full bg-[#e4ebf2]">
-      <div
-        className="h-full rounded-full bg-[#122140]"
-        style={{ width: `${Math.min(100, (step / 9) * 100)}%` }}
-      />
-      <span
-        className="absolute top-1/2 -translate-y-1/2 text-[#122140]"
-        style={{ left: `calc(${Math.min(100, (step / 9) * 100)}% - 0.15rem)` }}
-        aria-hidden="true"
-      >
-        <svg viewBox="0 0 16 16" className="size-3.5" fill="currentColor">
-          <path d="M6.2 2.2c.4-1.1 2-1.1 2.4 0l.3.9c.2.5.7.8 1.2.8h1c1.3 0 1.8 1.6.8 2.4l-.8.6c-.4.3-.6.8-.4 1.3l.3.9c.4 1.2-.9 2.2-1.9 1.5l-.8-.6c-.4-.3-1-.3-1.4 0l-.8.6c-1 .7-2.3-.3-1.9-1.5l.3-.9c.2-.5 0-1-.4-1.3l-.8-.6C3.4 5.6 3.9 4 5.2 4h1c.5 0 1-.3 1.2-.8l.8-.999Z" />
-        </svg>
-      </span>
-    </div>
-  );
-}
-
-function ActionRow({
-  step,
-  error,
-  continueLabel,
-  onBack,
-  onContinue,
-}: {
-  step: number;
-  error: string;
-  continueLabel: string;
-  onBack: () => void;
-  onContinue: () => void;
-}) {
-  return (
-    <div className="mt-6">
-      {error ? <p className="mb-3 text-[0.8rem] text-[#c2410c]">{error}</p> : null}
-      <div className={cn("flex flex-col-reverse gap-3 sm:flex-row", step === 1 && "justify-stretch")}>
-        {step > 1 ? (
-          <button
-            type="button"
-            className="inline-flex min-h-11 w-full cursor-pointer items-center justify-center rounded-[0.75rem] border border-[#16325a]/25 bg-white px-6 text-[0.9rem] font-semibold text-[#122140] sm:w-auto sm:min-w-[6.5rem]"
-            onClick={onBack}
-          >
-            Back
-          </button>
-        ) : null}
-        <button
-          type="button"
-          className="inline-flex min-h-11 w-full flex-1 cursor-pointer items-center justify-center rounded-[0.75rem] bg-[#122140] px-4 text-[0.9rem] font-semibold text-white"
-          onClick={onContinue}
-        >
-          {continueLabel}
-        </button>
-      </div>
-    </div>
-  );
-}
+const TOTAL = 9;
 
 export function VendorOnboarding() {
   const router = useRouter();
@@ -503,58 +293,30 @@ export function VendorOnboarding() {
   }
 
   function resolveAccount(bankName: string, accountNumber: string) {
-    const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
-    const verified = bankName.trim().length > 1 && digits.length === 10;
     update({
       bankName,
-      accountNumber: digits,
-      accountName: verified
-        ? draft.legalName.trim() || "Verified account holder"
-        : "",
-      accountVerified: verified,
+      ...resolveAccountName(bankName, accountNumber, draft.legalName),
     });
   }
 
   if (!ready) {
-    return <div className="min-h-dvh bg-[#f4f7fb]" />;
+    return <div className="min-h-dvh bg-[#f3f6fc]" />;
   }
 
   if (draft.submitted) {
     return (
       <OnboardingFrame
-        step={9}
+        step={TOTAL}
+        totalSteps={TOTAL}
         title="Almost there"
         copy="One last look, then it's off to our compliance team."
         illustration="/images/onboarding/step-9-review.png"
         onBackToProducts={() => router.push("/dashboard")}
       >
-        <div className="flex flex-1 flex-col items-center justify-center px-1 py-6 text-center sm:px-4 sm:py-10">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/images/onboarding/submitted.png"
-            alt=""
-            className="size-[7.25rem] rounded-full object-cover shadow-[0_0_1.8rem_rgba(56,149,255,0.45)] sm:size-[9.5rem]"
-          />
-          <h1 className="mt-5 text-[1.35rem] font-semibold text-[#122140] sm:mt-7 sm:text-[1.55rem]">
-            Submitted for verification
-          </h1>
-          <p className="mt-2 max-w-[28rem] text-[0.86rem] leading-relaxed text-[#5d6b78]">
-            We&apos;ve received your business, bank and guarantor details along with 4
-            documents. Our compliance team typically reviews within 1–2 business
-            days — we&apos;ll notify you the moment it&apos;s done.
-          </p>
-          <span className="mt-5 inline-flex items-center gap-1.5 rounded-full bg-[#f8edc8] px-3.5 py-1.5 text-[0.76rem] font-semibold text-[#8a6a12]">
-            <span aria-hidden="true">ⓘ</span>
-            Verification pending
-          </span>
-          <button
-            type="button"
-            className="mt-8 inline-flex min-h-11 w-full max-w-[18rem] cursor-pointer items-center justify-center rounded-[0.75rem] bg-[#122140] text-[0.92rem] font-semibold text-white"
-            onClick={() => router.push("/login")}
-          >
-            Login
-          </button>
-        </div>
+        <SubmittedView
+          copy="We've received your business, bank and guarantor details along with 4 documents. Our compliance team typically reviews within 1–2 business days — we'll notify you the moment it's done."
+          onLogin={() => router.push("/login")}
+        />
       </OnboardingFrame>
     );
   }
@@ -562,73 +324,62 @@ export function VendorOnboarding() {
   return (
     <OnboardingFrame
       step={draft.step}
+      totalSteps={TOTAL}
       title={stepMeta.title}
       copy={stepMeta.copy}
       illustration={stepMeta.illustration}
       onBackToProducts={() => router.push("/dashboard")}
     >
-      <div className="mx-auto flex w-full max-w-[32rem] flex-col">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[0.8rem] text-[#6b7785] sm:mb-5 sm:gap-4">
-          <span>Step {draft.step} of 9</span>
-          <button
-            type="button"
-            className="min-h-11 cursor-pointer border-0 bg-transparent px-0 py-2 text-[0.8rem] text-[#6b7785]"
-            onClick={saveAndLeave}
-          >
-            Save &amp; continue later
-          </button>
-        </div>
-        <Progress step={draft.step} />
-
-        <div className="mt-5 sm:mt-7">
-          {draft.step === 1 ? (
-            <StepBusiness draft={draft} update={update} />
-          ) : null}
-          {draft.step === 2 ? (
-            <StepRegistration draft={draft} update={update} />
-          ) : null}
-          {draft.step === 3 ? (
-            <StepLocation draft={draft} update={update} />
-          ) : null}
-          {draft.step === 4 ? (
-            <StepPeople
-              draft={draft}
-              totalShareholding={totalShareholding}
-              updateDirector={updateDirector}
-              updateShareholder={updateShareholder}
-              onAddDirector={() => update({ directors: [...draft.directors, emptyDirector()] })}
-              onAddShareholder={() =>
-                update({ shareholders: [...draft.shareholders, emptyShareholder()] })
-              }
-            />
-          ) : null}
-          {draft.step === 5 ? (
-            <StepContacts
-              draft={draft}
-              namedDirectors={namedDirectors}
-              selectDirector={selectDirector}
-              updateContact={updateContact}
-              onAdd={() => update({ contacts: [...draft.contacts, emptyContact()] })}
-            />
-          ) : null}
-          {draft.step === 6 ? (
-            <StepBank draft={draft} resolveAccount={resolveAccount} />
-          ) : null}
-          {draft.step === 7 ? (
-            <StepGuarantors draft={draft} updateGuarantor={updateGuarantor} />
-          ) : null}
-          {draft.step === 8 ? (
-            <StepPin
-              draft={draft}
-              hidePin={hidePin}
-              setHidePin={setHidePin}
-              update={update}
-            />
-          ) : null}
-          {draft.step === 9 ? (
-            <StepReview items={reviewItems} onEdit={goTo} />
-          ) : null}
-        </div>
+      <StepShell step={draft.step} totalSteps={TOTAL} onSaveLater={saveAndLeave}>
+        {draft.step === 1 ? (
+          <StepBusiness draft={draft} update={update} />
+        ) : null}
+        {draft.step === 2 ? (
+          <StepRegistration draft={draft} update={update} />
+        ) : null}
+        {draft.step === 3 ? (
+          <StepLocation draft={draft} update={update} />
+        ) : null}
+        {draft.step === 4 ? (
+          <StepPeople
+            draft={draft}
+            totalShareholding={totalShareholding}
+            updateDirector={updateDirector}
+            updateShareholder={updateShareholder}
+            onAddDirector={() => update({ directors: [...draft.directors, emptyDirector()] })}
+            onAddShareholder={() =>
+              update({ shareholders: [...draft.shareholders, emptyShareholder()] })
+            }
+          />
+        ) : null}
+        {draft.step === 5 ? (
+          <StepContacts
+            draft={draft}
+            namedDirectors={namedDirectors}
+            selectDirector={selectDirector}
+            updateContact={updateContact}
+            onAdd={() => update({ contacts: [...draft.contacts, emptyContact()] })}
+          />
+        ) : null}
+        {draft.step === 6 ? (
+          <StepBank draft={draft} resolveAccount={resolveAccount} />
+        ) : null}
+        {draft.step === 7 ? (
+          <StepGuarantors draft={draft} updateGuarantor={updateGuarantor} />
+        ) : null}
+        {draft.step === 8 ? (
+          <SharedStepPin
+            pin={draft.pin}
+            confirmPin={draft.confirmPin}
+            hidePin={hidePin}
+            setHidePin={setHidePin}
+            onChangePin={(pin) => update({ pin })}
+            onChangeConfirm={(confirmPin) => update({ confirmPin })}
+          />
+        ) : null}
+        {draft.step === 9 ? (
+          <StepReviewList items={reviewItems} onEdit={goTo} />
+        ) : null}
 
         <ActionRow
           step={draft.step}
@@ -637,87 +388,8 @@ export function VendorOnboarding() {
           onBack={() => goTo(Math.max(1, draft.step - 1))}
           onContinue={continueStep}
         />
-      </div>
+      </StepShell>
     </OnboardingFrame>
-  );
-}
-
-function OnboardingFrame({
-  step,
-  title,
-  copy,
-  illustration,
-  children,
-  onBackToProducts,
-}: {
-  step: number;
-  title: string;
-  copy: string;
-  illustration: string;
-  children: ReactNode;
-  onBackToProducts: () => void;
-}) {
-  return (
-    <div className="relative flex min-h-dvh flex-col bg-[#f4f7fb] lg:h-dvh lg:overflow-hidden lg:flex-row">
-      <div className="flex items-center justify-between gap-3 bg-[#071833] px-4 pt-[max(0.85rem,env(safe-area-inset-top))] pb-3 text-white lg:hidden">
-        <Logo className="[&_span]:hidden" />
-        <button
-          type="button"
-          className="min-h-11 shrink-0 cursor-pointer border-0 bg-transparent px-0 py-2 text-[0.8rem] font-medium text-white"
-          onClick={onBackToProducts}
-        >
-          Back to products
-        </button>
-      </div>
-
-      <button
-        type="button"
-        className="absolute top-5 right-6 z-10 hidden cursor-pointer border-0 bg-transparent text-[0.82rem] font-medium text-[#122140] lg:block"
-        onClick={onBackToProducts}
-      >
-        Back to products
-      </button>
-
-      <aside className="relative flex flex-col justify-between overflow-hidden bg-[linear-gradient(180deg,#071833_0%,#0b2348_100%)] px-5 py-5 text-white lg:min-h-dvh lg:w-[42%] lg:rounded-br-[1.6rem] lg:px-12 lg:py-10">
-        <div className="hidden lg:block">
-          <Logo />
-          <div className="mt-5 inline-flex rounded-[0.55rem] bg-white px-2.5 py-1.5">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/images/products/idf-logo.png" alt="I/DF" className="h-5 w-auto" />
-          </div>
-          <svg
-            className="pointer-events-none absolute top-10 left-0 h-16 w-[11rem] text-[#2f8f86]/70"
-            viewBox="0 0 180 64"
-            fill="none"
-            aria-hidden="true"
-          >
-            <path d="M0 48c42 0 58-36 110-36" stroke="currentColor" strokeWidth="1.4" />
-          </svg>
-        </div>
-
-        <div className="flex items-start justify-between gap-3 max-[22.5rem]:flex-col lg:block lg:max-w-[18.5rem] lg:py-8">
-          <div className="min-w-0">
-            <p className="text-[0.78rem] text-white/70 lg:text-[0.82rem]">Step {step} of 9</p>
-            <h2 className="mt-1.5 text-[clamp(1.35rem,6vw,2.35rem)] leading-[1.15] font-medium tracking-[-0.03em] lg:mt-2">
-              {title}
-            </h2>
-            <p className="mt-2 text-[0.84rem] leading-relaxed text-white/72 lg:mt-3 lg:text-[0.9rem]">{copy}</p>
-          </div>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={illustration}
-            alt=""
-            className="mt-1 h-14 w-auto shrink-0 object-contain mix-blend-screen max-[22.5rem]:h-12 lg:mt-8 lg:h-[7.4rem]"
-          />
-        </div>
-
-        <p className="mt-4 hidden text-[0.72rem] text-white/55 lg:block">© 2026 Vethiancon Technologies</p>
-      </aside>
-
-      <section className="flex min-h-0 flex-1 px-4 py-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] lg:overflow-y-auto lg:px-16 lg:py-14">
-        {children}
-      </section>
-    </div>
   );
 }
 
@@ -731,11 +403,11 @@ function StepBusiness({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Business information</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Business information</h1>
         <p className="mt-1 text-[0.86rem] text-[#5d6b78]">Basic details about your company</p>
         <p className="mt-1 text-[0.78rem] text-[#6b7785]">
           These details come from your V-Inveztor organisation and are locked.{" "}
-          <Link href="/dashboard/organisations" className="font-semibold text-[#122140] underline">
+          <Link href="/dashboard/organisations" className="font-semibold text-[#0d2242] underline">
             Request a change
           </Link>
         </p>
@@ -777,7 +449,7 @@ function StepRegistration({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Registration information</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Registration information</h1>
         <p className="mt-1 text-[0.86rem] text-[#5d6b78]">We verify this against CAC records</p>
       </div>
       <VerifyBanner
@@ -811,7 +483,7 @@ function StepLocation({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Business location</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Business location</h1>
         <p className="mt-1 text-[0.86rem] leading-snug text-[#5d6b78]">
           Where the business actually operates. The utility bill must match this address.
         </p>
@@ -877,7 +549,7 @@ function StepPeople({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Directors & shareholders</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Directors & shareholders</h1>
         <p className="mt-1 text-[0.86rem] leading-snug text-[#5d6b78]">
           Directors and shareholders are listed separately. Add everyone in each group
         </p>
@@ -885,7 +557,7 @@ function StepPeople({
 
       {draft.directors.map((director, index) => (
         <div key={director.id} className="rounded-[0.9rem] border border-dashed border-[#9eb0c2] p-4">
-          <p className="mb-3 text-[0.86rem] font-semibold text-[#122140]">Director(s)</p>
+          <p className="mb-3 text-[0.86rem] font-semibold text-[#0d2242]">Director(s)</p>
           <div className="flex flex-col gap-3">
             <FileUpload title="Upload NIN slip or card" hint="PDF, JPG or PNG up to 10MB" value={director.ninFile} onChange={(ninFile) => updateDirector(director.id, { ninFile })} />
             <FileUpload title="Upload utility bill (Must show the residential address)" hint="PDF, JPG or PNG up to 10MB" value={director.utilityFile} onChange={(utilityFile) => updateDirector(director.id, { utilityFile })} />
@@ -932,7 +604,7 @@ function StepPeople({
 
       <div className="rounded-[0.9rem] border border-dashed border-[#9eb0c2] p-4">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <p className="text-[0.86rem] font-semibold text-[#122140]">Shareholders</p>
+          <p className="text-[0.86rem] font-semibold text-[#0d2242]">Shareholders</p>
           <p className="text-[0.74rem] text-[#5d6b78]">Total {totalShareholding}% of 100%</p>
         </div>
         <div className="flex flex-col gap-4">
@@ -990,7 +662,7 @@ function StepContacts({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Designated contact persons</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Designated contact persons</h1>
         <p className="mt-1 text-[0.86rem] leading-snug text-[#5d6b78]">
           Contact person(s) must be principal director(s) of the company. Pick each one from your directors
         </p>
@@ -1055,7 +727,7 @@ function StepBank({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Bank information</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Bank information</h1>
         <p className="mt-1 text-[0.86rem] leading-snug text-[#5d6b78]">
           This becomes your Operational Account, where financed funds are available to withdraw.
         </p>
@@ -1102,14 +774,14 @@ function StepGuarantors({
   return (
     <div className="flex flex-col gap-4">
       <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Guarantors</h1>
+        <h1 className="text-[1.3rem] font-semibold text-[#0d2242] sm:text-[1.45rem]">Guarantors</h1>
         <p className="mt-1 text-[0.86rem] text-[#5d6b78]">
           Two guarantors are required for every vendor account.
         </p>
       </div>
       {draft.guarantors.map((guarantor, index) => (
         <div key={guarantor.id} className="rounded-[0.9rem] border border-dashed border-[#9eb0c2] p-4">
-          <p className="text-[0.86rem] font-semibold text-[#122140]">Guarantor {index + 1}</p>
+          <p className="text-[0.86rem] font-semibold text-[#0d2242]">Guarantor {index + 1}</p>
           <p className="mb-3 text-[0.74rem] text-[#6b7785]">
             Guarantors must be business owners
           </p>
@@ -1152,95 +824,3 @@ function StepGuarantors({
   );
 }
 
-function StepPin({
-  draft,
-  hidePin,
-  setHidePin,
-  update,
-}: {
-  draft: VendorOnboardingDraft;
-  hidePin: boolean;
-  setHidePin: (value: boolean) => void;
-  update: (patch: Partial<VendorOnboardingDraft>) => void;
-}) {
-  const weak = draft.pin.length === 4 && isWeakPin(draft.pin);
-  const match = draft.pin.length === 4 && draft.confirmPin.length === 4 && draft.pin === draft.confirmPin && !weak;
-
-  return (
-    <div className="flex flex-col gap-4">
-      <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Create your transaction PIN</h1>
-        <p className="mt-1 text-[0.86rem] leading-snug text-[#5d6b78]">
-          You&apos;ll enter this PIN to approve money leaving your account. Choose one only you know.
-        </p>
-        <div className="mt-3 flex flex-wrap gap-2">
-          <span className="rounded-full bg-[#eef3f8] px-3 py-1 text-[0.72rem] font-medium text-[#16325a]">
-            🔒 Withdraw to your bank
-          </span>
-          <span className="rounded-full bg-[#eef3f8] px-3 py-1 text-[0.72rem] font-medium text-[#16325a]">
-            ⇄ Transfer funds on the platform
-          </span>
-        </div>
-      </div>
-      <div>
-        <p className="mb-2 text-[0.8rem] font-medium text-[#16325a]">Enter a 4-digit PIN</p>
-        <PinBoxes value={draft.pin} hidden={hidePin} onChange={(pin) => update({ pin })} />
-      </div>
-      <div>
-        <p className="mb-2 text-[0.8rem] font-medium text-[#16325a]">Confirm your PIN</p>
-        <PinBoxes value={draft.confirmPin} hidden={hidePin} onChange={(confirmPin) => update({ confirmPin })} />
-      </div>
-      {weak ? (
-        <p className="text-[0.78rem] text-[#c47b12]">
-          Too easy to guess. Avoid repeats or sequences like 1111 or 1234.
-        </p>
-      ) : null}
-      {match ? <p className="text-[0.82rem] font-semibold text-[#0b8f75]">PINs match</p> : null}
-      <button
-        type="button"
-        className="inline-flex min-h-11 w-fit cursor-pointer items-center border-0 bg-transparent p-0 text-[0.8rem] font-semibold text-[#2f6fbf]"
-        onClick={() => setHidePin(!hidePin)}
-      >
-        {hidePin ? "Show PIN" : "Hide PIN"}
-      </button>
-      <div className="rounded-[0.8rem] border border-dashed border-[#b7c3cf] px-3.5 py-3 text-[0.74rem] leading-snug text-[#5d6b78]">
-        🔒 Never share your PIN. V-I IDF staff will never ask for it by phone, email or chat.
-      </div>
-    </div>
-  );
-}
-
-function StepReview({
-  items,
-  onEdit,
-}: {
-  items: { label: string; value: string; step: number }[];
-  onEdit: (step: number) => void;
-}) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div>
-        <h1 className="text-[1.3rem] font-semibold text-[#122140] sm:text-[1.55rem]">Review & submit</h1>
-        <p className="mt-1 text-[0.86rem] text-[#5d6b78]">Check everything before sending for verification</p>
-      </div>
-      {items.map((item) => (
-        <div key={item.label} className="rounded-[0.9rem] border border-dashed border-[#9eb0c2] px-3.5 py-3 sm:px-4">
-          <div className="flex items-start justify-between gap-3">
-            <div className="min-w-0">
-              <p className="text-[0.78rem] text-[#6b7785]">{item.label}</p>
-              <p className="mt-0.5 break-words text-[0.9rem] font-semibold text-[#122140]">{item.value}</p>
-            </div>
-            <button
-              type="button"
-              className="inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center border-0 bg-transparent px-1 py-2 text-[0.78rem] font-semibold text-[#2f6fbf]"
-              onClick={() => onEdit(item.step)}
-            >
-              Edit
-            </button>
-          </div>
-          <div className="mt-2 h-[0.22rem] rounded-full bg-[#0b8f75]" />
-        </div>
-      ))}
-    </div>
-  );
-}

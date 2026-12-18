@@ -1,11 +1,10 @@
 export const navLinks = [
   { href: "/", label: "Home" },
-  { href: "/financing-solutions", label: "Financing Solutions" },
+  { href: "/financing-solutions", label: "Financing solutions" },
   { href: "/venture-funds", label: "Venture Funds" },
   { href: "/creditcheck", label: "CreditCheck" },
-  { href: "/borrowers", label: "Borrowers" },
-  { href: "/financiers", label: "Financiers" },
-  { href: "/investors", label: "Investors" },
+  { href: "/borrowers", label: "For Borrowers" },
+  { href: "/financiers", label: "For Financiers" },
   { href: "/resources", label: "Resources" },
 ] as const;
 
@@ -34,8 +33,8 @@ export const pathCards = [
   {
     title: "I'm building a business",
     body: "Build your business profile and explore pathways to funding and investment readiness.",
-    cta: "Check your credit profile",
-    href: "/creditcheck",
+    cta: "Explore VFUNDS",
+    href: "/venture-funds",
     icon: "business",
   },
 ] as const;
@@ -156,7 +155,7 @@ export const faqs = [
   },
   {
     q: "How is my credit profile assessed?",
-    a: "VERI-CHEK evaluates financial health, creditworthiness and borrowing capacity using authorised financial and identity information.",
+    a: "CREDCHECK evaluates financial health, creditworthiness and borrowing capacity using authorised financial and identity information.",
   },
   {
     q: "Can I invest in businesses through V-Inveztor?",

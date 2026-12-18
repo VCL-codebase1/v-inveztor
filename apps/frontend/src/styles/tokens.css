@@ -112,13 +112,13 @@
   --border-strong: 0.125rem;
   --border-arc: 0.1875rem;
 
-  /* Layout */
+  /* Layout — 1440 artboard: 80px gutters + 1280 content */
   --container: 80rem;
-  --container-wide: 90rem;
-  --gutter: clamp(1rem, 4vw, 3.5rem);
+  --container-wide: 80rem;
+  --gutter: clamp(1rem, 5.555vw, 5rem);
   --header-bar: 2.1875rem;
-  --header-nav: 4.75rem;
-  --section-y: clamp(3.5rem, 7vw, 6.5rem);
+  --header-nav: 5rem;
+  --section-y: clamp(3.25rem, 7vw, 6.25rem);
 
   /* Elevation */
   --shadow-arc: 0 -0.6875rem 3.6375rem 0.5rem var(--color-brand-glow);
@@ -136,9 +136,23 @@
   --blur-glass: 1.125rem;
 }
 
+@media (max-width: 72rem) {
+  :root {
+    --gutter: clamp(1rem, 4vw, 2.5rem);
+  }
+}
+
 @media (max-width: 48rem) {
   :root {
     --header-nav: 4.25rem;
-    --section-y: 3.25rem;
+    --section-y: 3rem;
+    --gutter: 1rem;
+  }
+}
+
+@media (min-width: 90rem) {
+  :root {
+    --container-wide: 90rem;
+    --gutter: clamp(5rem, 6vw, 7.5rem);
   }
 }

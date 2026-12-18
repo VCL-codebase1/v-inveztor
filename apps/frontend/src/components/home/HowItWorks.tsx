@@ -44,8 +44,8 @@ export function HowItWorks() {
           ))}
         </div>
         <div className="mt-8 flex justify-center">
-          <Button href="/signup" arrow>
-            Get Started
+          <Button href="/creditcheck" arrow>
+            Explore CreditCheck
           </Button>
         </div>
       </Container>

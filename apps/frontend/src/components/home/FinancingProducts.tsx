@@ -50,11 +50,13 @@ export function FinancingProducts() {
             </p>
             <h2
               id="products-title"
-              className="mt-3.5 text-center text-[clamp(2rem,5.2vw,3.75rem)] leading-[1.0167] font-medium tracking-[-0.06em] text-white max-md:text-[clamp(1.75rem,8vw,2.5rem)] max-md:leading-[1.05]"
+              className="mt-3.5 text-center text-[clamp(1.85rem,5.2vw,3.75rem)] leading-[1.02] font-medium tracking-[-0.06em] text-white max-md:leading-[1.08]"
             >
-              One marketplace. Multiple ways to{" "}
-              <br className="max-md:hidden" />
-              move forward.
+              One marketplace.
+              <br />
+              Multiple ways to move
+              <br className="max-md:hidden" />{" "}
+              forward.
             </h2>
             <p className="mx-auto mt-4 max-w-[38rem] text-center text-[1.0625rem] leading-[1.3529] text-white max-md:max-w-[34rem] max-md:text-[0.9375rem] max-md:leading-snug">
               Explore financing instruments designed around different needs, from

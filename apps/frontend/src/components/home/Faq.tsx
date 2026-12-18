@@ -26,8 +26,8 @@ export function Faq() {
             financing and investment options.
           </p>
           <div className="mt-5">
-            <Button href="/help" arrow className="max-sm:whitespace-normal">
-              Visit the Help Centre
+            <Button href="/creditcheck" arrow className="max-sm:whitespace-normal">
+              Explore CreditCheck
             </Button>
           </div>
         </div>

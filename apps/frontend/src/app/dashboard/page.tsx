@@ -27,11 +27,27 @@ const IDF_ROLES = [
   },
 ] as const;
 
+const FINANCIER_TYPES = [
+  {
+    id: "individual",
+    title: "Financier (Individual)",
+    description: "I invest in my personal capacity",
+    href: "/onboarding/idf/financier/individual",
+  },
+  {
+    id: "corporate",
+    title: "Financier (Corporate)",
+    description: "I invest through a company",
+    href: "/onboarding/idf/financier/corporate",
+  },
+] as const;
+
 export default function DashboardHomePage() {
   const router = useRouter();
   const [comingSoonProduct, setComingSoonProduct] =
     useState<DashboardProduct | null>(null);
   const [idfOpen, setIdfOpen] = useState(false);
+  const [financierOpen, setFinancierOpen] = useState(false);
 
   function handleProductClick(product: DashboardProduct) {
     if (product.id === "idf") {
@@ -45,7 +61,9 @@ export default function DashboardHomePage() {
     setIdfOpen(false);
     if (roleId === "vendor") {
       router.push("/onboarding/idf/vendor");
+      return;
     }
+    setFinancierOpen(true);
   }
 
   return (
@@ -157,6 +175,55 @@ export default function DashboardHomePage() {
               type="button"
               className="mt-4 inline-flex min-h-11 min-w-11 cursor-pointer items-center border-0 bg-transparent px-0 py-2 text-[0.88rem] font-semibold text-brand"
               onClick={() => setIdfOpen(false)}
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {financierOpen ? (
+        <div
+          className="fixed inset-0 z-60 grid place-items-end bg-[rgba(3,10,22,0.74)] p-0 sm:place-items-center sm:p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="idf-financier-title"
+          onClick={() => setFinancierOpen(false)}
+        >
+          <div
+            className="w-full rounded-t-[1.15rem] border border-[rgba(45,118,168,0.45)] bg-[#0d2242] p-5 shadow-[0_1.5rem_3.5rem_rgba(0,0,0,0.45)] sm:w-[min(100%,26.5rem)] sm:rounded-[1.15rem] sm:p-6"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h3 id="idf-financier-title" className="text-[1.35rem] font-semibold text-white">
+              Financier
+            </h3>
+            <p className="mt-1 text-[0.9rem] text-white/82">
+              Choose how you want to invest
+            </p>
+            <div className="mt-4 grid gap-3">
+              {FINANCIER_TYPES.map((type) => (
+                <button
+                  key={type.id}
+                  type="button"
+                  className="cursor-pointer rounded-[var(--radius-cta)] border border-transparent bg-[#16325a] px-4 py-3.5 text-left transition hover:border-brand/45 hover:bg-[#1b3b68]"
+                  onClick={() => {
+                    setFinancierOpen(false);
+                    router.push(type.href);
+                  }}
+                >
+                  <span className="block text-[0.95rem] font-semibold text-white">
+                    {type.title}
+                  </span>
+                  <span className="mt-0.5 block text-[0.8rem] text-white/78">
+                    {type.description}
+                  </span>
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="mt-4 inline-flex min-h-11 min-w-11 cursor-pointer items-center border-0 bg-transparent px-0 py-2 text-[0.88rem] font-semibold text-brand"
+              onClick={() => setFinancierOpen(false)}
             >
               Close
             </button>

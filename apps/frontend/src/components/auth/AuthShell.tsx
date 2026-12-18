@@ -11,11 +11,11 @@ export function AuthShell({
 }) {
   return (
     <div className="relative grid min-h-dvh grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] overflow-x-clip overflow-y-auto bg-[#071526] max-nav:grid-cols-1">
-      <section className="relative z-2 flex min-h-dvh flex-col justify-between gap-8 px-[clamp(1.25rem,5vw,4.5rem)] py-[clamp(1.75rem,4vw,3rem)] max-nav:min-h-auto max-md:gap-5 max-md:pb-1">
+      <section className="relative z-2 flex min-h-dvh flex-col justify-between gap-8 px-[clamp(1rem,5vw,4.5rem)] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[clamp(1.75rem,4vw,3rem)] max-nav:min-h-auto max-md:gap-4 max-md:pb-2">
         <Logo />
-        <div className="flex flex-1 flex-col justify-center py-4 max-md:max-w-[34rem]">
+        <div className="flex flex-1 flex-col justify-center py-4 max-md:max-w-[34rem] max-md:py-2">
           <p className="text-sm font-medium text-white/92">{AUTH_COPY.leftEyebrow}</p>
-          <h1 className="mt-2.5 max-w-[18ch] text-[clamp(2.1rem,4.2vw,3.45rem)] leading-[1.08] font-semibold tracking-[-0.05em] max-md:max-w-none">
+          <h1 className="mt-2.5 max-w-[18ch] text-[clamp(1.85rem,4.2vw,3.45rem)] leading-[1.08] font-semibold tracking-[-0.05em] max-md:max-w-none">
             Capital for every stage
             <br />
             of <span className="text-brand">your journey.</span>
