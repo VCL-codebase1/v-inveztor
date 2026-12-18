@@ -102,7 +102,7 @@ export function FundingFinder() {
                 <option>More than 12 months</option>
               </Select>
             </Field>
-            <Button type="submit" size="lg" block arrow className="col-span-full">
+            <Button type="submit" size="lg" block arrow className="col-span-full max-sm:whitespace-normal">
               Find my financing options
             </Button>
             {result ? (

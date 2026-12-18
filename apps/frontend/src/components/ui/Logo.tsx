@@ -21,7 +21,7 @@ export function Logo({
         width={180}
         height={25}
         preload
-        className="h-auto w-[clamp(8.5rem,14vw,10.6rem)]"
+        className="h-auto w-[clamp(7.4rem,14vw,10.6rem)]"
       />
       {tagline ? (
         <span className="text-[0.5rem] font-medium tracking-[0.08em] text-text-muted uppercase">

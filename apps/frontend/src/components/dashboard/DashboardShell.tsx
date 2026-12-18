@@ -95,13 +95,23 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const isHome = pathname === "/dashboard";
 
   return (
-    <div className="relative grid min-h-screen grid-cols-[16.25rem_minmax(0,1fr)] overflow-x-hidden bg-[#071933] text-white max-lg:grid-cols-1">
+    <div className="relative h-dvh overflow-hidden bg-[#071933] text-white">
+      {sidebarOpen ? (
+        <button
+          type="button"
+          className="fixed inset-0 z-20 bg-black/45 lg:hidden"
+          aria-label="Close navigation"
+          onClick={() => setSidebarOpen(false)}
+        />
+      ) : null}
+
       <aside
         className={cn(
-          "sticky top-0 z-30 flex h-screen flex-col justify-between border-r border-white/6 bg-[linear-gradient(176.74deg,#09327c_0.15%,#1c386a_99.85%)] px-[1.15rem] pt-7 pb-6",
-          "max-lg:fixed max-lg:inset-y-0 max-lg:left-0 max-lg:w-[16.5rem] max-lg:transition-transform max-lg:duration-200",
+          "fixed inset-y-0 left-0 z-30 flex h-dvh w-[min(16.25rem,86vw)] flex-col justify-between overflow-y-auto border-r border-white/6 bg-[linear-gradient(176.74deg,#09327c_0.15%,#1c386a_99.85%)] px-[1.15rem] pt-[max(1.25rem,env(safe-area-inset-top))] pb-[max(1.25rem,env(safe-area-inset-bottom))]",
+          "max-lg:transition-transform max-lg:duration-200",
           sidebarOpen ? "max-lg:translate-x-0" : "max-lg:-translate-x-full",
         )}
       >
@@ -120,7 +130,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                   key={item.href}
                   href={item.href}
                   className={cn(
-                    "flex items-center gap-3 rounded-[0.65rem] px-3.5 py-2.5 text-sm font-medium text-white/86 no-underline transition hover:bg-white/7 hover:text-white",
+                    "flex min-h-11 items-center gap-3 rounded-[0.65rem] px-3.5 py-2.5 text-sm font-medium text-white/86 no-underline transition hover:bg-white/7 hover:text-white",
                     isActive &&
                       "bg-[linear-gradient(90deg,rgba(255,255,255,0.18)_0%,rgba(255,255,255,0.06)_100%)] font-semibold text-white",
                   )}
@@ -157,10 +167,10 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="relative isolate flex min-h-screen flex-col px-[clamp(1.25rem,3.5vw,3rem)] pt-6 pb-16">
-        {pathname === "/dashboard" ? (
+      <div className="relative isolate flex h-dvh min-w-0 flex-col lg:ml-[16.25rem]">
+        {isHome ? (
           <div
-            className="pointer-events-none fixed right-0 bottom-0 left-[16.25rem] z-0 flex justify-center overflow-hidden max-lg:left-0"
+            className="pointer-events-none absolute right-0 bottom-0 left-0 z-0 flex justify-center overflow-hidden"
             aria-hidden="true"
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -168,29 +178,29 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         ) : null}
 
-        <header className="relative z-2 mb-5 flex items-center justify-between gap-4">
+        <header className="relative z-2 flex shrink-0 items-center justify-between gap-3 px-[clamp(0.9rem,3.5vw,3rem)] pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:gap-4 sm:pt-6 sm:pb-4">
           <button
             type="button"
-            className="hidden size-9.5 items-center justify-center rounded-[0.6rem] border border-white/20 bg-white/5 text-white max-lg:inline-flex"
+            className="hidden size-11 items-center justify-center rounded-[0.6rem] border border-white/20 bg-white/5 text-white max-lg:inline-flex"
             aria-label="Toggle navigation"
             onClick={() => setSidebarOpen((v) => !v)}
           >
             ☰
           </button>
 
-          <div className="ml-auto flex items-center gap-3">
-            <span className="text-[0.9rem] font-medium text-white/92 max-sm:hidden">
+          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+            <span className="max-w-[9.5rem] truncate text-[0.9rem] font-medium text-white/92 max-sm:hidden">
               Victor Simon Murana
             </span>
             <div
-              className="grid size-[2.35rem] place-items-center rounded-full bg-brand text-[0.9rem] font-bold text-[#04131a]"
+              className="grid size-[2.15rem] shrink-0 place-items-center rounded-full bg-brand text-[0.85rem] font-bold text-[#04131a] sm:size-[2.35rem] sm:text-[0.9rem]"
               aria-hidden="true"
             >
               V
             </div>
             <button
               type="button"
-              className="cursor-pointer rounded-md border-0 bg-transparent px-2 py-1.5 text-[0.9rem] font-medium text-white hover:text-brand"
+              className="min-h-11 cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-2 text-[0.85rem] font-medium text-white hover:text-brand sm:px-2 sm:text-[0.9rem]"
               onClick={() => router.push("/login")}
             >
               Sign out
@@ -198,7 +208,14 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         </header>
 
-        <main className="relative z-2 w-[min(100%,66rem)]">{children}</main>
+        <main
+          className={cn(
+            "relative z-2 mx-auto flex min-h-0 w-full max-w-[66rem] flex-1 flex-col px-[clamp(0.9rem,3.5vw,3rem)]",
+            isHome ? "overflow-hidden pb-3" : "overflow-y-auto pb-16",
+          )}
+        >
+          {children}
+        </main>
       </div>
     </div>
   );

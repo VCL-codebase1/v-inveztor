@@ -113,7 +113,7 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
         </Pill>
       </div>
 
-      <div className="my-3.5 flex min-h-11 items-center gap-3 rounded-[0.55rem] border border-[rgba(45,118,168,0.45)] bg-[#12294d] px-3 py-1.5">
+      <div className="my-3.5 flex min-h-11 flex-wrap items-center gap-3 rounded-[0.55rem] border border-[rgba(45,118,168,0.45)] bg-[#12294d] px-3 py-2">
         <input
           ref={inputRef}
           type="file"
@@ -123,13 +123,13 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
         />
         <button
           type="button"
-          className="shrink-0 cursor-pointer rounded-[0.3rem] border-0 bg-white px-2.5 py-1 text-[0.78rem] font-semibold text-[#0b1a28]"
+          className="inline-flex min-h-11 shrink-0 cursor-pointer items-center rounded-[0.3rem] border-0 bg-white px-3 text-[0.78rem] font-semibold text-[#0b1a28]"
           onClick={() => inputRef.current?.click()}
           disabled={submitting}
         >
           Choose File
         </button>
-        <span className="truncate text-[0.82rem] text-white/82">
+        <span className="min-w-0 flex-1 truncate text-[0.82rem] text-white/82">
           {selectedFile ? selectedFile.name : "no file selected"}
         </span>
       </div>

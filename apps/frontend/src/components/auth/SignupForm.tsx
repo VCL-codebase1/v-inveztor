@@ -41,10 +41,10 @@ function isPhone(value: string) {
 }
 
 const authLink =
-  "cursor-pointer border-0 bg-transparent p-0 font-semibold text-brand no-underline";
+  "inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 font-semibold text-brand no-underline";
 
 const otpBoxClass =
-  "aspect-square min-h-[2.85rem] w-full rounded-[var(--radius-input)] border border-[#1f8f86] bg-[#0d2138] text-center text-[1.05rem] font-semibold text-white outline-none focus:outline-2 focus:outline-brand-bar focus:outline-offset-px max-md:min-h-[2.55rem]";
+  "aspect-square min-h-11 w-full rounded-[var(--radius-input)] border border-[#1f8f86] bg-[#0d2138] text-center text-[1.05rem] font-semibold text-white outline-none focus:outline-2 focus:outline-brand-bar focus:outline-offset-px";
 
 function OtpBoxes({
   otp,
@@ -327,7 +327,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           role="tab"
           aria-selected={!tabIsSignIn}
           className={cn(
-            "inline-flex min-h-[2.35rem] items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline",
+            "inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline",
             !tabIsSignIn && "bg-brand text-[#04131a]",
           )}
         >
@@ -338,7 +338,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           role="tab"
           aria-selected={tabIsSignIn}
           className={cn(
-            "inline-flex min-h-[2.35rem] items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline",
+            "inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline",
             tabIsSignIn && "bg-brand text-[#04131a]",
           )}
         >
@@ -421,7 +421,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 onChange={(event) => update("confirm", event.target.value)}
               />
             </Field>
-            <label className="flex items-start gap-2.5 text-xs leading-snug text-text-soft">
+            <label className="flex min-h-11 items-start gap-2.5 text-xs leading-snug text-text-soft">
               <input
                 type="checkbox"
                 className="mt-0.5 accent-brand-bar"
@@ -461,7 +461,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                   key={type}
                   type="button"
                   className={cn(
-                    "min-h-[2.65rem] cursor-pointer rounded-[var(--radius-input)] border border-white/18 bg-[#0d2138] font-semibold text-white/78",
+                    "min-h-11 cursor-pointer rounded-[var(--radius-input)] border border-white/18 bg-[#0d2138] font-semibold text-white/78",
                     idType === type && "border-brand bg-brand/6 text-brand",
                   )}
                   onClick={() => {
@@ -508,7 +508,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 <option value="yes">Yes</option>
               </Select>
             </Field>
-            <label className="flex items-start gap-2.5 text-xs leading-snug text-text-soft">
+            <label className="flex min-h-11 items-start gap-2.5 text-xs leading-snug text-text-soft">
               <input
                 type="checkbox"
                 className="mt-0.5 accent-brand-bar"
@@ -548,8 +548,8 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 onChange={(event) => update("password", event.target.value)}
               />
             </Field>
-            <div className="flex items-center justify-between gap-3">
-              <label className="flex items-center gap-2.5 text-xs leading-snug text-text-soft">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <label className="flex min-h-11 items-center gap-2.5 text-xs leading-snug text-text-soft">
                 <input
                   type="checkbox"
                   className="accent-brand-bar"
@@ -570,7 +570,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 {AUTH_COPY.forgotPassword}
               </button>
             </div>
-            <label className="flex items-start gap-2.5 text-xs leading-snug text-text-soft">
+            <label className="flex min-h-11 items-start gap-2.5 text-xs leading-snug text-text-soft">
               <input
                 type="checkbox"
                 className="mt-0.5 accent-brand-bar"

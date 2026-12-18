@@ -12,7 +12,7 @@ export function PlaceholderPage({
   return (
     <SiteShell>
       <Container>
-        <section className="flex min-h-[60vh] flex-col items-start gap-4 py-20">
+        <section className="flex min-h-[60vh] flex-col items-start gap-4 py-20 max-md:min-h-[50vh] max-md:py-12">
           <p className="type-eyebrow type-muted">V-Inveztor</p>
           <h1 className="text-[clamp(2rem,4vw,3.2rem)] font-medium tracking-[-0.04em]">
             {title}

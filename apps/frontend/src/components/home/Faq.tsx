@@ -26,7 +26,7 @@ export function Faq() {
             financing and investment options.
           </p>
           <div className="mt-5">
-            <Button href="/help" arrow>
+            <Button href="/help" arrow className="max-sm:whitespace-normal">
               Visit the Help Centre
             </Button>
           </div>
@@ -40,10 +40,10 @@ export function Faq() {
                   type="button"
                   aria-expanded={expanded}
                   onClick={() => setOpen(expanded ? -1 : index)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent px-4 py-4 text-left text-[0.95rem] font-bold text-white"
+                  className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent px-4 py-4 text-left text-[0.95rem] font-bold text-white"
                 >
-                  <span>{item.q}</span>
-                  <span aria-hidden="true">{expanded ? "×" : "+"}</span>
+                  <span className="min-w-0">{item.q}</span>
+                  <span className="shrink-0" aria-hidden="true">{expanded ? "×" : "+"}</span>
                 </button>
                 {expanded ? (
                   <p className="px-4 pb-4 text-[0.86rem] leading-snug text-text-muted">{item.a}</p>

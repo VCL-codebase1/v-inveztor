@@ -16,7 +16,7 @@ export function Header() {
   return (
     <>
       <div className="type-announce flex min-h-[2.1875rem] items-center justify-center bg-brand-bar px-[var(--gutter)] py-1.5 text-center text-[#16352f]">
-        <p>
+        <p className="max-w-full px-1 text-balance">
           A smarter way to connect capital with opportunity&nbsp;—&nbsp;
           <Link href="/signup" className="font-medium text-gold-link no-underline">
             Explore V-Inveztor
@@ -45,12 +45,17 @@ export function Header() {
             <Button href="/login" variant="secondary" size="sm" className="max-nav:hidden">
               Log in
             </Button>
-            <Button href="/signup" size="sm" arrow>
+            <Button
+              href="/signup"
+              size="sm"
+              arrow
+              className="max-md:min-h-11 max-[22.5rem]:px-3 max-[22.5rem]:[&>span:last-child]:hidden"
+            >
               Get started
             </Button>
             <button
               type="button"
-              className="hidden size-[2.6rem] items-center justify-center rounded-full border border-white/28 bg-transparent text-white max-nav:inline-flex"
+              className="hidden size-11 items-center justify-center rounded-full border border-white/28 bg-transparent text-white max-nav:inline-flex"
               aria-expanded={open}
               aria-controls="mobile-nav"
               aria-label={open ? "Close menu" : "Open menu"}
@@ -74,16 +79,16 @@ export function Header() {
               <Link
                 key={item.href}
                 href={item.href}
-                className="type-nav border-b border-white/6 py-2.5 no-underline"
+                className="type-nav flex min-h-11 items-center border-b border-white/6 py-2.5 no-underline"
                 onClick={() => setOpen(false)}
               >
                 {item.label}
               </Link>
             ))}
-            <Button href="/login" variant="secondary" size="sm" className="mt-2">
+            <Button href="/login" variant="secondary" size="sm" className="mt-2 max-md:min-h-11">
               Log in
             </Button>
-            <Button href="/signup" size="sm" arrow>
+            <Button href="/signup" size="sm" arrow className="max-md:min-h-11">
               Get started
             </Button>
           </nav>

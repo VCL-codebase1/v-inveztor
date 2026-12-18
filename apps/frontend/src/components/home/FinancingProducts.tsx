@@ -52,8 +52,8 @@ export function FinancingProducts() {
               id="products-title"
               className="mt-3.5 text-center text-[clamp(2rem,5.2vw,3.75rem)] leading-[1.0167] font-medium tracking-[-0.06em] text-white max-md:text-[clamp(1.75rem,8vw,2.5rem)] max-md:leading-[1.05]"
             >
-              One marketplace. Multiple ways to
-              <br />
+              One marketplace. Multiple ways to{" "}
+              <br className="max-md:hidden" />
               move forward.
             </h2>
             <p className="mx-auto mt-4 max-w-[38rem] text-center text-[1.0625rem] leading-[1.3529] text-white max-md:max-w-[34rem] max-md:text-[0.9375rem] max-md:leading-snug">
@@ -83,7 +83,7 @@ export function FinancingProducts() {
           </div>
 
           <div className="relative z-3 mt-[clamp(1.75rem,4vw,2.75rem)] flex justify-center">
-            <Button href="/financing-solutions" variant="dark" arrow>
+            <Button href="/financing-solutions" variant="dark" arrow className="max-sm:max-w-full max-sm:whitespace-normal">
               Explore all financing solutions
             </Button>
           </div>

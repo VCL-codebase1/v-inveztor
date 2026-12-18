@@ -46,7 +46,7 @@ export function PillButton({
     <button
       type="button"
       className={cn(
-        "inline-flex shrink-0 items-center gap-1.5 rounded-full px-[0.95rem] py-1.5 text-[0.78rem] font-semibold whitespace-nowrap",
+        "inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full px-[0.95rem] py-1.5 text-[0.78rem] font-semibold whitespace-nowrap",
         VARIANT_CLASSES[variant],
         className,
       )}

@@ -77,12 +77,12 @@ export default function DesignSystemPage() {
 
         <section>
           <h2 className="type-display text-[1.6rem]">Glass card and fields</h2>
-          <GlassCard className="flex min-h-[14.25rem] max-w-[22rem] flex-col px-5 py-5">
+          <GlassCard className="flex min-h-[14.25rem] w-full max-w-[22rem] flex-col px-5 py-5">
             <h3>I&apos;m looking for funding</h3>
             <p>Explore financing options for personal needs, business operations and expansion.</p>
             <span className="mt-4 text-md font-bold text-white">Find funding ⟶</span>
           </GlassCard>
-          <div className="mt-4 grid max-w-[22rem] gap-3">
+          <div className="mt-4 grid w-full max-w-[22rem] gap-3">
             <Field label="Email">
               <Input placeholder="Enter your email" />
             </Field>

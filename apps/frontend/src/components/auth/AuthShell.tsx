@@ -10,8 +10,8 @@ export function AuthShell({
   description?: string;
 }) {
   return (
-    <div className="relative grid min-h-screen grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] overflow-hidden bg-[#071526] max-nav:grid-cols-1">
-      <section className="relative z-2 flex min-h-screen flex-col justify-between gap-8 px-[clamp(1.25rem,5vw,4.5rem)] py-[clamp(1.75rem,4vw,3rem)] max-nav:min-h-auto max-md:gap-5 max-md:pb-1">
+    <div className="relative grid min-h-dvh grid-cols-[minmax(0,1.05fr)_minmax(0,0.95fr)] overflow-x-clip overflow-y-auto bg-[#071526] max-nav:grid-cols-1">
+      <section className="relative z-2 flex min-h-dvh flex-col justify-between gap-8 px-[clamp(1.25rem,5vw,4.5rem)] py-[clamp(1.75rem,4vw,3rem)] max-nav:min-h-auto max-md:gap-5 max-md:pb-1">
         <Logo />
         <div className="flex flex-1 flex-col justify-center py-4 max-md:max-w-[34rem]">
           <p className="text-sm font-medium text-white/92">{AUTH_COPY.leftEyebrow}</p>

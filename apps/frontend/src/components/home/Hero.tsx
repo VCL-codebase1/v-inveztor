@@ -49,14 +49,14 @@ export function Hero() {
       {orbits.map((orbit) => (
         <span
           key={orbit.src}
-          className={`absolute z-3 size-[clamp(3.25rem,6vw,5.25rem)] rounded-full drop-shadow-[0_0.6rem_1.1rem_rgba(0,0,0,0.28)] max-md:size-[2.8rem] ${orbit.className}`}
+          className={`absolute z-3 size-[clamp(3.25rem,6vw,5.25rem)] rounded-full drop-shadow-[0_0.6rem_1.1rem_rgba(0,0,0,0.28)] max-md:hidden ${orbit.className}`}
           aria-hidden="true"
         >
           <Image src={orbit.src} alt="" width={106} height={106} className="h-full w-full" />
         </span>
       ))}
-      <Container className="relative z-4 flex flex-col items-center pt-[clamp(7.5rem,16vw,11.5rem)] pb-[clamp(4rem,8vw,6.5rem)] text-center max-md:pt-[8.5rem]">
-        <p className="mb-4 text-[clamp(0.78rem,1.2vw,0.9375rem)] leading-5 font-semibold text-gold">
+      <Container className="relative z-4 flex flex-col items-center pt-[clamp(7.5rem,16vw,11.5rem)] pb-[clamp(4rem,8vw,6.5rem)] text-center max-md:pt-10">
+        <p className="mb-4 max-w-[22rem] text-[clamp(0.78rem,1.2vw,0.9375rem)] leading-5 font-semibold text-gold max-md:max-w-full">
           • One Platform. Multiple Financing Instruments. Unlimited Possibilities.
         </p>
         <h1 id="hero-title" className="type-hero">
