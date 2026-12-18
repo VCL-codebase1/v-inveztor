@@ -2206,9 +2206,9 @@ export class DatabaseService implements OnApplicationShutdown {
         .executeTakeFirst();
       if (!document) return 'not_found' as const;
       const accessible =
-        document.owner_user_id === access.user.id ||
-        (document.subject_type === 'organization' &&
-          document.subject_id === access.invoice.organization_id);
+        document.subject_type === 'organization'
+          ? document.subject_id === access.invoice.organization_id
+          : document.subject_id === access.user.id && document.owner_user_id === access.user.id;
       if (!accessible) return 'not_found' as const;
       if (document.status !== 'available') return 'unprocessable' as const;
       const duplicate = await tx

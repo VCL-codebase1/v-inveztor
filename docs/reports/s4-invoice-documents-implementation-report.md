@@ -62,6 +62,23 @@ Use only `PASS`, `FAIL`, `BLOCKED`, `NOT RUN`, `NOT APPLICABLE`.
 
 ## Risks / follow-ups
 
-- The three S4 bid operations are implemented in a separate PR. Runtime coverage and cleanup will be extended there.
+- The three S4 bid operations remain pending contract approval.
 - `attachInvoiceDocument` currently accepts only documents already present in `verification_documents` and `available`; the upload-intent workflow is unchanged.
 - CI has not yet run for this branch; the local run mirrors the relevant CI gates. Confirm the PR checks are green.
+
+## PR review follow-up
+
+`attachInvoiceDocument` uses the invoice row lock from PR #32. It rejects an attachment when
+submission commits first. Organization-scoped documents must belong to the invoice's organization.
+A personal document must belong to the acting user. `listInvoiceDocuments` continues to use the
+owning organization for membership checks.
+
+This PR adds no migration of its own and inherits the migration from PR #32. The OpenAPI and
+runtime coverage statuses remain unchanged.
+
+| Commands                                                                                             | Result | Evidence                                                                                                                           |
+| ---------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm docker:up`, `pnpm db:migrate`, `pnpm db:migrate --test`                                        | PASS   | Isolated PostgreSQL services healthy. Both databases were already current after PR #32 validation.                                 |
+| `pnpm format:check`, `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`                        | PASS   | Repository quality checks passed.                                                                                                  |
+| `pnpm test:e2e`                                                                                      | PASS   | 83 tests passed, including cross-organization rejection, personal ownership, and an attachment waiting on a concurrent submission. |
+| `pnpm openapi:lint`, `pnpm openapi:check`, `pnpm openapi:mock:check`, `pnpm openapi:diff <dev-spec>` | PASS   | Three existing Redocly warnings. The mock workflow passed and oasdiff found no changes against dev.                                |

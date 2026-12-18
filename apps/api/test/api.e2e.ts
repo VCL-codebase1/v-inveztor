@@ -3522,6 +3522,93 @@ describe('Sprint 4 invoices', () => {
     );
   });
 
+  test('keeps organization documents in their tenant even when the caller uploaded them', async () => {
+    const owner = await registerAndLogin('s4-doc-tenant-owner');
+    const organizationId = await seedOrg(owner.user.id);
+    const foreignOrganizationId = await seedOrg(owner.user.id);
+    const invoiceId = await seedInvoice(organizationId);
+    const foreignDocumentId = await seedDocument(
+      owner.user.id,
+      'organization',
+      foreignOrganizationId,
+    );
+    const personalDocumentId = await seedDocument(owner.user.id, 'user', owner.user.id);
+    const path = `/api/v1/invoices/${invoiceId}/documents`;
+
+    const rejected = await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+      .send({ documentId: foreignDocumentId, documentType: 'invoice' })
+      .expect(404);
+    expectContractResponse('attachInvoiceDocument', rejected);
+
+    const attached = await auth(request(s4App.getHttpServer()).post(path), owner.accessToken)
+      .send({ documentId: personalDocumentId, documentType: 'invoice' })
+      .expect(201);
+    expectContractResponse('attachInvoiceDocument', attached);
+    const listed = await auth(request(s4App.getHttpServer()).get(path), owner.accessToken).expect(
+      200,
+    );
+    expectContractResponse('listInvoiceDocuments', listed);
+    expect(listed.body.data.documents.map(({ id }: { id: string }) => id)).toEqual([
+      personalDocumentId,
+    ]);
+  });
+
+  test('rejects an attachment once a concurrent submission commits', async () => {
+    const owner = await registerAndLogin('s4-doc-submit-owner');
+    const organizationId = await seedOrg(owner.user.id);
+    const invoiceId = await seedInvoice(organizationId);
+    const documentId = await seedDocument(owner.user.id, 'organization', organizationId);
+    const writer = await database.connect();
+    try {
+      await writer.query('BEGIN');
+      const process = await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid');
+      const pid = process.rows[0]!.pid;
+      await writer.query("UPDATE public.invoices SET status = 'submitted' WHERE id = $1", [
+        invoiceId,
+      ]);
+      let finished = false;
+      const attachment = auth(
+        request(s4App.getHttpServer()).post(`/api/v1/invoices/${invoiceId}/documents`),
+        owner.accessToken,
+      )
+        .send({ documentId, documentType: 'invoice' })
+        .then((response) => {
+          finished = true;
+          return response;
+        });
+
+      // Commit after the HTTP handler reaches the locked invoice or finishes without waiting.
+      let waitedForInvoice = false;
+      for (let attempt = 0; attempt < 100 && !finished; attempt++) {
+        const blocked = await database.query(
+          'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+          [pid],
+        );
+        if (blocked.rows.length > 0) {
+          waitedForInvoice = true;
+          break;
+        }
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+
+      await writer.query('COMMIT');
+      const response = await attachment;
+      expect(waitedForInvoice).toBe(true);
+      expect(response.status).toBe(409);
+      expectContractResponse('attachInvoiceDocument', response);
+      const links = await database.query(
+        'SELECT document_id FROM public.invoice_documents WHERE invoice_id = $1',
+        [invoiceId],
+      );
+      expect(links.rows).toEqual([]);
+    } catch (error) {
+      await writer.query('ROLLBACK');
+      throw error;
+    } finally {
+      writer.release();
+    }
+  });
+
   test('rejects invalid, unauthorized, foreign, duplicate and unavailable document operations', async () => {
     const owner = await registerAndLogin('s4-doc-guard-owner');
     const viewer = await registerAndLogin('s4-doc-guard-viewer');
