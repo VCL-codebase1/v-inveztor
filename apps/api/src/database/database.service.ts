@@ -192,6 +192,24 @@ interface ApiDatabase {
     document_type: components['schemas']['AttachDocumentRequest']['documentType'];
     attached_at: Date;
   };
+  invoice_bids: {
+    id: string;
+    invoice_id: string;
+    investor_organization_id: string;
+    offered_amount: string;
+    currency: string;
+    discount_rate: string;
+    maturity_date: string | null;
+    message: string | null;
+    status: components['schemas']['Bid']['status'];
+    created_at: Date;
+  };
+  invoice_bid_idempotency: {
+    user_id: string;
+    key_digest: string;
+    payload_digest: string;
+    bid_id: string;
+  };
 }
 
 interface RefreshWrite {
@@ -236,6 +254,33 @@ const invoiceColumns = [
   'created_at',
   'updated_at',
 ] as const;
+
+const createdBidColumns = [
+  'id',
+  'invoice_id',
+  'investor_organization_id',
+  'offered_amount',
+  'currency',
+  'discount_rate',
+  sql<string | null>`to_char(maturity_date, 'YYYY-MM-DD')`.as('maturity_date'),
+  'created_at',
+] as const;
+
+function toCreatedBid(
+  row: Omit<Selectable<ApiDatabase['invoice_bids']>, 'status' | 'message'>,
+): components['schemas']['Bid'] {
+  return {
+    id: row.id,
+    invoiceId: row.invoice_id,
+    investorOrganizationId: row.investor_organization_id,
+    offeredAmount: row.offered_amount,
+    currency: row.currency,
+    discountRate: row.discount_rate,
+    ...(row.maturity_date === null ? {} : { maturityDate: row.maturity_date }),
+    status: 'submitted',
+    createdAt: row.created_at.toISOString(),
+  };
+}
 
 function isUniqueViolation(error: unknown): boolean {
   return (
@@ -1117,6 +1162,7 @@ export class DatabaseService implements OnApplicationShutdown {
     authorization: string | undefined,
     organizationId: string,
     roles?: string[],
+    lockAccess = false,
   ) {
     const accessDigest = accessTokenDigest(authorization);
     if (!accessDigest) return { error: 'unauthorized' as const };
@@ -1129,6 +1175,7 @@ export class DatabaseService implements OnApplicationShutdown {
       .selectFrom('organizations')
       .selectAll()
       .where('id', '=', organizationId)
+      .$if(lockAccess, (query) => query.forShare())
       .executeTakeFirst();
     if (!org) return { error: 'not_found' as const };
     const membership = await tx
@@ -1137,6 +1184,7 @@ export class DatabaseService implements OnApplicationShutdown {
       .where('organization_id', '=', organizationId)
       .where('user_id', '=', user.id)
       .where('status', '=', 'active')
+      .$if(lockAccess, (query) => query.forShare())
       .executeTakeFirst();
     if (!membership) return { error: 'not_found' as const }; // hide existence
     if (roles && !roles.includes(membership.role)) return { error: 'forbidden' as const };
@@ -2184,6 +2232,117 @@ export class DatabaseService implements OnApplicationShutdown {
         })
         .execute();
       return { invoice: this.toInvoice(updated) };
+    });
+  }
+
+  async createInvoiceBid(
+    authorization: string | undefined,
+    invoiceId: string,
+    input: components['schemas']['CreateBidRequest'],
+    key: string,
+    requestId: string,
+  ) {
+    const keyDigest = createHash('sha256').update(key).digest('hex');
+    const payloadDigest = createHash('sha256')
+      .update(JSON.stringify([invoiceId.toLowerCase(), input]))
+      .digest('hex');
+    return this.db.transaction().execute(async (tx) => {
+      // The existing user/session lock also serializes this user's idempotency records.
+      const access = await this.requireOrgAccess(
+        tx,
+        authorization,
+        input.organizationId,
+        ['owner', 'admin', 'finance'],
+        true,
+      );
+      if ('error' in access) return access.error;
+      if (access.org.type !== 'investor' || access.org.status !== 'active')
+        return 'forbidden' as const;
+
+      const prior = await tx
+        .selectFrom('invoice_bid_idempotency')
+        .select(['payload_digest', 'bid_id'])
+        .where('user_id', '=', access.user.id)
+        .where('key_digest', '=', keyDigest)
+        .executeTakeFirst();
+      if (prior) {
+        if (prior.payload_digest !== payloadDigest) return 'conflict' as const;
+        const bid = await tx
+          .selectFrom('invoice_bids')
+          .select(createdBidColumns)
+          .where('id', '=', prior.bid_id)
+          .executeTakeFirstOrThrow();
+        return { bid: toCreatedBid(bid) };
+      }
+
+      const invoice = await tx
+        .selectFrom('invoices as i')
+        .select(invoiceColumns)
+        .where('i.id', '=', invoiceId)
+        .forShare('i')
+        .executeTakeFirst();
+      if (!invoice) return 'not_found' as const;
+      if (!discoverableInvoiceStatuses.some((status) => status === invoice.status))
+        return 'conflict' as const;
+
+      const discountFraction = input.discountRate.split('.')[1] ?? '';
+      const discount = Number(input.discountRate);
+      if (
+        !/[1-9]/.test(input.offeredAmount) ||
+        discountFraction.length > 4 ||
+        discount < 0 ||
+        discount > 100 ||
+        input.currency !== invoice.currency ||
+        (input.maturityDate !== undefined &&
+          (input.maturityDate < invoice.issue_date || input.maturityDate > invoice.due_date))
+      )
+        return 'unprocessable' as const;
+
+      const bid = await tx
+        .insertInto('invoice_bids')
+        .values({
+          id: randomUUID(),
+          invoice_id: invoice.id,
+          investor_organization_id: access.org.id,
+          offered_amount: input.offeredAmount,
+          currency: input.currency,
+          discount_rate: input.discountRate,
+          maturity_date: input.maturityDate ?? null,
+          message: input.message ?? null,
+          status: 'submitted',
+          created_at: access.now,
+        })
+        .onConflict((conflict) =>
+          conflict
+            .columns(['invoice_id', 'investor_organization_id'])
+            .where(sql<boolean>`status = 'submitted'`)
+            .doNothing(),
+        )
+        .returning(createdBidColumns)
+        .executeTakeFirst();
+      if (!bid) return 'conflict' as const;
+
+      await tx
+        .insertInto('invoice_bid_idempotency')
+        .values({
+          user_id: access.user.id,
+          key_digest: keyDigest,
+          payload_digest: payloadDigest,
+          bid_id: bid.id,
+        })
+        .execute();
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'invoice.bid_created',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+      return { bid: toCreatedBid(bid) };
     });
   }
 
