@@ -2346,6 +2346,52 @@ export class DatabaseService implements OnApplicationShutdown {
     });
   }
 
+  async getBid(authorization: string | undefined, bidId: string) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const session = await this.lockAccessSession(tx, accessDigest);
+      if (!session) return 'unauthorized' as const;
+      if (!sessionStatuses.some((status) => status === session.user.status))
+        return 'forbidden' as const;
+
+      const row = await tx
+        .selectFrom('invoice_bids')
+        .innerJoin('invoices', 'invoices.id', 'invoice_bids.invoice_id')
+        .innerJoin(
+          'organizations as investor',
+          'investor.id',
+          'invoice_bids.investor_organization_id',
+        )
+        .select([...createdBidColumns, 'invoice_bids.status'])
+        .where('invoice_bids.id', '=', bidId)
+        .where((eb) =>
+          eb.exists(
+            eb
+              .selectFrom('organization_members as member')
+              .select('member.organization_id')
+              .where('member.user_id', '=', session.user.id)
+              .where('member.status', '=', 'active')
+              .where((membership) =>
+                membership.or([
+                  membership(
+                    'member.organization_id',
+                    '=',
+                    membership.ref('invoices.organization_id'),
+                  ),
+                  membership.and([
+                    membership('investor.type', '=', 'investor'),
+                    membership('member.organization_id', '=', membership.ref('investor.id')),
+                  ]),
+                ]),
+              ),
+          ),
+        )
+        .executeTakeFirst();
+      return row ? toBid(row) : ('not_found' as const);
+    });
+  }
+
   async listInvoiceBids(
     authorization: string | undefined,
     invoiceId: string,

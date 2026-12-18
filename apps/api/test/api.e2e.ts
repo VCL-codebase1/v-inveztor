@@ -3773,26 +3773,120 @@ describe('Sprint 4 invoices', () => {
     ]);
   });
 
+  async function seedBid(
+    invoiceId: string,
+    investorOrg: string,
+    status: string,
+    createdAt: string,
+  ) {
+    const id = randomUUID();
+    await database.query(
+      `INSERT INTO public.invoice_bids
+       (id, invoice_id, investor_organization_id, offered_amount, currency, discount_rate, message, status, created_at)
+       VALUES ($1, $2, $3, '42.5000', 'USD', '2.0000', 'private note', $4, $5)`,
+      [id, invoiceId, investorOrg, status, createdAt],
+    );
+    return id;
+  }
+
+  describe('getBid', () => {
+    let detailApp: INestApplication;
+
+    beforeEach(async () => {
+      detailApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await detailApp?.close();
+    });
+
+    const path = (bidId: string) => `/api/v1/bids/${bidId}`;
+    const detail = (bidId: string, accessToken: string) =>
+      auth(request(detailApp.getHttpServer()).get(path(bidId)), accessToken);
+
+    test('returns the current bid only to active members of either owning organization', async () => {
+      const vendor = await registerAndLogin('s4-detail-vendor');
+      const investor = await registerAndLogin('s4-detail-investor');
+      const vendorViewer = await registerAndLogin('s4-detail-vendor-viewer');
+      const investorViewer = await registerAndLogin('s4-detail-investor-viewer');
+      const unrelatedInvestor = await registerAndLogin('s4-detail-unrelated');
+      const vendorOrg = await seedOrg(vendor.user.id);
+      const investorOrg = await seedOrg(investor.user.id, 'investor');
+      await seedOrg(unrelatedInvestor.user.id, 'investor');
+      await seedOrgMember(vendorOrg, vendorViewer.user.id, 'viewer');
+      await seedOrgMember(investorOrg, investorViewer.user.id, 'viewer');
+      const invoiceId = await seedInvoice(vendorOrg, { status: 'funded' });
+      const timestamp = '2026-01-02T00:00:00.000Z';
+      const bidId = await seedBid(invoiceId, investorOrg, 'accepted', timestamp);
+      await database.query(
+        "UPDATE public.invoice_bids SET maturity_date = '2026-02-01' WHERE id = $1",
+        [bidId],
+      );
+
+      for (const member of [vendorViewer, investorViewer]) {
+        const result = await detail(bidId, member.accessToken)
+          .set('X-Request-Id', 's4-get-bid-correlation')
+          .expect(200);
+        expectContractResponse('getBid', result);
+        expect(result.body.meta.requestId).toBe('s4-get-bid-correlation');
+        expect(result.body.data).toEqual({
+          id: bidId,
+          invoiceId,
+          investorOrganizationId: investorOrg,
+          offeredAmount: '42.5000',
+          currency: 'USD',
+          discountRate: '2.0000',
+          maturityDate: '2026-02-01',
+          status: 'accepted',
+          createdAt: timestamp,
+        });
+      }
+
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [investorOrg, investorViewer.user.id],
+      );
+      for (const [id, caller] of [
+        [bidId, unrelatedInvestor],
+        [bidId, investorViewer],
+        [randomUUID(), vendorViewer],
+      ] as const) {
+        expectContractResponse('getBid', await detail(id, caller.accessToken).expect(404));
+      }
+    });
+
+    test('checks UUIDs, bearer sessions, account state, and rate limits', async () => {
+      const owner = await registerAndLogin('s4-detail-auth');
+      const bidId = randomUUID();
+      expectContractResponse('getBid', await detail('not-a-uuid', owner.accessToken).expect(400));
+      for (const result of [
+        await request(detailApp.getHttpServer()).get(path(bidId)).expect(401),
+        await detail(bidId, token()).expect(401),
+      ]) {
+        expectContractResponse('getBid', result);
+        expect(result.headers['www-authenticate']).toBe('Bearer');
+      }
+
+      await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+        owner.user.id,
+      ]);
+      expectContractResponse('getBid', await detail(bidId, owner.accessToken).expect(403));
+    });
+
+    test('uses the access-session rate limit', async () => {
+      const bidId = randomUUID();
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await request(detailApp.getHttpServer()).get(path(bidId)).expect(401);
+      }
+      const blocked = await request(detailApp.getHttpServer()).get(path(bidId)).expect(429);
+      expectContractResponse('getBid', blocked);
+    });
+  });
+
   describe('listInvoiceBids', () => {
     const path = (invoiceId: string) => `/api/v1/invoices/${invoiceId}/bids`;
     const list = (invoiceId: string, accessToken: string) =>
       auth(request(s4App.getHttpServer()).get(path(invoiceId)), accessToken);
-
-    async function seedBid(
-      invoiceId: string,
-      investorOrg: string,
-      status: string,
-      createdAt: string,
-    ) {
-      const id = randomUUID();
-      await database.query(
-        `INSERT INTO public.invoice_bids
-         (id, invoice_id, investor_organization_id, offered_amount, currency, discount_rate, message, status, created_at)
-         VALUES ($1, $2, $3, '42.5000', 'USD', '2.0000', 'private note', $4, $5)`,
-        [id, invoiceId, investorOrg, status, createdAt],
-      );
-      return id;
-    }
 
     test('paginates only visible bids and returns their current statuses', async () => {
       const vendor = await registerAndLogin('s4-list-vendor');
