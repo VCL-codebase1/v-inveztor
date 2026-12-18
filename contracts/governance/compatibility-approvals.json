@@ -1,1 +1,8 @@
-[]
+[
+  {
+    "target": "dev",
+    "baseBundleSha256": "c4d1ba473b85e9d22a45acfe5fe4fe2ea0201fded760ff0d7b90a1f7be9946e9",
+    "candidateBundleSha256": "80f7e5ef1685ea26d4ad1780f62d628bab9026712fe6419fd349e36f1bed85dc",
+    "plan": "docs/decisions/007-s4-bid-organization-selection.md"
+  }
+]
