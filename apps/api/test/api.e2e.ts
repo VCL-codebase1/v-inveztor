@@ -3772,6 +3772,325 @@ describe('Sprint 4 invoices', () => {
       owner.user.id,
     ]);
   });
+
+  describe('createInvoiceBid', () => {
+    let bidApp: INestApplication;
+
+    beforeEach(async () => {
+      bidApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await bidApp?.close();
+    });
+
+    const bidPath = (invoiceId: string) => `/api/v1/invoices/${invoiceId}/bids`;
+    const bidInput = (organizationId: string) => ({
+      organizationId,
+      offeredAmount: '1200.5000',
+      currency: 'USD',
+      discountRate: '2.1250',
+      maturityDate: '2026-02-01',
+      message: 'Bid note',
+    });
+
+    function postBid(invoiceId: string, accessToken: string, key: string = randomUUID()) {
+      return auth(request(bidApp.getHttpServer()).post(bidPath(invoiceId)), accessToken).set(
+        'Idempotency-Key',
+        key,
+      );
+    }
+
+    test('attributes bids to the selected organization and replays the original result once', async () => {
+      const vendor = await registerAndLogin('s4-bid-vendor');
+      const investor = await registerAndLogin('s4-bid-investor');
+      const secondInvestor = await registerAndLogin('s4-bid-second-investor');
+      const vendorOrg = await seedOrg(vendor.user.id);
+      const otherOrg = await seedOrg(investor.user.id, 'investor');
+      const selectedOrg = await seedOrg(secondInvestor.user.id, 'investor');
+      await seedOrgMember(selectedOrg, investor.user.id, 'finance');
+      const firstInvoice = await seedInvoice(vendorOrg, { status: 'partially_funded' });
+      const otherInvoice = await seedInvoice(vendorOrg, { status: 'listed' });
+      const key = randomUUID();
+      const payload = bidInput(selectedOrg);
+      const firstRequestId = randomUUID();
+
+      const created = await postBid(firstInvoice, investor.accessToken, key)
+        .set('X-Request-Id', firstRequestId)
+        .send(payload)
+        .expect(201);
+      expectContractResponse('createInvoiceBid', created);
+      expect(created.body.meta.requestId).toBe(firstRequestId);
+      expect(created.body.data).toMatchObject({
+        invoiceId: firstInvoice,
+        investorOrganizationId: selectedOrg,
+        offeredAmount: payload.offeredAmount,
+        currency: payload.currency,
+        discountRate: payload.discountRate,
+        maturityDate: payload.maturityDate,
+        status: 'submitted',
+      });
+      const { rows: bidRows } = await database.query(
+        'SELECT investor_organization_id, message FROM public.invoice_bids WHERE id = $1',
+        [created.body.data.id],
+      );
+      expect(bidRows).toEqual([
+        { investor_organization_id: selectedOrg, message: payload.message },
+      ]);
+      const { rows: replayRows } = await database.query(
+        'SELECT key_digest, payload_digest FROM public.invoice_bid_idempotency WHERE user_id = $1',
+        [investor.user.id],
+      );
+      expect(replayRows).toEqual([
+        { key_digest: digest(key), payload_digest: expect.stringMatching(/^[0-9a-f]{64}$/) },
+      ]);
+
+      for (const [invoiceId, changed] of [
+        [firstInvoice, { ...payload, offeredAmount: '500' }],
+        [firstInvoice, { ...payload, organizationId: otherOrg }],
+        [otherInvoice, payload],
+      ] as const) {
+        const conflict = await postBid(invoiceId, investor.accessToken, key)
+          .send(changed)
+          .expect(409);
+        expectContractResponse('createInvoiceBid', conflict);
+      }
+
+      // A different user can use the same key, but cannot submit a second active bid for this org.
+      const alreadyBid = await postBid(firstInvoice, secondInvestor.accessToken, key)
+        .send(payload)
+        .expect(409);
+      expectContractResponse('createInvoiceBid', alreadyBid);
+      const independent = await postBid(otherInvoice, secondInvestor.accessToken, key)
+        .send(payload)
+        .expect(201);
+      expectContractResponse('createInvoiceBid', independent);
+
+      await database.query("UPDATE public.invoice_bids SET status = 'accepted' WHERE id = $1", [
+        created.body.data.id,
+      ]);
+      await database.query("UPDATE public.invoices SET status = 'funded' WHERE id = $1", [
+        firstInvoice,
+      ]);
+      const replayRequestId = randomUUID();
+      const replay = await postBid(firstInvoice, investor.accessToken, key)
+        .set('X-Request-Id', replayRequestId)
+        .send(payload)
+        .expect(201);
+      expectContractResponse('createInvoiceBid', replay);
+      expect(replay.body.data).toEqual(created.body.data);
+      expect(replay.body.meta.requestId).toBe(replayRequestId);
+      const audit = await database.query(
+        'SELECT request_id FROM public.identity_audit_events WHERE actor_user_id = $1 AND action = $2',
+        [investor.user.id, 'invoice.bid_created'],
+      );
+      expect(audit.rows).toEqual([{ request_id: firstRequestId }]);
+
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [selectedOrg, investor.user.id],
+      );
+      const revoked = await postBid(firstInvoice, investor.accessToken, key)
+        .send(payload)
+        .expect(404);
+      expectContractResponse('createInvoiceBid', revoked);
+    });
+
+    test('enforces organization membership, roles, and invoice eligibility', async () => {
+      const owner = await registerAndLogin('s4-bid-org-owner');
+      const viewer = await registerAndLogin('s4-bid-org-viewer');
+      const outsider = await registerAndLogin('s4-bid-org-outsider');
+      const vendorOrg = await seedOrg(owner.user.id);
+      const investorOrg = await seedOrg(owner.user.id, 'investor');
+      const inactiveOrg = await seedOrg(owner.user.id, 'investor');
+      await seedOrgMember(investorOrg, viewer.user.id, 'viewer');
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactiveOrg,
+      ]);
+      const listed = await seedInvoice(vendorOrg, { status: 'listed' });
+      const draft = await seedInvoice(vendorOrg);
+      const payload = bidInput(investorOrg);
+
+      for (const [invoiceId, accessToken, organizationId, status] of [
+        [listed, outsider.accessToken, investorOrg, 404],
+        [listed, owner.accessToken, randomUUID(), 404],
+        [listed, viewer.accessToken, investorOrg, 403],
+        [listed, owner.accessToken, inactiveOrg, 403],
+        [listed, owner.accessToken, vendorOrg, 403],
+        [randomUUID(), owner.accessToken, investorOrg, 404],
+        [draft, owner.accessToken, investorOrg, 409],
+      ] as const) {
+        const rejected = await postBid(invoiceId, accessToken)
+          .send({ ...payload, organizationId })
+          .expect(status);
+        expectContractResponse('createInvoiceBid', rejected);
+      }
+
+      const missing = await request(bidApp.getHttpServer())
+        .post(bidPath(listed))
+        .set('Idempotency-Key', randomUUID())
+        .send(payload)
+        .expect(401);
+      expectContractResponse('createInvoiceBid', missing);
+      expect(missing.headers['www-authenticate']).toBe('Bearer');
+      const invalid = await postBid(listed, token()).send(payload).expect(401);
+      expectContractResponse('createInvoiceBid', invalid);
+      expect(invalid.headers['www-authenticate']).toBe('Bearer');
+    });
+
+    test('validates the approved bid fields, business constraints, and idempotency header', async () => {
+      const owner = await registerAndLogin('s4-bid-validation');
+      const vendorOrg = await seedOrg(owner.user.id);
+      const investorOrg = await seedOrg(owner.user.id, 'investor');
+      const invoiceId = await seedInvoice(vendorOrg, { status: 'listed' });
+      const payload = bidInput(investorOrg);
+      const missingKey = await auth(
+        request(bidApp.getHttpServer()).post(bidPath(invoiceId)),
+        owner.accessToken,
+      )
+        .send(payload)
+        .expect(400);
+      expectContractResponse('createInvoiceBid', missingKey);
+      for (const key of ['a'.repeat(15), 'a'.repeat(129)]) {
+        const response = await postBid(invoiceId, owner.accessToken, key).send(payload).expect(400);
+        expectContractResponse('createInvoiceBid', response);
+      }
+      const malformedId = await postBid('invalid-uuid', owner.accessToken)
+        .send(payload)
+        .expect(400);
+      expectContractResponse('createInvoiceBid', malformedId);
+
+      for (const invalid of [
+        { organizationId: undefined },
+        { organizationId: 'invalid-uuid' },
+        { offeredAmount: 1200 },
+        { discountRate: 'two' },
+        { currency: 'usd' },
+        { maturityDate: '2026-02-30' },
+        { message: 'a'.repeat(1001) },
+        { extraField: true },
+      ]) {
+        const response = await postBid(invoiceId, owner.accessToken)
+          .send({ ...payload, ...invalid })
+          .expect(400);
+        expectContractResponse('createInvoiceBid', response);
+      }
+      for (const invalid of [
+        { offeredAmount: '0.0000' },
+        { discountRate: '-1' },
+        { discountRate: '100.01' },
+        { discountRate: '2.00001' },
+        { currency: 'EUR' },
+        { maturityDate: '2025-12-31' },
+        { maturityDate: '2026-02-02' },
+      ]) {
+        const response = await postBid(invoiceId, owner.accessToken)
+          .send({ ...payload, ...invalid })
+          .expect(422);
+        expectContractResponse('createInvoiceBid', response);
+      }
+
+      const valid = await postBid(invoiceId, owner.accessToken, 'b'.repeat(128))
+        .send({
+          ...payload,
+          discountRate: '100.0000',
+          maturityDate: '2026-01-01',
+          message: undefined,
+        })
+        .expect(201);
+      expectContractResponse('createInvoiceBid', valid);
+    });
+
+    test('serializes concurrent replays and permits only one active bid across members of an organization', async () => {
+      const owner = await registerAndLogin('s4-bid-concurrent-owner');
+      const admin = await registerAndLogin('s4-bid-concurrent-admin');
+      const vendorOrg = await seedOrg(owner.user.id);
+      const investorOrg = await seedOrg(owner.user.id, 'investor');
+      const replayInvoice = await seedInvoice(vendorOrg, { status: 'listed' });
+      const conflictInvoice = await seedInvoice(vendorOrg, { status: 'listed' });
+      await seedOrgMember(investorOrg, admin.user.id, 'admin');
+      const payload = bidInput(investorOrg);
+      const key = randomUUID();
+      const requests = Array.from({ length: 3 }, () => randomUUID());
+      const [first, second] = await Promise.all([
+        postBid(replayInvoice, owner.accessToken, key)
+          .set('X-Request-Id', requests[0]!)
+          .send(payload),
+        postBid(replayInvoice, owner.accessToken, key)
+          .set('X-Request-Id', requests[1]!)
+          .send(payload),
+      ]);
+      expect([first.status, second.status]).toEqual([201, 201]);
+      expect(first.body.data).toEqual(second.body.data);
+      const competing = await Promise.all([
+        postBid(conflictInvoice, owner.accessToken).set('X-Request-Id', requests[2]!).send(payload),
+        postBid(conflictInvoice, admin.accessToken).send(payload),
+      ]);
+      expect(competing.map(({ status }) => status).sort()).toEqual([201, 409]);
+      for (const response of [first, second, ...competing])
+        expectContractResponse('createInvoiceBid', response);
+      const result = await database.query(
+        `SELECT b.invoice_id, count(*)::int AS effects
+         FROM public.invoice_bids AS b
+         JOIN public.invoice_bid_idempotency AS i ON i.bid_id = b.id
+         WHERE b.invoice_id = ANY($1) GROUP BY b.invoice_id`,
+        [[replayInvoice, conflictInvoice]],
+      );
+      expect(result.rows).toHaveLength(2);
+      expect(result.rows.every(({ effects }) => effects === 1)).toBe(true);
+      const replayAudit = await database.query(
+        'SELECT request_id FROM public.identity_audit_events WHERE request_id = ANY($1)',
+        [requests.slice(0, 2)],
+      );
+      expect(replayAudit.rows).toHaveLength(1);
+    });
+
+    test('rolls back the bid and replay record when the audit insert fails', async () => {
+      const owner = await registerAndLogin('s4-bid-rollback');
+      const vendorOrg = await seedOrg(owner.user.id);
+      const investorOrg = await seedOrg(owner.user.id, 'investor');
+      const invoiceId = await seedInvoice(vendorOrg, { status: 'listed' });
+      const key = randomUUID();
+      await database.query(
+        `ALTER TABLE public.identity_audit_events ADD CONSTRAINT test_bid_audit_rollback
+         CHECK (request_id <> 's4-bid-rollback-request') NOT VALID`,
+      );
+      try {
+        const failed = await postBid(invoiceId, owner.accessToken, key)
+          .set('X-Request-Id', 's4-bid-rollback-request')
+          .send(bidInput(investorOrg))
+          .expect(500);
+        expectContractResponse('createInvoiceBid', failed);
+        const bids = await database.query(
+          'SELECT id FROM public.invoice_bids WHERE invoice_id = $1',
+          [invoiceId],
+        );
+        const replays = await database.query(
+          'SELECT bid_id FROM public.invoice_bid_idempotency WHERE user_id = $1',
+          [owner.user.id],
+        );
+        expect(bids.rows).toEqual([]);
+        expect(replays.rows).toEqual([]);
+      } finally {
+        await database.query(
+          'ALTER TABLE public.identity_audit_events DROP CONSTRAINT test_bid_audit_rollback',
+        );
+      }
+      const retried = await postBid(invoiceId, owner.accessToken, key)
+        .send(bidInput(investorOrg))
+        .expect(201);
+      expectContractResponse('createInvoiceBid', retried);
+    });
+
+    test('uses the existing access-session rate limit', async () => {
+      const invoiceId = randomUUID();
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await request(bidApp.getHttpServer()).post(bidPath(invoiceId)).expect(401);
+      }
+      const blocked = await request(bidApp.getHttpServer()).post(bidPath(invoiceId)).expect(429);
+      expectContractResponse('createInvoiceBid', blocked);
+    });
+  });
 });
 
 test('exercises the recorded runtime contract coverage', () => {

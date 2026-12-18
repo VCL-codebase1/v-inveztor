@@ -18,6 +18,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
+import { isUUID } from 'class-validator';
 import type { Request, Response } from 'express';
 import { AccessSessionRateGuard } from '../authentication/access-session-rate.guard';
 import { DatabaseService } from '../../database/database.service';
@@ -173,6 +174,35 @@ function parseAttachDocument(body: unknown): components['schemas']['AttachDocume
   };
 }
 
+function parseBidRequest(body: unknown): components['schemas']['CreateBidRequest'] {
+  const b = asObject(body);
+  rejectUnknownFields(b, [
+    'organizationId',
+    'offeredAmount',
+    'currency',
+    'discountRate',
+    'maturityDate',
+    'message',
+  ]);
+  if (typeof b.organizationId !== 'string' || !isUUID(b.organizationId))
+    throw new BadRequestException();
+  if (typeof b.discountRate !== 'string' || !/^-?[0-9]+(?:\.[0-9]+)?$/.test(b.discountRate))
+    throw new BadRequestException();
+  const input: components['schemas']['CreateBidRequest'] = {
+    organizationId: b.organizationId,
+    offeredAmount: parseMoney(b.offeredAmount),
+    currency: parseCurrency(b.currency),
+    discountRate: b.discountRate,
+  };
+  if (b.maturityDate !== undefined) input.maturityDate = parseDate(b.maturityDate);
+  if (b.message !== undefined) {
+    if (typeof b.message !== 'string' || [...b.message].length > 1000)
+      throw new BadRequestException();
+    input.message = b.message;
+  }
+  return input;
+}
+
 type InvoiceResult =
   | 'unauthorized'
   | 'forbidden'
@@ -323,6 +353,36 @@ export class InvoicesController {
       data: result.invoice,
       meta: { requestId },
     } satisfies components['schemas']['InvoiceResponse'];
+  }
+
+  @Post(':invoiceId/bids')
+  async createBid(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('invoiceId') invoiceId: string,
+    @Body() body: unknown,
+    @Headers('x-request-id') requestId: string,
+  ) {
+    const authorization = this.auth(request, response);
+    if (!isUUID(invoiceId) || !request.is('application/json')) throw new BadRequestException();
+    const key = request.get('Idempotency-Key');
+    if (
+      !key ||
+      key.length < 16 ||
+      key.length > 128 ||
+      request.headersDistinct['idempotency-key']?.length !== 1
+    )
+      throw new BadRequestException();
+    const input = parseBidRequest(body);
+    const result = authResult(
+      await this.db.createInvoiceBid(authorization, invoiceId, input, key, requestId),
+      response,
+    );
+    return {
+      success: true,
+      data: result.bid,
+      meta: { requestId },
+    } satisfies components['schemas']['BidResponse'];
   }
 
   @Post(':invoiceId/documents')
