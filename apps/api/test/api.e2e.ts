@@ -2902,7 +2902,7 @@ describe('Sprint 3 verification and credit assessment', () => {
   });
 });
 
-describe('Sprint 4 invoices', () => {
+describe('Invoice, bid, and purchase order workflows', () => {
   let s4App: INestApplication;
   let docsApp: INestApplication;
   const token = () => randomBytes(32).toString('base64url');
@@ -3788,6 +3788,282 @@ describe('Sprint 4 invoices', () => {
     );
     return id;
   }
+
+  describe('Sprint 5 createPurchaseOrder', () => {
+    const path = '/api/v1/purchase-orders';
+    let purchaseOrderApp: INestApplication;
+
+    beforeEach(async () => {
+      purchaseOrderApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await purchaseOrderApp?.close();
+    });
+
+    const post = (accessToken: string) =>
+      auth(request(purchaseOrderApp.getHttpServer()).post(path), accessToken);
+
+    const input = (organizationId: string, purchaseOrderNumber = 'PO-1') => ({
+      organizationId,
+      purchaseOrderNumber,
+      supplierName: 'Test Supplier',
+      buyerName: 'Test Buyer',
+      issueDate: '2026-01-01',
+      orderValue: '9007199254740993.0123',
+      currency: 'NGN',
+    });
+
+    async function fixture() {
+      const owner = await registerAndLogin('s5-po-owner');
+      const organizationId = await seedOrg(owner.user.id);
+      return { owner, organizationId };
+    }
+
+    test('creates drafts for the permitted roles with exact value, correlation, and audit', async () => {
+      const { owner, organizationId } = await fixture();
+      const admin = await registerAndLogin('s5-po-admin');
+      const finance = await registerAndLogin('s5-po-finance');
+      await seedOrgMember(organizationId, admin.user.id, 'admin');
+      await seedOrgMember(organizationId, finance.user.id, 'finance');
+
+      for (const [index, actor] of [owner, admin, finance].entries()) {
+        const requestId = randomUUID();
+        const payload = {
+          ...input(organizationId, `PO-${index}`),
+          ...(index === 0 ? {} : { expectedDeliveryDate: '2026-01-01', description: 'Draft' }),
+        };
+        const created = await post(actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload)
+          .expect('X-Request-Id', requestId)
+          .expect(201);
+        expectContractResponse('createPurchaseOrder', created);
+        expect(created.body.meta.requestId).toBe(requestId);
+        expect(created.body.data).toMatchObject({
+          ...payload,
+          expectedDeliveryDate: payload.expectedDeliveryDate ?? null,
+          description: payload.description ?? null,
+          status: 'draft',
+        });
+
+        const stored = await database.query(
+          `SELECT organization_id, order_value::text, status, expected_delivery_date::text
+           FROM public.purchase_orders WHERE id = $1`,
+          [created.body.data.id],
+        );
+        expect(stored.rows).toEqual([
+          {
+            organization_id: organizationId,
+            order_value: payload.orderValue,
+            status: 'draft',
+            expected_delivery_date: payload.expectedDeliveryDate ?? null,
+          },
+        ]);
+        expect(
+          (
+            await database.query(
+              `SELECT actor_user_id, action, result FROM public.identity_audit_events
+             WHERE request_id = $1`,
+              [requestId],
+            )
+          ).rows,
+        ).toEqual([
+          { actor_user_id: actor.user.id, action: 'purchase_order.created', result: 'success' },
+        ]);
+      }
+    });
+
+    test('conceals other tenants and rejects inactive organizations and ineligible roles', async () => {
+      const { owner, organizationId } = await fixture();
+      const outsider = await registerAndLogin('s5-po-outsider');
+      const suspended = await registerAndLogin('s5-po-suspended');
+      const member = await registerAndLogin('s5-po-member');
+      const viewer = await registerAndLogin('s5-po-viewer');
+      const inactive = await seedOrg(owner.user.id);
+      const investor = await seedOrg(owner.user.id, 'investor');
+      await seedOrgMember(organizationId, suspended.user.id, 'finance');
+      await seedOrgMember(organizationId, member.user.id, 'member');
+      await seedOrgMember(organizationId, viewer.user.id, 'viewer');
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [organizationId, suspended.user.id],
+      );
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactive,
+      ]);
+
+      const missing = await request(purchaseOrderApp.getHttpServer())
+        .post(path)
+        .send(input(organizationId))
+        .expect('WWW-Authenticate', 'Bearer')
+        .expect(401);
+      const invalid = await post(token())
+        .send(input(organizationId))
+        .expect('WWW-Authenticate', 'Bearer')
+        .expect(401);
+      expectContractResponse('createPurchaseOrder', missing);
+      expectContractResponse('createPurchaseOrder', invalid);
+
+      const requestIds = [];
+      for (const [accessToken, target, status] of [
+        [owner.accessToken, randomUUID(), 404],
+        [outsider.accessToken, organizationId, 404],
+        [suspended.accessToken, organizationId, 404],
+        [member.accessToken, organizationId, 403],
+        [viewer.accessToken, organizationId, 403],
+        [owner.accessToken, inactive, 403],
+        [owner.accessToken, investor, 403],
+      ] as const) {
+        const requestId = randomUUID();
+        requestIds.push(requestId);
+        const rejected = await post(accessToken)
+          .set('X-Request-Id', requestId)
+          .send(input(target))
+          .expect(status);
+        expectContractResponse('createPurchaseOrder', rejected);
+        expect(rejected.body.meta.requestId).toBe(requestId);
+      }
+
+      expect(
+        (
+          await database.query(
+            'SELECT id FROM public.purchase_orders WHERE organization_id = ANY($1)',
+            [[organizationId, inactive, investor]],
+          )
+        ).rows,
+      ).toEqual([]);
+      expect(
+        (
+          await database.query(
+            'SELECT request_id FROM public.identity_audit_events WHERE request_id = ANY($1)',
+            [requestIds],
+          )
+        ).rows,
+      ).toEqual([]);
+    });
+
+    test('distinguishes malformed input from invalid dates or zero amounts without side effects', async () => {
+      const { owner, organizationId } = await fixture();
+      const requestIds = [];
+      for (const [patch, status] of [
+        [{ status: 'draft' }, 400],
+        [{ organizationId: 'invalid' }, 400],
+        [{ supplierName: undefined }, 400],
+        [{ issueDate: '2026-02-30' }, 400],
+        [{ expectedDeliveryDate: null }, 400],
+        [{ orderValue: 100 }, 400],
+        [{ orderValue: '1.12345' }, 400],
+        [{ currency: 'ngn' }, 400],
+        [{ orderValue: '0.0000' }, 422],
+        [{ expectedDeliveryDate: '2025-12-31' }, 422],
+      ] as const) {
+        const requestId = randomUUID();
+        requestIds.push(requestId);
+        const invalid = await post(owner.accessToken)
+          .set('X-Request-Id', requestId)
+          .send({ ...input(organizationId), ...patch })
+          .expect(status);
+        expectContractResponse('createPurchaseOrder', invalid);
+      }
+
+      expect(
+        (
+          await database.query('SELECT id FROM public.purchase_orders WHERE organization_id = $1', [
+            organizationId,
+          ])
+        ).rows,
+      ).toEqual([]);
+      expect(
+        (
+          await database.query(
+            'SELECT request_id FROM public.identity_audit_events WHERE request_id = ANY($1)',
+            [requestIds],
+          )
+        ).rows,
+      ).toEqual([]);
+    });
+
+    test('enforces normalized tenant-scoped uniqueness under concurrent creation', async () => {
+      const { owner, organizationId } = await fixture();
+      const finance = await registerAndLogin('s5-po-concurrent-finance');
+      const otherOrg = await seedOrg(owner.user.id);
+      await seedOrgMember(organizationId, finance.user.id, 'finance');
+      const requestIds = [randomUUID(), randomUUID(), randomUUID()] as const;
+      const results = await Promise.all([
+        post(owner.accessToken)
+          .set('X-Request-Id', requestIds[0])
+          .send(input(organizationId, '  Po-Duplicate  ')),
+        post(finance.accessToken)
+          .set('X-Request-Id', requestIds[1])
+          .send(input(organizationId, 'po-duplicate')),
+        post(owner.accessToken)
+          .set('X-Request-Id', requestIds[2])
+          .send(input(otherOrg, 'PO-DUPLICATE')),
+      ]);
+      expect(
+        results
+          .slice(0, 2)
+          .map(({ status }) => status)
+          .sort(),
+      ).toEqual([201, 409]);
+      expect(results[2].status).toBe(201);
+      for (const result of results) expectContractResponse('createPurchaseOrder', result);
+
+      const stored = await database.query(
+        'SELECT organization_id FROM public.purchase_orders WHERE organization_id = ANY($1) AND purchase_order_number_normalized = $2',
+        [[organizationId, otherOrg], 'po-duplicate'],
+      );
+      expect(stored.rows.map(({ organization_id }) => organization_id).sort()).toEqual(
+        [organizationId, otherOrg].sort(),
+      );
+      const audit = await database.query(
+        'SELECT request_id FROM public.identity_audit_events WHERE request_id = ANY($1) AND action = $2',
+        [requestIds, 'purchase_order.created'],
+      );
+      expect(audit.rows.map(({ request_id }) => request_id).sort()).toEqual(
+        requestIds.filter((_, index) => results[index]?.status === 201).sort(),
+      );
+    });
+
+    test('rolls back draft creation if the audit write fails', async () => {
+      const { owner, organizationId } = await fixture();
+      const requestId = 's5-po-audit-rollback';
+      await database.query(
+        `ALTER TABLE public.identity_audit_events ADD CONSTRAINT test_purchase_order_audit_rollback
+         CHECK (request_id <> 's5-po-audit-rollback') NOT VALID`,
+      );
+      try {
+        const failure = await post(owner.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(input(organizationId))
+          .expect(500);
+        expectContractResponse('createPurchaseOrder', failure);
+        expect(
+          (
+            await database.query(
+              'SELECT id FROM public.purchase_orders WHERE organization_id = $1',
+              [organizationId],
+            )
+          ).rows,
+        ).toEqual([]);
+      } finally {
+        await database.query(
+          'ALTER TABLE public.identity_audit_events DROP CONSTRAINT test_purchase_order_audit_rollback',
+        );
+      }
+      const retry = await post(owner.accessToken).send(input(organizationId)).expect(201);
+      expectContractResponse('createPurchaseOrder', retry);
+    });
+
+    test('applies the existing rate guard', async () => {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await request(purchaseOrderApp.getHttpServer()).post(path).expect(401);
+      }
+      const blocked = await request(purchaseOrderApp.getHttpServer()).post(path).expect(429);
+      expectContractResponse('createPurchaseOrder', blocked);
+    });
+  });
 
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
