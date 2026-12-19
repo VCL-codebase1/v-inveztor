@@ -186,6 +186,21 @@ interface ApiDatabase {
     created_at: Date;
     updated_at: Date;
   };
+  purchase_orders: {
+    id: string;
+    organization_id: string;
+    purchase_order_number: string;
+    purchase_order_number_normalized: string;
+    supplier_name: string;
+    buyer_name: string;
+    issue_date: string;
+    expected_delivery_date: string | null;
+    order_value: string;
+    currency: string;
+    status: components['schemas']['PurchaseOrder']['status'];
+    description: string | null;
+    created_at: Date;
+  };
   invoice_documents: {
     invoice_id: string;
     document_id: string;
@@ -2021,6 +2036,79 @@ export class DatabaseService implements OnApplicationShutdown {
       membership: access.membership,
       invoice,
     };
+  }
+
+  async createPurchaseOrder(
+    authorization: string,
+    input: components['schemas']['CreatePurchaseOrderRequest'],
+    requestId: string,
+  ) {
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireOrgAccess(
+        tx,
+        authorization,
+        input.organizationId,
+        ['owner', 'admin', 'finance'],
+        true,
+      );
+      if (access.error) return access.error;
+      if (access.org.type !== 'vendor' || access.org.status !== 'active') {
+        return 'forbidden' as const;
+      }
+      if (
+        /^0(?:\.0+)?$/.test(input.orderValue) ||
+        (input.expectedDeliveryDate !== undefined && input.expectedDeliveryDate < input.issueDate)
+      ) {
+        return 'unprocessable' as const;
+      }
+
+      const id = randomUUID();
+      const inserted = await tx
+        .insertInto('purchase_orders')
+        .values({
+          id,
+          organization_id: access.org.id,
+          purchase_order_number: input.purchaseOrderNumber,
+          purchase_order_number_normalized: input.purchaseOrderNumber
+            .trim()
+            .toLocaleLowerCase('und'),
+          supplier_name: input.supplierName,
+          buyer_name: input.buyerName,
+          issue_date: input.issueDate,
+          expected_delivery_date: input.expectedDeliveryDate ?? null,
+          order_value: input.orderValue,
+          currency: input.currency,
+          status: 'draft',
+          description: input.description ?? null,
+          created_at: access.now,
+        })
+        .onConflict((conflict) => conflict.constraint('purchase_orders_org_number_key').doNothing())
+        .returning('id')
+        .executeTakeFirst();
+      if (!inserted) return 'conflict' as const;
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'purchase_order.created',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+
+      return {
+        ...input,
+        id,
+        organizationId: access.org.id,
+        expectedDeliveryDate: input.expectedDeliveryDate ?? null,
+        description: input.description ?? null,
+        status: 'draft',
+        createdAt: access.now.toISOString(),
+      } satisfies components['schemas']['PurchaseOrder'];
+    });
   }
 
   async createInvoice(
