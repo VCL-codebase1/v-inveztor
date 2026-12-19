@@ -275,6 +275,48 @@ const invoiceColumns = [
   'updated_at',
 ] as const;
 
+const purchaseOrderReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
+const purchaseOrderColumns = [
+  'purchase_order.id',
+  'purchase_order.organization_id',
+  'purchase_order.purchase_order_number',
+  'purchase_order.supplier_name',
+  'purchase_order.buyer_name',
+  'purchase_order.order_value',
+  'purchase_order.currency',
+  'purchase_order.status',
+  'purchase_order.description',
+  sql<string>`to_char(purchase_order.issue_date, 'YYYY-MM-DD')`.as('issue_date'),
+  sql<string | null>`to_char(purchase_order.expected_delivery_date, 'YYYY-MM-DD')`.as(
+    'expected_delivery_date',
+  ),
+  sql<string>`to_char(purchase_order.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+    'created_at',
+  ),
+] as const;
+
+type PurchaseOrderRow = Omit<
+  Selectable<ApiDatabase['purchase_orders']>,
+  'purchase_order_number_normalized' | 'created_at'
+> & { created_at: string };
+
+function toPurchaseOrder(row: PurchaseOrderRow): components['schemas']['PurchaseOrder'] {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    purchaseOrderNumber: row.purchase_order_number,
+    supplierName: row.supplier_name,
+    buyerName: row.buyer_name,
+    issueDate: row.issue_date,
+    expectedDeliveryDate: row.expected_delivery_date,
+    orderValue: row.order_value,
+    currency: row.currency,
+    status: row.status,
+    description: row.description,
+    createdAt: row.created_at,
+  };
+}
+
 const createdBidColumns = [
   'invoice_bids.id',
   'invoice_bids.invoice_id',
@@ -2072,31 +2114,14 @@ export class DatabaseService implements OnApplicationShutdown {
           .select('org.id')
           .where('membership.user_id', '=', userId)
           .where('membership.status', '=', 'active')
-          .where('membership.role', 'in', ['owner', 'admin', 'finance', 'member', 'viewer'])
+          .where('membership.role', 'in', purchaseOrderReadRoles)
           .where('org.status', '=', 'active')
           .where('org.type', '=', 'vendor');
         if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
 
         let query = tx
           .selectFrom('purchase_orders as purchase_order')
-          .select([
-            'purchase_order.id',
-            'purchase_order.organization_id',
-            'purchase_order.purchase_order_number',
-            'purchase_order.supplier_name',
-            'purchase_order.buyer_name',
-            'purchase_order.order_value',
-            'purchase_order.currency',
-            'purchase_order.status',
-            'purchase_order.description',
-            sql<string>`to_char(purchase_order.issue_date, 'YYYY-MM-DD')`.as('issue_date'),
-            sql<string | null>`to_char(purchase_order.expected_delivery_date, 'YYYY-MM-DD')`.as(
-              'expected_delivery_date',
-            ),
-            sql<string>`to_char(purchase_order.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-              'created_at',
-            ),
-          ])
+          .select(purchaseOrderColumns)
           .where('purchase_order.organization_id', 'in', eligibleOrganizations);
         if (status !== undefined) query = query.where('purchase_order.status', '=', status);
         if (position) {
@@ -2113,20 +2138,7 @@ export class DatabaseService implements OnApplicationShutdown {
         const pageRows = rows.slice(0, limit);
         const last = pageRows.at(-1);
         return {
-          purchaseOrders: pageRows.map((row) => ({
-            id: row.id,
-            organizationId: row.organization_id,
-            purchaseOrderNumber: row.purchase_order_number,
-            supplierName: row.supplier_name,
-            buyerName: row.buyer_name,
-            issueDate: row.issue_date,
-            expectedDeliveryDate: row.expected_delivery_date,
-            orderValue: row.order_value,
-            currency: row.currency,
-            status: row.status,
-            description: row.description,
-            createdAt: row.created_at,
-          })),
+          purchaseOrders: pageRows.map(toPurchaseOrder),
           page: {
             hasMore,
             nextCursor:
@@ -2139,6 +2151,33 @@ export class DatabaseService implements OnApplicationShutdown {
           },
         } satisfies components['schemas']['PurchaseOrderListResponse']['data'];
       });
+  }
+
+  async getPurchaseOrder(userId: string, purchaseOrderId: string) {
+    const order = await this.db
+      .selectFrom('purchase_orders as purchase_order')
+      .innerJoin('organizations as org', 'org.id', 'purchase_order.organization_id')
+      .innerJoin('organization_members as membership', 'membership.organization_id', 'org.id')
+      .select(purchaseOrderColumns)
+      .select([
+        'org.type as organization_type',
+        'org.status as organization_status',
+        'membership.role',
+      ])
+      .where('purchase_order.id', '=', purchaseOrderId)
+      .where('membership.user_id', '=', userId)
+      .where('membership.status', '=', 'active')
+      .executeTakeFirst();
+
+    if (!order) return 'not_found' as const;
+    if (
+      order.organization_type !== 'vendor' ||
+      order.organization_status !== 'active' ||
+      !purchaseOrderReadRoles.includes(order.role)
+    ) {
+      return 'forbidden' as const;
+    }
+    return toPurchaseOrder(order);
   }
 
   async createPurchaseOrder(

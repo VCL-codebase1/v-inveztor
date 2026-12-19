@@ -7,6 +7,7 @@ import {
   Get,
   Headers,
   NotFoundException,
+  Param,
   Post,
   Query,
   Req,
@@ -154,6 +155,20 @@ export class PurchaseOrdersController {
     );
     if (result === 'forbidden') throw new ForbiddenException();
     if (result === 'bad_cursor') throw new BadRequestException();
+    return { success: true, data: result, meta: { requestId } };
+  }
+
+  @Get(':purchaseOrderId')
+  @UseGuards(AccessSessionGuard)
+  async get(
+    @Req() request: AuthenticatedRequest,
+    @Param('purchaseOrderId') purchaseOrderId: string,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['PurchaseOrderResponse']> {
+    if (!isUUID(purchaseOrderId)) throw new BadRequestException();
+    const result = await this.db.getPurchaseOrder(request[authenticatedUser].id, purchaseOrderId);
+    if (result === 'not_found') throw new NotFoundException();
+    if (result === 'forbidden') throw new ForbiddenException();
     return { success: true, data: result, meta: { requestId } };
   }
 
