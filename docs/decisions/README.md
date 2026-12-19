@@ -29,4 +29,5 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [007. S4 bid tenant selection](007-s4-bid-organization-selection.md) — requires an explicit investor organization and defines the inactive-organization response. The schema change follows through the compatibility approval process.
 - [008. S5 bid withdrawal rules](008-s5-bid-withdrawal-rules.md) — defines the state-based cutoff, tenant permissions, retry behavior, and audit requirements for `withdrawBid`.
 - [009. S5 bid acceptance and reservation rules](009-s5-accept-bid-rules.md) — defines tenant permissions, invoice capacity, reserved funding states, and the reservation prerequisite for `acceptBid`.
-- [010. S5 reservation ledger and hold lifecycle](010-s5-reservation-ledger-and-holds.md) — approves the PostgreSQL balance source and hold lifecycle, including no automatic expiry in Sprint 5. Funding provider approval is pending.
+- [010. S5 reservation ledger and hold lifecycle](010-s5-reservation-ledger-and-holds.md) — approves the PostgreSQL balance source and hold lifecycle, including no automatic expiry in Sprint 5. Live funding approval is pending.
+- [011. S5 Monnify validation and funding confirmation](011-s5-monnify-funding-confirmation.md) — approves Monnify for validation and requires reconciled settlement before ledger credit. Live funding approval is pending.
