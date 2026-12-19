@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Get,
   Headers,
+  HttpCode,
   NotFoundException,
   Param,
   Patch,
@@ -231,6 +232,27 @@ export class PurchaseOrdersController {
       parsePurchaseOrderPatch(body),
       requestId,
     );
+    return this.mutationResponse(result, response, requestId);
+  }
+
+  @Post(':purchaseOrderId/submit')
+  @HttpCode(202)
+  async submit(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('purchaseOrderId') purchaseOrderId: string,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['PurchaseOrderResponse']> {
+    const authorization = this.requireAuthorization(request, response);
+    if (
+      !isUUID(purchaseOrderId) ||
+      !/^0+$/.test(request.get('Content-Length') ?? '0') ||
+      request.get('Transfer-Encoding')
+    ) {
+      throw new BadRequestException();
+    }
+
+    const result = await this.db.submitPurchaseOrder(authorization, purchaseOrderId, requestId);
     return this.mutationResponse(result, response, requestId);
   }
 

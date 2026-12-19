@@ -211,6 +211,7 @@
     404,
     409
   ],
+  "submitPurchaseOrder": [202, 400, 401, 403, 404, 409, 422, 429, 500],
   "submitVerification": [
     202,
     400,
