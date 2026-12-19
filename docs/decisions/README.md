@@ -32,3 +32,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [010. S5 reservation ledger and hold lifecycle](010-s5-reservation-ledger-and-holds.md) — approves the PostgreSQL balance source and hold lifecycle, including no automatic expiry in Sprint 5. Live funding approval is pending.
 - [011. S5 Monnify validation and funding confirmation](011-s5-monnify-funding-confirmation.md) — approves Monnify for validation and requires reconciled settlement before ledger credit. Live funding approval is pending.
 - [012. S5 purchase order creation rules](012-s5-create-purchase-order-rules.md) — defines tenant permissions, duplicate handling, and value and date validation for `createPurchaseOrder`.
+- [013. S5 purchase order listing rules](013-s5-list-purchase-orders-rules.md) — defines tenant visibility, filtering, and pagination for `listPurchaseOrders`.
