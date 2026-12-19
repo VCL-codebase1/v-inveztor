@@ -12,6 +12,11 @@ import {
 import { Pool } from 'pg';
 import { API_ENV, type Environment } from '../config/environment';
 import { accessTokenDigest } from '../modules/authentication/credentials';
+import {
+  decodePurchaseOrderCursor,
+  encodePurchaseOrderCursor,
+  purchaseOrderCursorKey,
+} from './purchase-order-cursor';
 
 function normalizeOrganizationName(value: string) {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('und');
@@ -2036,6 +2041,104 @@ export class DatabaseService implements OnApplicationShutdown {
       membership: access.membership,
       invoice,
     };
+  }
+
+  async listPurchaseOrders(
+    userId: string,
+    options: {
+      status?: components['schemas']['PurchaseOrder']['status'];
+      cursor?: string;
+      limit: number;
+    },
+  ) {
+    const { status, cursor, limit } = options;
+    return this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (tx) => {
+        const scope = { userId, status };
+        const key = await tx
+          .selectFrom('foundation_metadata')
+          .select('value')
+          .where('key', '=', purchaseOrderCursorKey)
+          .executeTakeFirstOrThrow();
+        const position =
+          cursor === undefined ? undefined : decodePurchaseOrderCursor(key.value, scope, cursor);
+        if (cursor !== undefined && !position) return 'bad_cursor' as const;
+
+        const eligibleOrganizations = tx
+          .selectFrom('organization_members as membership')
+          .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
+          .select('org.id')
+          .where('membership.user_id', '=', userId)
+          .where('membership.status', '=', 'active')
+          .where('membership.role', 'in', ['owner', 'admin', 'finance', 'member', 'viewer'])
+          .where('org.status', '=', 'active')
+          .where('org.type', '=', 'vendor');
+        if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
+
+        let query = tx
+          .selectFrom('purchase_orders as purchase_order')
+          .select([
+            'purchase_order.id',
+            'purchase_order.organization_id',
+            'purchase_order.purchase_order_number',
+            'purchase_order.supplier_name',
+            'purchase_order.buyer_name',
+            'purchase_order.order_value',
+            'purchase_order.currency',
+            'purchase_order.status',
+            'purchase_order.description',
+            sql<string>`to_char(purchase_order.issue_date, 'YYYY-MM-DD')`.as('issue_date'),
+            sql<string | null>`to_char(purchase_order.expected_delivery_date, 'YYYY-MM-DD')`.as(
+              'expected_delivery_date',
+            ),
+            sql<string>`to_char(purchase_order.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              'created_at',
+            ),
+          ])
+          .where('purchase_order.organization_id', 'in', eligibleOrganizations);
+        if (status !== undefined) query = query.where('purchase_order.status', '=', status);
+        if (position) {
+          query = query.where(sql<boolean>`
+          (purchase_order.created_at, purchase_order.id) < (${position.createdAt}::timestamptz, ${position.id}::uuid)
+        `);
+        }
+        const rows = await query
+          .orderBy('purchase_order.created_at', 'desc')
+          .orderBy('purchase_order.id', 'desc')
+          .limit(limit + 1)
+          .execute();
+        const hasMore = rows.length > limit;
+        const pageRows = rows.slice(0, limit);
+        const last = pageRows.at(-1);
+        return {
+          purchaseOrders: pageRows.map((row) => ({
+            id: row.id,
+            organizationId: row.organization_id,
+            purchaseOrderNumber: row.purchase_order_number,
+            supplierName: row.supplier_name,
+            buyerName: row.buyer_name,
+            issueDate: row.issue_date,
+            expectedDeliveryDate: row.expected_delivery_date,
+            orderValue: row.order_value,
+            currency: row.currency,
+            status: row.status,
+            description: row.description,
+            createdAt: row.created_at,
+          })),
+          page: {
+            hasMore,
+            nextCursor:
+              hasMore && last
+                ? encodePurchaseOrderCursor(key.value, scope, {
+                    createdAt: last.created_at,
+                    id: last.id,
+                  })
+                : null,
+          },
+        } satisfies components['schemas']['PurchaseOrderListResponse']['data'];
+      });
   }
 
   async createPurchaseOrder(

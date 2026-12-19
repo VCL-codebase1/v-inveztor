@@ -4065,6 +4065,231 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  describe('Sprint 5 listPurchaseOrders', () => {
+    const path = '/api/v1/purchase-orders';
+    let listingApp: INestApplication;
+
+    beforeEach(async () => {
+      listingApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await listingApp?.close();
+    });
+
+    const list = (accessToken: string) =>
+      auth(request(listingApp.getHttpServer()).get(path), accessToken);
+
+    async function seedOrder(
+      organizationId: string,
+      status = 'draft',
+      createdAt = '2026-01-02T03:04:05.123456Z',
+      id = randomUUID(),
+    ) {
+      await database.query(
+        `INSERT INTO public.purchase_orders
+          (id, organization_id, purchase_order_number, purchase_order_number_normalized,
+           supplier_name, buyer_name, issue_date, expected_delivery_date, order_value, currency,
+           status, description, created_at)
+         VALUES ($1::uuid, $2, $1::uuid::text, $1::uuid::text, 'Supplier', 'Buyer', '2026-01-01', NULL,
+                 '9007199254740993.0123', 'NGN', $3, NULL, $4)`,
+        [id, organizationId, status, createdAt],
+      );
+      return id;
+    }
+
+    test('lists the approved roles across active vendor tenants and excludes other organizations', async () => {
+      const owner = await registerAndLogin('s5-po-list-owner');
+      const otherOwner = await registerAndLogin('s5-po-list-other');
+      const org = await seedOrg(owner.user.id);
+      const secondOrg = await seedOrg(owner.user.id);
+      const foreignOrg = await seedOrg(otherOwner.user.id);
+      const inactiveOrg = await seedOrg(owner.user.id);
+      const investorOrg = await seedOrg(owner.user.id, 'investor');
+      const suspendedMembershipOrg = await seedOrg(otherOwner.user.id);
+      await seedOrgMember(suspendedMembershipOrg, owner.user.id, 'finance');
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [suspendedMembershipOrg, owner.user.id],
+      );
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactiveOrg,
+      ]);
+      const visible = await Promise.all([seedOrder(org), seedOrder(secondOrg, 'approved')]);
+      for (const excluded of [foreignOrg, inactiveOrg, investorOrg, suspendedMembershipOrg]) {
+        await seedOrder(excluded);
+      }
+      for (const role of ['owner', 'admin', 'finance', 'member', 'viewer']) {
+        const caller = role === 'owner' ? owner : await registerAndLogin(`s5-po-list-${role}`);
+        if (role !== 'owner') {
+          await seedOrgMember(org, caller.user.id, role);
+          await seedOrgMember(secondOrg, caller.user.id, role);
+        }
+        const requestId = randomUUID();
+        const result = await list(caller.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse('listPurchaseOrders', result);
+        expect(result.body.meta.requestId).toBe(requestId);
+        expect(result.body.data.purchaseOrders.map(({ id }: { id: string }) => id).sort()).toEqual(
+          [...visible].sort(),
+        );
+        expect(result.body.data.purchaseOrders[0]).toMatchObject({
+          issueDate: '2026-01-01',
+          orderValue: '9007199254740993.0123',
+          expectedDeliveryDate: null,
+          currency: 'NGN',
+        });
+        expect(result.body.data.page).toEqual({ hasMore: false, nextCursor: null });
+      }
+      const empty = await list(owner.accessToken).query({ status: 'cancelled' }).expect(200);
+      expectContractResponse('listPurchaseOrders', empty);
+      expect(empty.body.data).toEqual({
+        purchaseOrders: [],
+        page: { hasMore: false, nextCursor: null },
+      });
+    });
+
+    test('rejects missing and invalid credentials and a caller without vendor access', async () => {
+      const unauthenticated = await request(listingApp.getHttpServer())
+        .get(path)
+        .expect('WWW-Authenticate', 'Bearer')
+        .expect(401);
+      const invalid = await list(token()).expect('WWW-Authenticate', 'Bearer').expect(401);
+      const actor = await registerAndLogin('s5-po-list-no-membership');
+      const noMembership = await list(actor.accessToken).expect(403);
+      await seedOrg(actor.user.id, 'investor');
+      const investorOnly = await list(actor.accessToken).expect(403);
+      for (const response of [unauthenticated, invalid, noMembership, investorOnly]) {
+        expectContractResponse('listPurchaseOrders', response);
+      }
+    });
+
+    test('uses timestamp and ID ordering, binds the cursor, and rechecks membership', async () => {
+      const owner = await registerAndLogin('s5-po-list-pagination');
+      const another = await registerAndLogin('s5-po-list-pagination-other');
+      const org = await seedOrg(owner.user.id);
+      const otherOrg = await seedOrg(another.user.id);
+      await seedOrgMember(org, another.user.id, 'viewer');
+      await seedOrgMember(otherOrg, owner.user.id, 'viewer');
+      const now = '2026-01-02T03:04:05.123457Z';
+      const newer = await seedOrder(org, 'draft', now);
+      const atTie = await Promise.all([seedOrder(org, 'draft'), seedOrder(otherOrg, 'draft')]);
+      const older = await seedOrder(otherOrg, 'draft', '2026-01-01T03:04:05.123456Z');
+      const tiedOrder = [...atTie].sort().reverse();
+      const first = await list(owner.accessToken).query({ status: 'draft', limit: 1 }).expect(200);
+      const cursor = first.body.data.page.nextCursor as string;
+      expectContractResponse('listPurchaseOrders', first);
+      expect(first.body.data.page.hasMore).toBe(true);
+      expect(first.body.data.purchaseOrders.map(({ id }: { id: string }) => id)).toEqual([newer]);
+
+      const second = await list(owner.accessToken)
+        .query({ status: 'draft', cursor, limit: 1 })
+        .expect(200);
+      expectContractResponse('listPurchaseOrders', second);
+      expect(second.body.data.purchaseOrders.map(({ id }: { id: string }) => id)).toEqual([
+        tiedOrder[0],
+      ]);
+      const tail = await list(owner.accessToken)
+        .query({ status: 'draft', cursor: second.body.data.page.nextCursor, limit: 3 })
+        .expect(200);
+      expectContractResponse('listPurchaseOrders', tail);
+      expect(tail.body.data.purchaseOrders.map(({ id }: { id: string }) => id)).toEqual([
+        tiedOrder[1],
+        older,
+      ]);
+      expect(tail.body.data.page).toEqual({ nextCursor: null, hasMore: false });
+
+      const otherCaller = await list(another.accessToken)
+        .query({ status: 'draft', cursor })
+        .expect(400);
+      const otherFilter = await list(owner.accessToken)
+        .query({ status: 'approved', cursor })
+        .expect(400);
+      const tampered = await list(owner.accessToken)
+        .query({ status: 'draft', cursor: (cursor[0] === 'A' ? 'B' : 'A') + cursor.slice(1) })
+        .expect(400);
+      for (const failure of [otherCaller, otherFilter, tampered])
+        expectContractResponse('listPurchaseOrders', failure);
+
+      const refreshed = await seedSession(owner.user.id);
+      const continued = await list(refreshed.accessToken)
+        .query({ status: 'draft', cursor })
+        .expect(200);
+      expectContractResponse('listPurchaseOrders', continued);
+      expect(continued.body.data.purchaseOrders).toHaveLength(3);
+
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [otherOrg, owner.user.id],
+      );
+      const revoked = await list(owner.accessToken).query({ status: 'draft', cursor }).expect(200);
+      expectContractResponse('listPurchaseOrders', revoked);
+      expect(
+        revoked.body.data.purchaseOrders.map(
+          ({ organizationId }: { organizationId: string }) => organizationId,
+        ),
+      ).toEqual([org]);
+    });
+
+    test('validates query parameters and caps page sizes', async () => {
+      const caller = await registerAndLogin('s5-po-list-limits');
+      const org = await seedOrg(caller.user.id);
+      await database.query(
+        `INSERT INTO public.purchase_orders
+          (id, organization_id, purchase_order_number, purchase_order_number_normalized,
+           supplier_name, buyer_name, issue_date, order_value, currency, status, created_at)
+         SELECT gen_random_uuid(), $1, number::text, number::text, 'Supplier', 'Buyer',
+                DATE '2026-01-01', 1, 'NGN', 'draft', TIMESTAMPTZ '2026-01-02T00:00:00Z'
+         FROM generate_series(1, 101) AS number`,
+        [org],
+      );
+      const standard = await list(caller.accessToken).expect(200);
+      const maximum = await list(caller.accessToken).query({ limit: 100 }).expect(200);
+      expectContractResponse('listPurchaseOrders', standard);
+      expectContractResponse('listPurchaseOrders', maximum);
+      expect(standard.body.data.purchaseOrders).toHaveLength(20);
+      expect(maximum.body.data.purchaseOrders).toHaveLength(100);
+      expect(maximum.body.data.page.hasMore).toBe(true);
+      for (const query of [
+        'limit=0',
+        'limit=101',
+        'limit=1.5',
+        'limit=1&limit=2',
+        'status=Draft',
+        'status=constructor',
+        'status=draft&status=approved',
+        'cursor=',
+        'cursor=not-a-cursor',
+        'organizationId=anything',
+      ]) {
+        const invalid = await list(caller.accessToken).query(query).expect(400);
+        expectContractResponse('listPurchaseOrders', invalid);
+      }
+    });
+
+    test('returns the approved internal error envelope on storage failure', async () => {
+      const caller = await registerAndLogin('s5-po-list-storage');
+      const failure = jest
+        .spyOn(listingApp.get(DatabaseService), 'listPurchaseOrders')
+        .mockRejectedValueOnce(new Error('hidden storage error'));
+      try {
+        expectContractResponse('listPurchaseOrders', await list(caller.accessToken).expect(500));
+      } finally {
+        failure.mockRestore();
+      }
+    });
+
+    test('applies the access-session rate guard', async () => {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await request(listingApp.getHttpServer()).get(path).expect(401);
+      }
+      const blocked = await request(listingApp.getHttpServer()).get(path).expect(429);
+      expectContractResponse('listPurchaseOrders', blocked);
+    });
+  });
+
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
 
