@@ -1,6 +1,6 @@
 # 010. Approved S5 reservation ledger and hold lifecycle
 
-- **Status** — Approved by the contract owner. The funding provider and the event that makes funds eligible for ledger credit are pending. Implementation and staging promotion remain on hold.
+- **Status** — Approved by the contract owner. The validation provider and confirmation rule are recorded in [Decision 011](011-s5-monnify-funding-confirmation.md). Live funding approval remains pending. Implementation and staging promotion remain on hold.
 - **Sprint and operation** — S5, reservation prerequisite for `acceptBid`.
 - **Contract impact** — Internal ledger and hold rules. [Decision 009](009-s5-accept-bid-rules.md) governs the existing operation. Public financial account and ledger operations remain scheduled for Sprint 7.
 
@@ -8,7 +8,7 @@
 
 The internal PostgreSQL ledger is the source of truth for allocatable investor cash. Use one active `investor_cash` account per investor organization and currency. Available funds equal the posted cash balance minus active holds. All calculations use exact decimal amounts in the account currency. Pending deposits are excluded.
 
-Post a funding credit only from a confirmed record from the approved bank or payment provider. Use a unique external funding reference so a repeat confirmation creates one credit. Selection of the provider and the exact confirmation event are separate approval dependencies. Real funding credits remain blocked until both are approved.
+Post a funding credit only from a confirmed record from the approved bank or payment provider. Use a unique external funding reference so a repeat confirmation creates one credit. Decision 011 defines the reconciled settlement evidence required for a credit. Real funding credits remain blocked until live funding is approved.
 
 ## Place a hold
 
