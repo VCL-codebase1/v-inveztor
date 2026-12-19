@@ -2191,6 +2191,32 @@ export class DatabaseService implements OnApplicationShutdown {
     return toPurchaseOrder(order);
   }
 
+  private async lockDraftPurchaseOrder(
+    tx: Transaction<ApiDatabase>,
+    accessDigest: string,
+    purchaseOrderId: string,
+  ) {
+    const session = await this.lockAccessSession(tx, accessDigest);
+    if (!session) return 'unauthorized' as const;
+    const { user } = session;
+    if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
+
+    const order = await this.purchaseOrderForMember(tx, user.id, purchaseOrderId)
+      .forUpdate('purchase_order')
+      .forShare(['org', 'membership'])
+      .executeTakeFirst();
+    if (!order) return 'not_found' as const;
+    if (
+      order.organization_type !== 'vendor' ||
+      order.organization_status !== 'active' ||
+      !purchaseOrderWriteRoles.some((role) => role === order.role)
+    ) {
+      return 'forbidden' as const;
+    }
+    if (order.status !== 'draft') return 'conflict' as const;
+    return { order, ...session };
+  }
+
   async updatePurchaseOrder(
     authorization: string,
     purchaseOrderId: string,
@@ -2200,24 +2226,9 @@ export class DatabaseService implements OnApplicationShutdown {
     const accessDigest = accessTokenDigest(authorization);
     if (!accessDigest) return 'unauthorized' as const;
     return this.db.transaction().execute(async (tx) => {
-      const session = await this.lockAccessSession(tx, accessDigest);
-      if (!session) return 'unauthorized' as const;
-      const { user, now } = session;
-      if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
-
-      const order = await this.purchaseOrderForMember(tx, user.id, purchaseOrderId)
-        .forUpdate('purchase_order')
-        .forShare(['org', 'membership'])
-        .executeTakeFirst();
-      if (!order) return 'not_found' as const;
-      if (
-        order.organization_type !== 'vendor' ||
-        order.organization_status !== 'active' ||
-        !purchaseOrderWriteRoles.some((role) => role === order.role)
-      ) {
-        return 'forbidden' as const;
-      }
-      if (order.status !== 'draft') return 'conflict' as const;
+      const access = await this.lockDraftPurchaseOrder(tx, accessDigest, purchaseOrderId);
+      if (typeof access === 'string') return access;
+      const { order, user, now } = access;
       if (
         input.expectedDeliveryDate !== undefined &&
         input.expectedDeliveryDate < order.issue_date
@@ -2250,6 +2261,49 @@ export class DatabaseService implements OnApplicationShutdown {
         .execute();
 
       return toPurchaseOrder(updated);
+    });
+  }
+
+  async submitPurchaseOrder(authorization: string, purchaseOrderId: string, requestId: string) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.lockDraftPurchaseOrder(tx, accessDigest, purchaseOrderId);
+      if (typeof access === 'string') return access;
+      const { order, user, now } = access;
+
+      if (
+        !order.purchase_order_number.trim() ||
+        !order.supplier_name.trim() ||
+        !order.buyer_name.trim() ||
+        !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(order.issue_date) ||
+        !/^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$/.test(order.order_value) ||
+        /^0(?:\.0+)?$/.test(order.order_value) ||
+        !/^[A-Z]{3}$/.test(order.currency)
+      ) {
+        return 'unprocessable' as const;
+      }
+
+      const submitted = await tx
+        .updateTable('purchase_orders as purchase_order')
+        .set({ status: 'submitted' })
+        .where('id', '=', order.id)
+        .returning(purchaseOrderColumns)
+        .executeTakeFirstOrThrow();
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'purchase_order.submitted',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+
+      return toPurchaseOrder(submitted);
     });
   }
 
