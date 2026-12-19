@@ -31,13 +31,8 @@ import {
 
 type CreatePurchaseOrderRequest = components['schemas']['CreatePurchaseOrderRequest'];
 type UpdatePurchaseOrderRequest = components['schemas']['UpdatePurchaseOrderRequest'];
-type PurchaseOrderMutationResult =
-  | components['schemas']['PurchaseOrder']
-  | 'unauthorized'
-  | 'forbidden'
-  | 'not_found'
-  | 'conflict'
-  | 'unprocessable';
+type PurchaseOrderMutationError =
+  'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'unprocessable';
 
 type PurchaseOrderStatus = components['schemas']['PurchaseOrder']['status'];
 
@@ -179,6 +174,32 @@ function parsePurchaseOrderPatch(body: unknown): UpdatePurchaseOrderRequest {
   };
 }
 
+type AttachDocumentRequest = components['schemas']['AttachDocumentRequest'];
+const attachmentTypes = {
+  invoice: true,
+  purchase_order: true,
+  delivery_note: true,
+  contract: true,
+  other: true,
+} satisfies Record<AttachDocumentRequest['documentType'], true>;
+
+function parseAttachment(body: unknown): AttachDocumentRequest {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new BadRequestException();
+  }
+  const { documentId, documentType } = body as Record<string, unknown>;
+  if (
+    Object.keys(body).some((field) => field !== 'documentId' && field !== 'documentType') ||
+    typeof documentId !== 'string' ||
+    !isUUID(documentId) ||
+    typeof documentType !== 'string' ||
+    !Object.hasOwn(attachmentTypes, documentType)
+  ) {
+    throw new BadRequestException();
+  }
+  return { documentId, documentType: documentType as AttachDocumentRequest['documentType'] };
+}
+
 @Controller('purchase-orders')
 @UseGuards(AccessSessionRateGuard)
 export class PurchaseOrdersController {
@@ -235,6 +256,27 @@ export class PurchaseOrdersController {
     return this.mutationResponse(result, response, requestId);
   }
 
+  @Post(':purchaseOrderId/documents')
+  async attachDocument(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('purchaseOrderId') purchaseOrderId: string,
+    @Body() body: unknown,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['DocumentReferenceResponse']> {
+    const authorization = this.requireAuthorization(request, response);
+    if (!isUUID(purchaseOrderId) || !request.is('application/json')) {
+      throw new BadRequestException();
+    }
+    const result = await this.db.attachPurchaseOrderDocument(
+      authorization,
+      purchaseOrderId,
+      parseAttachment(body),
+      requestId,
+    );
+    return this.mutationResponse(result, response, requestId);
+  }
+
   @Post(':purchaseOrderId/submit')
   @HttpCode(202)
   async submit(
@@ -283,11 +325,11 @@ export class PurchaseOrdersController {
     return authorization;
   }
 
-  private mutationResponse(
-    result: PurchaseOrderMutationResult,
+  private mutationResponse<T extends object>(
+    result: T | PurchaseOrderMutationError,
     response: Response,
     requestId: string,
-  ): components['schemas']['PurchaseOrderResponse'] {
+  ) {
     if (result === 'unauthorized') {
       response.setHeader('WWW-Authenticate', 'Bearer');
       throw new UnauthorizedException();
@@ -301,6 +343,6 @@ export class PurchaseOrdersController {
       success: true,
       data: result,
       meta: { requestId },
-    } satisfies components['schemas']['PurchaseOrderResponse'];
+    } as const;
   }
 }

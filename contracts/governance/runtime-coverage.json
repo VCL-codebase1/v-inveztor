@@ -1,4 +1,5 @@
 {
+  "attachPurchaseOrderDocument": [201, 400, 401, 403, 404, 409, 422, 429, 500],
   "attachInvoiceDocument": [
     201,
     400,

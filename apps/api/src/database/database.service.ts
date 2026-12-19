@@ -206,6 +206,12 @@ interface ApiDatabase {
     description: string | null;
     created_at: Date;
   };
+  purchase_order_documents: {
+    purchase_order_id: string;
+    document_id: string;
+    document_type: components['schemas']['AttachDocumentRequest']['documentType'];
+    attached_at: Date;
+  };
   invoice_documents: {
     invoice_id: string;
     document_id: string;
@@ -2261,6 +2267,72 @@ export class DatabaseService implements OnApplicationShutdown {
         .execute();
 
       return toPurchaseOrder(updated);
+    });
+  }
+
+  async attachPurchaseOrderDocument(
+    authorization: string,
+    purchaseOrderId: string,
+    input: components['schemas']['AttachDocumentRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.lockDraftPurchaseOrder(tx, accessDigest, purchaseOrderId);
+      if (typeof access === 'string') return access;
+      const { order, user, now } = access;
+
+      const document = await tx
+        .selectFrom('verification_documents')
+        .select(['id', 'file_name', 'content_type', 'status', 'created_at'])
+        .where('id', '=', input.documentId)
+        .where(({ and, or, eb }) =>
+          or([
+            and([
+              eb('subject_type', '=', 'organization'),
+              eb('subject_id', '=', order.organization_id),
+            ]),
+            and([
+              eb('subject_type', '=', 'user'),
+              eb('subject_id', '=', user.id),
+              eb('owner_user_id', '=', user.id),
+            ]),
+          ]),
+        )
+        .forShare()
+        .executeTakeFirst();
+      if (!document) return 'not_found' as const;
+      if (document.status !== 'available') return 'unprocessable' as const;
+
+      const inserted = await tx
+        .insertInto('purchase_order_documents')
+        .values({
+          purchase_order_id: order.id,
+          document_id: document.id,
+          document_type: input.documentType,
+          attached_at: now,
+        })
+        .onConflict((conflict) =>
+          conflict.columns(['purchase_order_id', 'document_id']).doNothing(),
+        )
+        .returning('document_id')
+        .executeTakeFirst();
+      if (!inserted) return 'conflict' as const;
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'purchase_order.document_attached',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+
+      return this.toDocumentReference({ ...document, document_type: input.documentType });
     });
   }
 
