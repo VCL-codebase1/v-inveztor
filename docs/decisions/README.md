@@ -33,3 +33,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [011. S5 Monnify validation and funding confirmation](011-s5-monnify-funding-confirmation.md) — approves Monnify for validation and requires reconciled settlement before ledger credit. Live funding approval is pending.
 - [012. S5 purchase order creation rules](012-s5-create-purchase-order-rules.md) — defines tenant permissions, duplicate handling, and value and date validation for `createPurchaseOrder`.
 - [013. S5 purchase order listing rules](013-s5-list-purchase-orders-rules.md) — defines tenant visibility, filtering, and pagination for `listPurchaseOrders`.
+- [014. S5 purchase order detail rules](014-s5-get-purchase-order-rules.md) — defines read permissions and the tenant-safe `403` and `404` cases for `getPurchaseOrder`.
