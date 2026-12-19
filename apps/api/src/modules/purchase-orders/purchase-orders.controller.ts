@@ -8,6 +8,7 @@ import {
   Headers,
   NotFoundException,
   Param,
+  Patch,
   Post,
   Query,
   Req,
@@ -28,6 +29,14 @@ import {
 } from '../authentication/access-session.guard';
 
 type CreatePurchaseOrderRequest = components['schemas']['CreatePurchaseOrderRequest'];
+type UpdatePurchaseOrderRequest = components['schemas']['UpdatePurchaseOrderRequest'];
+type PurchaseOrderMutationResult =
+  | components['schemas']['PurchaseOrder']
+  | 'unauthorized'
+  | 'forbidden'
+  | 'not_found'
+  | 'conflict'
+  | 'unprocessable';
 
 type PurchaseOrderStatus = components['schemas']['PurchaseOrder']['status'];
 
@@ -137,6 +146,38 @@ function parsePurchaseOrder(body: unknown): CreatePurchaseOrderRequest {
   };
 }
 
+function parsePurchaseOrderPatch(body: unknown): UpdatePurchaseOrderRequest {
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) {
+    throw new BadRequestException();
+  }
+  const patch = body as Record<string, unknown>;
+  const keys = Object.keys(patch);
+  if (
+    keys.length === 0 ||
+    keys.some(
+      (key) => !['supplierName', 'buyerName', 'expectedDeliveryDate', 'description'].includes(key),
+    )
+  ) {
+    throw new BadRequestException();
+  }
+
+  const { supplierName, buyerName, expectedDeliveryDate, description } = patch;
+  if (
+    (supplierName !== undefined && typeof supplierName !== 'string') ||
+    (buyerName !== undefined && typeof buyerName !== 'string') ||
+    (description !== undefined && typeof description !== 'string')
+  ) {
+    throw new BadRequestException();
+  }
+  return {
+    supplierName,
+    buyerName,
+    expectedDeliveryDate:
+      expectedDeliveryDate === undefined ? undefined : parseDate(expectedDeliveryDate),
+    description,
+  };
+}
+
 @Controller('purchase-orders')
 @UseGuards(AccessSessionRateGuard)
 export class PurchaseOrdersController {
@@ -172,6 +213,27 @@ export class PurchaseOrdersController {
     return { success: true, data: result, meta: { requestId } };
   }
 
+  @Patch(':purchaseOrderId')
+  async update(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('purchaseOrderId') purchaseOrderId: string,
+    @Body() body: unknown,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['PurchaseOrderResponse']> {
+    const authorization = this.requireAuthorization(request, response);
+    if (!isUUID(purchaseOrderId) || !request.is('application/json')) {
+      throw new BadRequestException();
+    }
+    const result = await this.db.updatePurchaseOrder(
+      authorization,
+      purchaseOrderId,
+      parsePurchaseOrderPatch(body),
+      requestId,
+    );
+    return this.mutationResponse(result, response, requestId);
+  }
+
   @Post()
   async create(
     @Req() request: Request,
@@ -179,11 +241,7 @@ export class PurchaseOrdersController {
     @Body() body: unknown,
     @Headers('x-request-id') requestId: string,
   ) {
-    const authorization = request.get('Authorization');
-    if (!authorization) {
-      response.setHeader('WWW-Authenticate', 'Bearer');
-      throw new UnauthorizedException();
-    }
+    const authorization = this.requireAuthorization(request, response);
     if (!request.is('application/json')) throw new BadRequestException();
 
     const result = await this.db.createPurchaseOrder(
@@ -191,6 +249,23 @@ export class PurchaseOrdersController {
       parsePurchaseOrder(body),
       requestId,
     );
+    return this.mutationResponse(result, response, requestId);
+  }
+
+  private requireAuthorization(request: Request, response: Response) {
+    const authorization = request.get('Authorization');
+    if (!authorization) {
+      response.setHeader('WWW-Authenticate', 'Bearer');
+      throw new UnauthorizedException();
+    }
+    return authorization;
+  }
+
+  private mutationResponse(
+    result: PurchaseOrderMutationResult,
+    response: Response,
+    requestId: string,
+  ): components['schemas']['PurchaseOrderResponse'] {
     if (result === 'unauthorized') {
       response.setHeader('WWW-Authenticate', 'Bearer');
       throw new UnauthorizedException();

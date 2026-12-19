@@ -275,6 +275,7 @@ const invoiceColumns = [
   'updated_at',
 ] as const;
 
+const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 const purchaseOrderColumns = [
   'purchase_order.id',
@@ -2153,8 +2154,12 @@ export class DatabaseService implements OnApplicationShutdown {
       });
   }
 
-  async getPurchaseOrder(userId: string, purchaseOrderId: string) {
-    const order = await this.db
+  private purchaseOrderForMember(
+    connection: Kysely<ApiDatabase>,
+    userId: string,
+    purchaseOrderId: string,
+  ) {
+    return connection
       .selectFrom('purchase_orders as purchase_order')
       .innerJoin('organizations as org', 'org.id', 'purchase_order.organization_id')
       .innerJoin('organization_members as membership', 'membership.organization_id', 'org.id')
@@ -2166,9 +2171,15 @@ export class DatabaseService implements OnApplicationShutdown {
       ])
       .where('purchase_order.id', '=', purchaseOrderId)
       .where('membership.user_id', '=', userId)
-      .where('membership.status', '=', 'active')
-      .executeTakeFirst();
+      .where('membership.status', '=', 'active');
+  }
 
+  async getPurchaseOrder(userId: string, purchaseOrderId: string) {
+    const order = await this.purchaseOrderForMember(
+      this.db,
+      userId,
+      purchaseOrderId,
+    ).executeTakeFirst();
     if (!order) return 'not_found' as const;
     if (
       order.organization_type !== 'vendor' ||
@@ -2178,6 +2189,68 @@ export class DatabaseService implements OnApplicationShutdown {
       return 'forbidden' as const;
     }
     return toPurchaseOrder(order);
+  }
+
+  async updatePurchaseOrder(
+    authorization: string,
+    purchaseOrderId: string,
+    input: components['schemas']['UpdatePurchaseOrderRequest'],
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+    return this.db.transaction().execute(async (tx) => {
+      const session = await this.lockAccessSession(tx, accessDigest);
+      if (!session) return 'unauthorized' as const;
+      const { user, now } = session;
+      if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
+
+      const order = await this.purchaseOrderForMember(tx, user.id, purchaseOrderId)
+        .forUpdate('purchase_order')
+        .forShare(['org', 'membership'])
+        .executeTakeFirst();
+      if (!order) return 'not_found' as const;
+      if (
+        order.organization_type !== 'vendor' ||
+        order.organization_status !== 'active' ||
+        !purchaseOrderWriteRoles.some((role) => role === order.role)
+      ) {
+        return 'forbidden' as const;
+      }
+      if (order.status !== 'draft') return 'conflict' as const;
+      if (
+        input.expectedDeliveryDate !== undefined &&
+        input.expectedDeliveryDate < order.issue_date
+      ) {
+        return 'unprocessable' as const;
+      }
+
+      const updated = await tx
+        .updateTable('purchase_orders as purchase_order')
+        .set({
+          supplier_name: input.supplierName,
+          buyer_name: input.buyerName,
+          expected_delivery_date: input.expectedDeliveryDate,
+          description: input.description,
+        })
+        .where('id', '=', order.id)
+        .returning(purchaseOrderColumns)
+        .executeTakeFirstOrThrow();
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'purchase_order.updated',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+
+      return toPurchaseOrder(updated);
+    });
   }
 
   async createPurchaseOrder(
@@ -2190,7 +2263,7 @@ export class DatabaseService implements OnApplicationShutdown {
         tx,
         authorization,
         input.organizationId,
-        ['owner', 'admin', 'finance'],
+        [...purchaseOrderWriteRoles],
         true,
       );
       if (access.error) return access.error;
