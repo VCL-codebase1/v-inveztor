@@ -91,6 +91,12 @@ afterAll(async () => {
       const selectOrgs =
         '(SELECT organization_id FROM public.organization_members WHERE user_id IN ' +
         `${selectUsers})`;
+      await database.query(
+        `DELETE FROM public.purchase_order_documents WHERE purchase_order_id IN (
+          SELECT id FROM public.purchase_orders WHERE organization_id IN ${selectOrgs}
+        )`,
+        [registrationEmails],
+      );
       const submissionSubjects =
         `(subject_type = 'user' AND subject_id IN ${selectUsers}) OR ` +
         `(subject_type = 'organization' AND subject_id IN ${selectOrgs})`;
@@ -4976,6 +4982,281 @@ describe('Invoice, bid, and purchase order workflows', () => {
       expectContractResponse(
         'submitPurchaseOrder',
         await request(submitApp.getHttpServer()).post(path(id)).expect(429),
+      );
+    });
+  });
+
+  describe('Sprint 5 attachPurchaseOrderDocument', () => {
+    let attachmentApp: INestApplication;
+    const path = (id: string) => `/api/v1/purchase-orders/${id}/documents`;
+    const attach = (id: string, accessToken: string) =>
+      auth(request(attachmentApp.getHttpServer()).post(path(id)), accessToken);
+    const payload = (documentId: string, documentType = 'purchase_order') => ({
+      documentId,
+      documentType,
+    });
+
+    beforeEach(async () => {
+      attachmentApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await attachmentApp?.close();
+    });
+
+    async function fixture(type = 'vendor') {
+      const owner = await registerAndLogin('s5-po-attach-owner');
+      const org = await seedOrg(owner.user.id, type);
+      const id = await seedOrder(org);
+      const document = await seedDocument(owner.user.id, 'organization', org);
+      return { owner, org, id, document };
+    }
+
+    const links = (id: string) =>
+      database.query(
+        'SELECT document_id, document_type FROM public.purchase_order_documents WHERE purchase_order_id = $1 ORDER BY document_id',
+        [id],
+      );
+
+    const audits = (ids: string[]) =>
+      database.query(
+        'SELECT request_id, actor_user_id, result FROM public.identity_audit_events WHERE request_id = ANY($1) AND action = $2',
+        [ids, 'purchase_order.document_attached'],
+      );
+
+    test('links eligible organization and personal documents for the approved roles', async () => {
+      const { owner, org, id, document } = await fixture();
+      const admin = await registerAndLogin('s5-po-attach-admin');
+      const finance = await registerAndLogin('s5-po-attach-finance');
+      await seedOrgMember(org, admin.user.id, 'admin');
+      await seedOrgMember(org, finance.user.id, 'finance');
+      const personal = await seedDocument(admin.user.id, 'user', admin.user.id);
+      const supporting = await seedDocument(owner.user.id, 'organization', org);
+      const expectedLinks = [];
+
+      for (const [actor, documentId, documentType] of [
+        [owner, document, 'purchase_order'],
+        [admin, personal, 'contract'],
+        [finance, supporting, 'delivery_note'],
+      ] as const) {
+        const requestId = randomUUID();
+        const result = await attach(id, actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload(documentId, documentType))
+          .expect('X-Request-Id', requestId)
+          .expect(201);
+        expectContractResponse('attachPurchaseOrderDocument', result);
+        expect(result.body.meta.requestId).toBe(requestId);
+        expect(result.body.data).toEqual({
+          id: documentId,
+          documentType,
+          fileName: 'invoice.pdf',
+          contentType: 'application/pdf',
+          status: 'available',
+          createdAt: expect.any(String),
+        });
+        expectedLinks.push({ document_id: documentId, document_type: documentType });
+        expect((await audits([requestId])).rows).toEqual([
+          { request_id: requestId, actor_user_id: actor.user.id, result: 'success' },
+        ]);
+      }
+
+      expect((await links(id)).rows).toEqual(
+        expectedLinks.sort((left, right) => left.document_id.localeCompare(right.document_id)),
+      );
+    });
+
+    test('conceals inaccessible orders and documents and enforces role and vendor eligibility', async () => {
+      const { owner, org, id, document } = await fixture();
+      const outsider = await registerAndLogin('s5-po-attach-outsider');
+      const viewer = await registerAndLogin('s5-po-attach-viewer');
+      const suspended = await registerAndLogin('s5-po-attach-suspended');
+      await seedOrgMember(org, viewer.user.id, 'viewer');
+      await seedOrgMember(org, suspended.user.id, 'finance');
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [org, suspended.user.id],
+      );
+      const otherOrg = await seedOrg(owner.user.id);
+      const foreign = await seedDocument(owner.user.id, 'organization', otherOrg);
+      const foreignPersonal = await seedDocument(outsider.user.id, 'user', outsider.user.id);
+      const inactive = await fixture();
+      const investor = await fixture('investor');
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactive.org,
+      ]);
+
+      const cases = [
+        [randomUUID(), owner.accessToken, document, 404],
+        [id, outsider.accessToken, document, 404],
+        [id, suspended.accessToken, document, 404],
+        [id, viewer.accessToken, document, 403],
+        [inactive.id, inactive.owner.accessToken, inactive.document, 403],
+        [investor.id, investor.owner.accessToken, investor.document, 403],
+        [id, owner.accessToken, randomUUID(), 404],
+        [id, owner.accessToken, foreign, 404],
+        [id, owner.accessToken, foreignPersonal, 404],
+      ] as const;
+      const requestIds: string[] = [];
+      const concealed: unknown[] = [];
+      for (const [orderId, accessToken, docId, status] of cases) {
+        const requestId = randomUUID();
+        requestIds.push(requestId);
+        const result = await attach(orderId, accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload(docId))
+          .expect(status);
+        expectContractResponse('attachPurchaseOrderDocument', result);
+        if (status === 404) concealed.push(result.body.error);
+      }
+      expect(concealed).toEqual(Array.from({ length: 6 }, () => concealed[0]));
+      expect((await audits(requestIds)).rows).toEqual([]);
+      for (const orderId of [id, inactive.id, investor.id]) {
+        expect((await links(orderId)).rows).toEqual([]);
+      }
+    });
+
+    test('validates bearer and request data and rejects unavailable documents and non-draft orders', async () => {
+      const { owner, org, id, document } = await fixture();
+      const missing = await request(attachmentApp.getHttpServer())
+        .post(path(id))
+        .send(payload(document))
+        .expect('WWW-Authenticate', 'Bearer')
+        .expect(401);
+      const invalid = await attach(id, token())
+        .send(payload(document))
+        .expect('WWW-Authenticate', 'Bearer')
+        .expect(401);
+      for (const response of [missing, invalid]) {
+        expectContractResponse('attachPurchaseOrderDocument', response);
+      }
+      for (const [order, body] of [
+        ['invalid-id', payload(document)],
+        [id, {}],
+        [id, payload('invalid-id')],
+        [id, payload(document, 'constructor')],
+        [id, { ...payload(document), unexpected: true }],
+      ] as const) {
+        expectContractResponse(
+          'attachPurchaseOrderDocument',
+          await attach(order, owner.accessToken).send(body).expect(400),
+        );
+      }
+      await database.query(
+        "UPDATE public.verification_documents SET status = 'scanning' WHERE id = $1",
+        [document],
+      );
+      expectContractResponse(
+        'attachPurchaseOrderDocument',
+        await attach(id, owner.accessToken).send(payload(document)).expect(422),
+      );
+      const submitted = await seedOrder(org, 'submitted');
+      expectContractResponse(
+        'attachPurchaseOrderDocument',
+        await attach(submitted, owner.accessToken).send(payload(document)).expect(409),
+      );
+      expect((await links(id)).rows).toEqual([]);
+      expect((await links(submitted)).rows).toEqual([]);
+    });
+
+    test('writes one link and audit event when authorized requests race for the same document', async () => {
+      const { owner, org, id, document } = await fixture();
+      const finance = await registerAndLogin('s5-po-attach-race');
+      await seedOrgMember(org, finance.user.id, 'finance');
+      const firstId = randomUUID();
+      const secondId = randomUUID();
+      const result = await Promise.all([
+        attach(id, owner.accessToken).set('X-Request-Id', firstId).send(payload(document)),
+        attach(id, finance.accessToken).set('X-Request-Id', secondId).send(payload(document)),
+      ]);
+      expect(result.map(({ status }) => status).sort()).toEqual([201, 409]);
+      for (const response of result)
+        expectContractResponse('attachPurchaseOrderDocument', response);
+      expect((await links(id)).rows).toEqual([
+        { document_id: document, document_type: 'purchase_order' },
+      ]);
+      const [requestId, actor] =
+        result[0]?.status === 201 ? ([firstId, owner] as const) : ([secondId, finance] as const);
+      expect((await audits([firstId, secondId])).rows).toEqual([
+        { request_id: requestId, actor_user_id: actor.user.id, result: 'success' },
+      ]);
+    });
+
+    test('rejects an attachment that waits behind a committed submission', async () => {
+      const { owner, id, document } = await fixture();
+      const writer = await database.connect();
+      const requestId = randomUUID();
+      try {
+        await writer.query('BEGIN');
+        const pid = (await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid')).rows[0]!
+          .pid;
+        await writer.query("UPDATE public.purchase_orders SET status = 'submitted' WHERE id = $1", [
+          id,
+        ]);
+        const pending = attach(id, owner.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload(document))
+          .then((response) => response);
+        let waited = false;
+        for (let attempt = 0; attempt < 75; attempt++) {
+          const result = await database.query(
+            'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+            [pid],
+          );
+          if (result.rows.length > 0) {
+            waited = true;
+            break;
+          }
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+
+        await writer.query('COMMIT');
+        const result = await pending;
+        expect(waited).toBe(true);
+        expect(result.status).toBe(409);
+        expectContractResponse('attachPurchaseOrderDocument', result);
+        expect((await links(id)).rows).toEqual([]);
+        expect((await audits([requestId])).rows).toEqual([]);
+      } finally {
+        await writer.query('ROLLBACK');
+        writer.release();
+      }
+    });
+
+    test('rolls back the link if the audit insert fails', async () => {
+      const { owner, id, document } = await fixture();
+      const requestId = 's5-po-attach-audit-rollback';
+      await database.query(
+        `ALTER TABLE public.identity_audit_events ADD CONSTRAINT test_purchase_order_attach_audit
+         CHECK (request_id <> 's5-po-attach-audit-rollback') NOT VALID`,
+      );
+      try {
+        const failure = await attach(id, owner.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload(document))
+          .expect(500);
+        expectContractResponse('attachPurchaseOrderDocument', failure);
+        expect((await links(id)).rows).toEqual([]);
+        expect((await audits([requestId])).rows).toEqual([]);
+      } finally {
+        await database.query(
+          'ALTER TABLE public.identity_audit_events DROP CONSTRAINT test_purchase_order_attach_audit',
+        );
+      }
+      expectContractResponse(
+        'attachPurchaseOrderDocument',
+        await attach(id, owner.accessToken).send(payload(document)).expect(201),
+      );
+    });
+
+    test('applies the existing access-session rate guard', async () => {
+      const id = randomUUID();
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await request(attachmentApp.getHttpServer()).post(path(id)).expect(401);
+      }
+      expectContractResponse(
+        'attachPurchaseOrderDocument',
+        await request(attachmentApp.getHttpServer()).post(path(id)).expect(429),
       );
     });
   });
