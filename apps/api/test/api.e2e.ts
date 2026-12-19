@@ -4065,6 +4065,24 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  async function seedOrder(
+    organizationId: string,
+    status = 'draft',
+    createdAt = '2026-01-02T03:04:05.123456Z',
+    id = randomUUID(),
+  ) {
+    await database.query(
+      `INSERT INTO public.purchase_orders
+        (id, organization_id, purchase_order_number, purchase_order_number_normalized,
+         supplier_name, buyer_name, issue_date, expected_delivery_date, order_value, currency,
+         status, description, created_at)
+       VALUES ($1::uuid, $2, $1::uuid::text, $1::uuid::text, 'Supplier', 'Buyer', '2026-01-01', NULL,
+               '9007199254740993.0123', 'NGN', $3, NULL, $4)`,
+      [id, organizationId, status, createdAt],
+    );
+    return id;
+  }
+
   describe('Sprint 5 listPurchaseOrders', () => {
     const path = '/api/v1/purchase-orders';
     let listingApp: INestApplication;
@@ -4079,24 +4097,6 @@ describe('Invoice, bid, and purchase order workflows', () => {
 
     const list = (accessToken: string) =>
       auth(request(listingApp.getHttpServer()).get(path), accessToken);
-
-    async function seedOrder(
-      organizationId: string,
-      status = 'draft',
-      createdAt = '2026-01-02T03:04:05.123456Z',
-      id = randomUUID(),
-    ) {
-      await database.query(
-        `INSERT INTO public.purchase_orders
-          (id, organization_id, purchase_order_number, purchase_order_number_normalized,
-           supplier_name, buyer_name, issue_date, expected_delivery_date, order_value, currency,
-           status, description, created_at)
-         VALUES ($1::uuid, $2, $1::uuid::text, $1::uuid::text, 'Supplier', 'Buyer', '2026-01-01', NULL,
-                 '9007199254740993.0123', 'NGN', $3, NULL, $4)`,
-        [id, organizationId, status, createdAt],
-      );
-      return id;
-    }
 
     test('lists the approved roles across active vendor tenants and excludes other organizations', async () => {
       const owner = await registerAndLogin('s5-po-list-owner');
@@ -4287,6 +4287,146 @@ describe('Invoice, bid, and purchase order workflows', () => {
       }
       const blocked = await request(listingApp.getHttpServer()).get(path).expect(429);
       expectContractResponse('listPurchaseOrders', blocked);
+    });
+  });
+
+  describe('Sprint 5 getPurchaseOrder', () => {
+    let detailApp: INestApplication;
+    const path = (id: string) => `/api/v1/purchase-orders/${id}`;
+    const get = (id: string, accessToken: string) =>
+      auth(request(detailApp.getHttpServer()).get(path(id)), accessToken);
+
+    beforeEach(async () => {
+      detailApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await detailApp?.close();
+    });
+
+    test('returns the contracted detail to all approved roles without filtering order status', async () => {
+      const owner = await registerAndLogin('s5-po-detail-owner');
+      const org = await seedOrg(owner.user.id);
+      const draft = await seedOrder(org);
+      const requestId = randomUUID();
+
+      for (const role of ['owner', 'admin', 'finance', 'member', 'viewer']) {
+        const actor = role === 'owner' ? owner : await registerAndLogin(`s5-po-detail-${role}`);
+        if (role !== 'owner') await seedOrgMember(org, actor.user.id, role);
+        const result = await get(draft, actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse('getPurchaseOrder', result);
+        expect(result.body.meta.requestId).toBe(requestId);
+        expect(result.body.data).toEqual({
+          id: draft,
+          organizationId: org,
+          purchaseOrderNumber: draft,
+          supplierName: 'Supplier',
+          buyerName: 'Buyer',
+          issueDate: '2026-01-01',
+          expectedDeliveryDate: null,
+          orderValue: '9007199254740993.0123',
+          currency: 'NGN',
+          status: 'draft',
+          description: null,
+          createdAt: '2026-01-02T03:04:05.123456Z',
+        });
+      }
+
+      for (const status of [
+        'submitted',
+        'under_review',
+        'approved',
+        'rejected',
+        'funding',
+        'funded',
+        'completed',
+        'cancelled',
+      ]) {
+        const id = await seedOrder(org, status);
+        const result = await get(id, owner.accessToken).expect(200);
+        expectContractResponse('getPurchaseOrder', result);
+        expect(result.body.data.status).toBe(status);
+      }
+    });
+
+    test('conceals missing orders, other tenants, and suspended memberships with the same error', async () => {
+      const owner = await registerAndLogin('s5-po-detail-owner');
+      const caller = await registerAndLogin('s5-po-detail-caller');
+      const org = await seedOrg(owner.user.id);
+      await seedOrg(caller.user.id);
+      const order = await seedOrder(org);
+      const absent = await get(randomUUID(), caller.accessToken).expect(404);
+      const foreign = await get(order, caller.accessToken).expect(404);
+      await seedOrgMember(org, caller.user.id, 'viewer');
+      expectContractResponse('getPurchaseOrder', await get(order, caller.accessToken).expect(200));
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [org, caller.user.id],
+      );
+      const suspended = await get(order, caller.accessToken).expect(404);
+      for (const response of [absent, foreign, suspended]) {
+        expectContractResponse('getPurchaseOrder', response);
+        expect(response.body.error).toEqual(absent.body.error);
+      }
+    });
+
+    test('returns 403 to active members of inactive or non-vendor owning organizations', async () => {
+      const caller = await registerAndLogin('s5-po-detail-ineligible');
+      const inactiveOrg = await seedOrg(caller.user.id);
+      const investorOrg = await seedOrg(caller.user.id, 'investor');
+      const inactiveOrder = await seedOrder(inactiveOrg);
+      const investorOrder = await seedOrder(investorOrg);
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactiveOrg,
+      ]);
+
+      for (const id of [inactiveOrder, investorOrder]) {
+        const response = await get(id, caller.accessToken).expect(403);
+        expectContractResponse('getPurchaseOrder', response);
+      }
+    });
+
+    test('validates the order ID and uses the existing bearer challenge', async () => {
+      const caller = await registerAndLogin('s5-po-detail-auth');
+      const order = randomUUID();
+      const malformed = await get('not-a-uuid', caller.accessToken).expect(400);
+      const missing = await request(detailApp.getHttpServer())
+        .get(path(order))
+        .expect('WWW-Authenticate', 'Bearer')
+        .expect(401);
+      const invalid = await get(order, token()).expect('WWW-Authenticate', 'Bearer').expect(401);
+      for (const response of [malformed, missing, invalid]) {
+        expectContractResponse('getPurchaseOrder', response);
+      }
+    });
+
+    test('returns the contracted internal error on storage failure', async () => {
+      const caller = await registerAndLogin('s5-po-detail-storage');
+      const lookup = jest
+        .spyOn(detailApp.get(DatabaseService), 'getPurchaseOrder')
+        .mockRejectedValueOnce(new Error('hidden storage error'));
+      try {
+        expectContractResponse(
+          'getPurchaseOrder',
+          await get(randomUUID(), caller.accessToken).expect(500),
+        );
+      } finally {
+        lookup.mockRestore();
+      }
+    });
+
+    test('applies the existing access-session rate guard', async () => {
+      const order = randomUUID();
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await request(detailApp.getHttpServer()).get(path(order)).expect(401);
+      }
+      expectContractResponse(
+        'getPurchaseOrder',
+        await request(detailApp.getHttpServer()).get(path(order)).expect(429),
+      );
     });
   });
 
