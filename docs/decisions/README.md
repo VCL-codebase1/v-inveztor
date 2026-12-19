@@ -36,3 +36,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [014. S5 purchase order detail rules](014-s5-get-purchase-order-rules.md) — defines read permissions and the tenant-safe `403` and `404` cases for `getPurchaseOrder`.
 - [015. S5 purchase order update rules](015-s5-update-purchase-order-rules.md) — defines editor permissions, draft-state locking, patch validation, and audit behavior for `updatePurchaseOrder`.
 - [016. S5 purchase order submission rules](016-s5-submit-purchase-order-rules.md) — defines submitter permissions, draft completeness, and the audited transition to `submitted` for `submitPurchaseOrder`.
+- [017. S5 purchase order document attachment rules](017-s5-attach-purchase-order-document-rules.md) — defines document eligibility, tenant isolation, draft-state locking, and audit behavior for `attachPurchaseOrderDocument`.
