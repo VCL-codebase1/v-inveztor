@@ -37,3 +37,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [015. S5 purchase order update rules](015-s5-update-purchase-order-rules.md) — defines editor permissions, draft-state locking, patch validation, and audit behavior for `updatePurchaseOrder`.
 - [016. S5 purchase order submission rules](016-s5-submit-purchase-order-rules.md) — defines submitter permissions, draft completeness, and the audited transition to `submitted` for `submitPurchaseOrder`.
 - [017. S5 purchase order document attachment rules](017-s5-attach-purchase-order-document-rules.md) — defines document eligibility, tenant isolation, draft-state locking, and audit behavior for `attachPurchaseOrderDocument`.
+- [018. S5 financing application intake rules](018-s5-create-financing-application-rules.md) — defines enabled products, tenant and source eligibility, amount caps, duplicates, and audit behavior for `createFinancingApplication`.
