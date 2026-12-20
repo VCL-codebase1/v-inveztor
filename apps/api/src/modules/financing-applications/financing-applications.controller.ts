@@ -7,6 +7,7 @@ import {
   Get,
   Headers,
   NotFoundException,
+  Param,
   Post,
   Query,
   Req,
@@ -160,6 +161,23 @@ export class FinancingApplicationsController {
     );
     if (result === 'forbidden') throw new ForbiddenException();
     if (result === 'bad_cursor') throw new BadRequestException();
+    return { success: true, data: result, meta: { requestId } };
+  }
+
+  @Get(':applicationId')
+  @UseGuards(AccessSessionGuard)
+  async get(
+    @Req() request: AuthenticatedRequest,
+    @Param('applicationId') applicationId: string,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['FinancingApplicationResponse']> {
+    if (!isUUID(applicationId)) throw new BadRequestException();
+    const result = await this.db.getFinancingApplication(
+      request[authenticatedUser].id,
+      applicationId,
+    );
+    if (result === 'not_found') throw new NotFoundException();
+    if (result === 'forbidden') throw new ForbiddenException();
     return { success: true, data: result, meta: { requestId } };
   }
 
