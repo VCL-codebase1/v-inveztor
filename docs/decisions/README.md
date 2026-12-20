@@ -39,3 +39,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [017. S5 purchase order document attachment rules](017-s5-attach-purchase-order-document-rules.md) — defines document eligibility, tenant isolation, draft-state locking, and audit behavior for `attachPurchaseOrderDocument`.
 - [018. S5 financing application intake rules](018-s5-create-financing-application-rules.md) — defines enabled products, tenant and source eligibility, amount caps, duplicates, and audit behavior for `createFinancingApplication`.
 - [019. S5 financing application listing rules](019-s5-list-financing-applications-rules.md) — defines tenant visibility, approved reader roles, status filtering, and pagination for `listFinancingApplications`.
+- [020. S6 financing application detail rules](020-s6-get-financing-application-rules.md) — defines approved reader roles and tenant-safe `403` and `404` responses for `getFinancingApplication`.
