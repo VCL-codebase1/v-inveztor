@@ -5261,6 +5261,316 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  describe('Sprint 5 createFinancingApplication', () => {
+    const path = '/api/v1/financing-applications';
+    const operation = 'createFinancingApplication';
+    let intakeApp: INestApplication;
+
+    beforeEach(async () => {
+      intakeApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await intakeApp?.close();
+    });
+
+    const post = (accessToken?: string) => {
+      const call = request(intakeApp.getHttpServer()).post(path);
+      return accessToken === undefined ? call : auth(call, accessToken);
+    };
+
+    async function fixture() {
+      const owner = await registerAndLogin('s5-financing-owner');
+      const organizationId = await seedOrg(owner.user.id);
+      const sourceResourceId = await seedInvoice(organizationId, { status: 'submitted' });
+      const payload = {
+        organizationId,
+        sourceResourceId,
+        productType: 'invoice_discounting',
+        requestedAmount: '1000',
+        currency: 'USD',
+        purpose: 'Working capital',
+      };
+      return { owner, payload };
+    }
+
+    const stored = (id: string) =>
+      database.query('SELECT * FROM public.financing_applications WHERE source_resource_id = $1', [
+        id,
+      ]);
+    const audits = (requestIds: string[]) =>
+      database.query(
+        'SELECT request_id, actor_user_id, result FROM public.identity_audit_events WHERE request_id = ANY($1) AND action = $2',
+        [requestIds, 'financing_application.created'],
+      );
+
+    test('creates drafts for both enabled products and all three approved roles at exact caps', async () => {
+      const { owner, payload } = await fixture();
+      const admin = await registerAndLogin('s5-financing-admin');
+      const finance = await registerAndLogin('s5-financing-finance');
+      await seedOrgMember(payload.organizationId, admin.user.id, 'admin');
+      await seedOrgMember(payload.organizationId, finance.user.id, 'finance');
+      const order = await seedOrder(payload.organizationId, 'submitted');
+      const otherInvoice = await seedInvoice(payload.organizationId, { status: 'submitted' });
+      const metadata = { notes: ['supporting details', { value: 'a\u0000b' }] };
+      const purpose = '🚚'.repeat(2000);
+      for (const [actor, intake] of [
+        [owner, payload],
+        [
+          admin,
+          {
+            ...payload,
+            sourceResourceId: order,
+            productType: 'purchase_order_financing',
+            currency: 'NGN',
+            requestedAmount: '9007199254740993.0123',
+            purpose,
+            tenorDays: 3650,
+            metadata,
+          },
+        ],
+        [finance, { ...payload, sourceResourceId: otherInvoice }],
+      ] as const) {
+        const requestId = randomUUID();
+        const response = await post(actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(intake)
+          .expect('X-Request-Id', requestId)
+          .expect(201);
+        expectContractResponse(operation, response);
+        expect(response.body.meta.requestId).toBe(requestId);
+        expect(response.body.data).toMatchObject({
+          organizationId: intake.organizationId,
+          sourceResourceId: intake.sourceResourceId,
+          productType: intake.productType,
+          requestedAmount: intake.requestedAmount,
+          currency: intake.currency,
+          tenorDays: 'tenorDays' in intake ? intake.tenorDays : null,
+          status: 'draft',
+        });
+        expect((await stored(intake.sourceResourceId)).rows).toEqual([
+          expect.objectContaining({
+            id: response.body.data.id,
+            organization_id: intake.organizationId,
+            product_type: intake.productType,
+            purpose: intake.purpose,
+            metadata: 'metadata' in intake ? metadata : null,
+            status: 'draft',
+          }),
+        ]);
+        expect((await audits([requestId])).rows).toEqual([
+          { request_id: requestId, actor_user_id: actor.user.id, result: 'success' },
+        ]);
+      }
+    });
+
+    test('validates the request shape and bearer credentials', async () => {
+      const { owner, payload } = await fixture();
+      for (const credential of [undefined, token(), 'invalid']) {
+        expectContractResponse(
+          operation,
+          await post(credential).send(payload).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      for (const patch of [
+        { unexpected: true },
+        { organizationId: 'invalid' },
+        { productType: 'another_product' },
+        { productType: 'constructor' },
+        { sourceResourceId: null },
+        { requestedAmount: 1000 },
+        { requestedAmount: '1.00001' },
+        { requestedAmount: '-1' },
+        { currency: 'usd' },
+        { purpose: undefined },
+        { purpose: '🚚'.repeat(2001) },
+        { tenorDays: 0 },
+        { tenorDays: 1.5 },
+        { tenorDays: 3651 },
+        { metadata: [] },
+        { metadata: null },
+      ]) {
+        expectContractResponse(
+          operation,
+          await post(owner.accessToken)
+            .send({ ...payload, ...patch })
+            .expect(400),
+        );
+      }
+      expectContractResponse(
+        operation,
+        await post(owner.accessToken).type('text').send('text').expect(400),
+      );
+      expect((await stored(payload.sourceResourceId)).rows).toEqual([]);
+    });
+
+    test('enforces the vendor membership and conceals inaccessible organizations and sources', async () => {
+      const { owner, payload } = await fixture();
+      const outsider = await registerAndLogin('s5-financing-outsider');
+      const viewer = await registerAndLogin('s5-financing-viewer');
+      const suspended = await registerAndLogin('s5-financing-suspended');
+      const investor = await seedOrg(owner.user.id, 'investor');
+      const inactive = await seedOrg(owner.user.id);
+      const foreign = await seedOrg(outsider.user.id);
+      const foreignInvoice = await seedInvoice(foreign, { status: 'submitted' });
+      await seedOrgMember(payload.organizationId, viewer.user.id, 'viewer');
+      await seedOrgMember(payload.organizationId, suspended.user.id, 'finance');
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [payload.organizationId, suspended.user.id],
+      );
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactive,
+      ]);
+      for (const [actor, patch] of [
+        [viewer, {}],
+        [owner, { organizationId: investor }],
+        [owner, { organizationId: inactive }],
+      ] as const) {
+        expectContractResponse(
+          operation,
+          await post(actor.accessToken)
+            .send({ ...payload, ...patch })
+            .expect(403),
+        );
+      }
+
+      const requestId = randomUUID();
+      const errors = [];
+      for (const [actor, patch] of [
+        [outsider, {}],
+        [suspended, {}],
+        [owner, { organizationId: randomUUID() }],
+        [owner, { sourceResourceId: randomUUID() }],
+        [owner, { sourceResourceId: foreignInvoice }],
+        [
+          owner,
+          { sourceResourceId: payload.sourceResourceId, productType: 'purchase_order_financing' },
+        ],
+      ] as const) {
+        const response = await post(actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .send({ ...payload, ...patch })
+          .expect(404);
+        expectContractResponse(operation, response);
+        errors.push(response.body);
+      }
+      expect(new Set(errors.map((body) => JSON.stringify(body))).size).toBe(1);
+      expect((await audits([requestId])).rows).toEqual([]);
+      expect((await stored(payload.sourceResourceId)).rows).toEqual([]);
+      expect((await stored(foreignInvoice)).rows).toEqual([]);
+    });
+
+    test('rejects disabled products, invalid sources, and amounts outside the exact cap', async () => {
+      const { owner, payload } = await fixture();
+      const draftInvoice = await seedInvoice(payload.organizationId);
+      const draftOrder = await seedOrder(payload.organizationId);
+      const submittedOrder = await seedOrder(payload.organizationId, 'submitted');
+      for (const patch of [
+        { productType: 'invoice_factoring' },
+        { productType: 'rent_financing' },
+        { productType: 'salary_financing' },
+        { sourceResourceId: undefined },
+        { sourceResourceId: draftInvoice },
+        { requestedAmount: '0.0000' },
+        { requestedAmount: '1000.0001' },
+        { currency: 'NGN' },
+        { productType: 'purchase_order_financing', sourceResourceId: draftOrder, currency: 'NGN' },
+        {
+          productType: 'purchase_order_financing',
+          sourceResourceId: submittedOrder,
+          currency: 'NGN',
+          requestedAmount: '9007199254740993.0124',
+        },
+      ]) {
+        expectContractResponse(
+          operation,
+          await post(owner.accessToken)
+            .send({ ...payload, ...patch })
+            .expect(422),
+        );
+      }
+      for (const sourceId of [payload.sourceResourceId, draftInvoice, draftOrder, submittedOrder]) {
+        expect((await stored(sourceId)).rows).toEqual([]);
+      }
+    });
+
+    test('creates one draft across concurrent members and permits a new draft after each terminal state', async () => {
+      const { owner, payload } = await fixture();
+      const finance = await registerAndLogin('s5-financing-concurrent');
+      await seedOrgMember(payload.organizationId, finance.user.id, 'finance');
+
+      const [ownerRequestId, financeRequestId] = [randomUUID(), randomUUID()] as const;
+      const responses = await Promise.all([
+        post(owner.accessToken).set('X-Request-Id', ownerRequestId).send(payload),
+        post(finance.accessToken).set('X-Request-Id', financeRequestId).send(payload),
+      ]);
+      expect(responses.map((response) => response.status).sort()).toEqual([201, 409]);
+      for (const response of responses) expectContractResponse(operation, response);
+
+      const created = responses.find((response) => response.status === 201)!;
+      expect((await stored(payload.sourceResourceId)).rowCount).toBe(1);
+      expect((await audits([ownerRequestId, financeRequestId])).rows).toEqual([
+        {
+          request_id: created.body.meta.requestId,
+          actor_user_id: expect.any(String),
+          result: 'success',
+        },
+      ]);
+
+      const existingId = created.body.data.id;
+      await database.query(
+        "UPDATE public.financing_applications SET status = 'under_review' WHERE id = $1",
+        [existingId],
+      );
+      expectContractResponse(operation, await post(owner.accessToken).send(payload).expect(409));
+
+      let latestId = existingId;
+      for (const state of ['rejected', 'withdrawn', 'completed', 'defaulted']) {
+        await database.query('UPDATE public.financing_applications SET status = $1 WHERE id = $2', [
+          state,
+          latestId,
+        ]);
+        const response = await post(owner.accessToken).send(payload).expect(201);
+        expectContractResponse(operation, response);
+        latestId = response.body.data.id;
+      }
+      expect((await stored(payload.sourceResourceId)).rows.map((row) => row.status).sort()).toEqual(
+        ['completed', 'defaulted', 'draft', 'rejected', 'withdrawn'],
+      );
+    });
+
+    test('rolls back the application when the correlated audit insert fails', async () => {
+      const { owner, payload } = await fixture();
+      const requestId = 's5-financing-audit-rollback';
+      await database.query(
+        `ALTER TABLE public.identity_audit_events ADD CONSTRAINT test_financing_intake_audit
+         CHECK (request_id <> 's5-financing-audit-rollback') NOT VALID`,
+      );
+      try {
+        const response = await post(owner.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload)
+          .expect(500);
+        expectContractResponse(operation, response);
+        expect((await stored(payload.sourceResourceId)).rows).toEqual([]);
+        expect((await audits([requestId])).rows).toEqual([]);
+      } finally {
+        await database.query(
+          'ALTER TABLE public.identity_audit_events DROP CONSTRAINT test_financing_intake_audit',
+        );
+      }
+      expectContractResponse(operation, await post(owner.accessToken).send(payload).expect(201));
+    });
+
+    test('applies the existing access-session rate limit', async () => {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await post().expect(401);
+      }
+      expectContractResponse(operation, await post().expect(429));
+    });
+  });
+
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
 

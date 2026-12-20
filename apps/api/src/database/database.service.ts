@@ -22,6 +22,16 @@ function normalizeOrganizationName(value: string) {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('und');
 }
 
+function compareFinancingAmounts(amount: string, cap: string) {
+  const [whole = '', fraction = ''] = amount.split('.');
+  const [capWhole = '', capFraction = ''] = cap.split('.');
+  // Compare decimal digits at a common scale without floating-point conversion.
+  if (whole.length !== capWhole.length) return whole.length - capWhole.length;
+  const digits = whole + fraction.padEnd(4, '0');
+  const capDigits = capWhole + capFraction.padEnd(4, '0');
+  return digits === capDigits ? 0 : digits > capDigits ? 1 : -1;
+}
+
 interface RegistrationWrite {
   user: components['schemas']['User'];
   passwordHash: string;
@@ -205,6 +215,20 @@ interface ApiDatabase {
     status: components['schemas']['PurchaseOrder']['status'];
     description: string | null;
     created_at: Date;
+  };
+  financing_applications: {
+    id: string;
+    organization_id: string;
+    product_type: components['schemas']['FinancingApplication']['productType'];
+    source_resource_id: string;
+    requested_amount: string;
+    currency: string;
+    purpose: ColumnType<string, string>;
+    tenor_days: number | null;
+    metadata: ColumnType<Record<string, unknown> | null, string | null>;
+    status: components['schemas']['FinancingApplication']['status'];
+    created_at: Date;
+    updated_at: Date;
   };
   purchase_order_documents: {
     purchase_order_id: string;
@@ -2449,6 +2473,115 @@ export class DatabaseService implements OnApplicationShutdown {
         status: 'draft',
         createdAt: access.now.toISOString(),
       } satisfies components['schemas']['PurchaseOrder'];
+    });
+  }
+
+  async createFinancingApplication(
+    authorization: string,
+    input: components['schemas']['CreateFinancingApplicationRequest'],
+    requestId: string,
+  ) {
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.requireOrgAccess(
+        tx,
+        authorization,
+        input.organizationId,
+        ['owner', 'admin', 'finance'],
+        true,
+      );
+      if (access.error) return access.error;
+      if (access.org.type !== 'vendor' || access.org.status !== 'active') {
+        return 'forbidden' as const;
+      }
+
+      const {
+        sourceResourceId,
+        productType,
+        requestedAmount,
+        currency,
+        purpose,
+        tenorDays,
+        metadata,
+      } = input;
+      const organizationId = access.org.id;
+      if (
+        !sourceResourceId ||
+        (productType !== 'invoice_discounting' && productType !== 'purchase_order_financing')
+      ) {
+        return 'unprocessable' as const;
+      }
+      const source =
+        productType === 'invoice_discounting'
+          ? await tx
+              .selectFrom('invoices')
+              .select(['status', 'currency', 'face_value as cap'])
+              .where('organization_id', '=', organizationId)
+              .where('id', '=', sourceResourceId)
+              .forShare()
+              .executeTakeFirst()
+          : await tx
+              .selectFrom('purchase_orders')
+              .select(['status', 'currency', 'order_value as cap'])
+              .where('organization_id', '=', organizationId)
+              .where('id', '=', sourceResourceId)
+              .forShare()
+              .executeTakeFirst();
+      if (!source) return 'not_found' as const;
+      if (
+        source.status !== 'submitted' ||
+        source.currency !== currency ||
+        /^0(?:\.0+)?$/.test(requestedAmount) ||
+        compareFinancingAmounts(requestedAmount, source.cap) > 0
+      ) {
+        return 'unprocessable' as const;
+      }
+
+      const id = randomUUID();
+      const application = await tx
+        .insertInto('financing_applications')
+        .values({
+          id,
+          organization_id: organizationId,
+          product_type: productType,
+          source_resource_id: sourceResourceId,
+          requested_amount: requestedAmount,
+          currency,
+          purpose: JSON.stringify(purpose),
+          tenor_days: tenorDays ?? null,
+          metadata: metadata === undefined ? null : JSON.stringify(metadata),
+          status: 'draft',
+          created_at: access.now,
+          updated_at: access.now,
+        })
+        .onConflict((conflict) => conflict.doNothing())
+        .returning('id')
+        .executeTakeFirst();
+      if (!application) return 'conflict' as const;
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: access.user.id,
+          target_user_id: access.user.id,
+          action: 'financing_application.created',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: access.now,
+        })
+        .execute();
+
+      return {
+        id,
+        organizationId,
+        productType,
+        sourceResourceId,
+        requestedAmount,
+        currency,
+        tenorDays: tenorDays ?? null,
+        status: 'draft',
+        createdAt: access.now.toISOString(),
+        updatedAt: access.now.toISOString(),
+      } satisfies components['schemas']['FinancingApplication'];
     });
   }
 
