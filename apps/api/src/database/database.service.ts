@@ -304,6 +304,7 @@ const invoiceColumns = [
 const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
 const financingApplicationCursorKey = 'financing_application_list_cursor_key';
+const financingApplicationWriteRoles = ['owner', 'admin', 'finance'] as const;
 const financingApplicationReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 const financingApplicationColumns = [
   'application.id',
@@ -2580,8 +2581,12 @@ export class DatabaseService implements OnApplicationShutdown {
       });
   }
 
-  async getFinancingApplication(userId: string, applicationId: string) {
-    const application = await this.db
+  private financingApplicationForMember(
+    connection: Kysely<ApiDatabase>,
+    userId: string,
+    applicationId: string,
+  ) {
+    return connection
       .selectFrom('financing_applications as application')
       .innerJoin('organizations as org', 'org.id', 'application.organization_id')
       .innerJoin('organization_members as membership', 'membership.organization_id', 'org.id')
@@ -2593,8 +2598,15 @@ export class DatabaseService implements OnApplicationShutdown {
       ])
       .where('application.id', '=', applicationId)
       .where('membership.user_id', '=', userId)
-      .where('membership.status', '=', 'active')
-      .executeTakeFirst();
+      .where('membership.status', '=', 'active');
+  }
+
+  async getFinancingApplication(userId: string, applicationId: string) {
+    const application = await this.financingApplicationForMember(
+      this.db,
+      userId,
+      applicationId,
+    ).executeTakeFirst();
     if (!application) return 'not_found' as const;
     if (
       application.organization_type !== 'vendor' ||
@@ -2604,6 +2616,113 @@ export class DatabaseService implements OnApplicationShutdown {
       return 'forbidden' as const;
     }
     return toFinancingApplication(application);
+  }
+
+  private lockFinancingSource(
+    tx: Transaction<ApiDatabase>,
+    productType: 'invoice_discounting' | 'purchase_order_financing',
+    organizationId: string,
+    sourceResourceId: string,
+  ) {
+    if (productType === 'invoice_discounting') {
+      return tx
+        .selectFrom('invoices')
+        .select(['status', 'currency', 'face_value as cap'])
+        .where('organization_id', '=', organizationId)
+        .where('id', '=', sourceResourceId)
+        .forShare()
+        .executeTakeFirst();
+    }
+    return tx
+      .selectFrom('purchase_orders')
+      .select(['status', 'currency', 'order_value as cap'])
+      .where('organization_id', '=', organizationId)
+      .where('id', '=', sourceResourceId)
+      .forShare()
+      .executeTakeFirst();
+  }
+
+  async submitFinancingApplication(
+    authorization: string,
+    applicationId: string,
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+
+    return this.db.transaction().execute(async (tx) => {
+      const session = await this.lockAccessSession(tx, accessDigest);
+      if (!session) return 'unauthorized' as const;
+      const { user } = session;
+      if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
+
+      const application = await this.financingApplicationForMember(tx, user.id, applicationId)
+        .select('application.purpose')
+        .forUpdate('application')
+        .forShare(['org', 'membership'])
+        .executeTakeFirst();
+      if (!application) return 'not_found' as const;
+      if (
+        application.organization_type !== 'vendor' ||
+        application.organization_status !== 'active' ||
+        !financingApplicationWriteRoles.some((role) => role === application.role)
+      ) {
+        return 'forbidden' as const;
+      }
+      if (application.status !== 'draft') return 'conflict' as const;
+
+      const {
+        product_type: productType,
+        source_resource_id: sourceId,
+        requested_amount: amount,
+      } = application;
+      if (
+        !application.purpose.trim() ||
+        !sourceId ||
+        (productType !== 'invoice_discounting' && productType !== 'purchase_order_financing')
+      ) {
+        return 'unprocessable' as const;
+      }
+
+      const source = await this.lockFinancingSource(
+        tx,
+        productType,
+        application.organization_id,
+        sourceId,
+      );
+      if (
+        !source ||
+        source.status !== 'submitted' ||
+        source.currency !== application.currency ||
+        !/^(0|[1-9][0-9]*)(\.[0-9]{1,4})?$/.test(amount) ||
+        compareFinancingAmounts(amount, '0') <= 0 ||
+        compareFinancingAmounts(amount, source.cap) > 0
+      ) {
+        return 'unprocessable' as const;
+      }
+
+      const now = new Date();
+      const submitted = await tx
+        .updateTable('financing_applications as application')
+        .set({ status: 'submitted', updated_at: now })
+        .where('application.id', '=', application.id)
+        .returning(financingApplicationColumns)
+        .executeTakeFirstOrThrow();
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'financing_application.submitted',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+
+      return toFinancingApplication(submitted);
+    });
   }
 
   async createFinancingApplication(
@@ -2616,7 +2735,7 @@ export class DatabaseService implements OnApplicationShutdown {
         tx,
         authorization,
         input.organizationId,
-        ['owner', 'admin', 'finance'],
+        [...financingApplicationWriteRoles],
         true,
       );
       if (access.error) return access.error;
@@ -2640,22 +2759,12 @@ export class DatabaseService implements OnApplicationShutdown {
       ) {
         return 'unprocessable' as const;
       }
-      const source =
-        productType === 'invoice_discounting'
-          ? await tx
-              .selectFrom('invoices')
-              .select(['status', 'currency', 'face_value as cap'])
-              .where('organization_id', '=', organizationId)
-              .where('id', '=', sourceResourceId)
-              .forShare()
-              .executeTakeFirst()
-          : await tx
-              .selectFrom('purchase_orders')
-              .select(['status', 'currency', 'order_value as cap'])
-              .where('organization_id', '=', organizationId)
-              .where('id', '=', sourceResourceId)
-              .forShare()
-              .executeTakeFirst();
+      const source = await this.lockFinancingSource(
+        tx,
+        productType,
+        organizationId,
+        sourceResourceId,
+      );
       if (!source) return 'not_found' as const;
       if (
         source.status !== 'submitted' ||
