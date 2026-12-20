@@ -6,6 +6,7 @@ import {
   ForbiddenException,
   Get,
   Headers,
+  HttpCode,
   NotFoundException,
   Param,
   Post,
@@ -28,6 +29,8 @@ import {
 } from '../authentication/access-session.guard';
 
 type CreateApplication = components['schemas']['CreateFinancingApplicationRequest'];
+type Application = components['schemas']['FinancingApplication'];
+type MutationError = 'unauthorized' | 'forbidden' | 'not_found' | 'conflict' | 'unprocessable';
 
 type ApplicationStatus = components['schemas']['FinancingApplication']['status'];
 
@@ -188,11 +191,7 @@ export class FinancingApplicationsController {
     @Body() body: unknown,
     @Headers('x-request-id') requestId: string,
   ): Promise<components['schemas']['FinancingApplicationResponse']> {
-    const authorization = request.get('Authorization');
-    if (!authorization) {
-      response.setHeader('WWW-Authenticate', 'Bearer');
-      throw new UnauthorizedException();
-    }
+    const authorization = this.requireAuthorization(request, response);
     if (!request.is('application/json')) throw new BadRequestException();
 
     const result = await this.db.createFinancingApplication(
@@ -200,6 +199,48 @@ export class FinancingApplicationsController {
       parseApplication(body),
       requestId,
     );
+    return this.mutationResponse(result, response, requestId);
+  }
+
+  @Post(':applicationId/submit')
+  @HttpCode(202)
+  async submit(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('applicationId') applicationId: string,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['FinancingApplicationResponse']> {
+    const authorization = this.requireAuthorization(request, response);
+    if (
+      !isUUID(applicationId) ||
+      !/^0+$/.test(request.get('Content-Length') ?? '0') ||
+      request.get('Transfer-Encoding')
+    ) {
+      throw new BadRequestException();
+    }
+
+    const result = await this.db.submitFinancingApplication(
+      authorization,
+      applicationId,
+      requestId,
+    );
+    return this.mutationResponse(result, response, requestId);
+  }
+
+  private requireAuthorization(request: Request, response: Response) {
+    const authorization = request.get('Authorization');
+    if (!authorization) {
+      response.setHeader('WWW-Authenticate', 'Bearer');
+      throw new UnauthorizedException();
+    }
+    return authorization;
+  }
+
+  private mutationResponse(
+    result: Application | MutationError,
+    response: Response,
+    requestId: string,
+  ): components['schemas']['FinancingApplicationResponse'] {
     if (result === 'unauthorized') {
       response.setHeader('WWW-Authenticate', 'Bearer');
       throw new UnauthorizedException();
