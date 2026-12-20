@@ -304,6 +304,44 @@ const invoiceColumns = [
 const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
 const financingApplicationCursorKey = 'financing_application_list_cursor_key';
+const financingApplicationReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
+const financingApplicationColumns = [
+  'application.id',
+  'application.organization_id',
+  'application.product_type',
+  'application.source_resource_id',
+  'application.requested_amount',
+  'application.currency',
+  'application.tenor_days',
+  'application.status',
+  'application.updated_at',
+  sql<string>`to_char(application.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+    'created_at',
+  ),
+] as const;
+
+type FinancingApplicationRow = Omit<
+  Selectable<ApiDatabase['financing_applications']>,
+  'purpose' | 'metadata' | 'created_at'
+> & { created_at: string };
+
+function toFinancingApplication(
+  row: FinancingApplicationRow,
+): components['schemas']['FinancingApplication'] {
+  return {
+    id: row.id,
+    organizationId: row.organization_id,
+    productType: row.product_type,
+    sourceResourceId: row.source_resource_id,
+    requestedAmount: row.requested_amount,
+    currency: row.currency,
+    tenorDays: row.tenor_days,
+    status: row.status,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at.toISOString(),
+  };
+}
+
 const purchaseOrderReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 const purchaseOrderColumns = [
   'purchase_order.id',
@@ -2493,7 +2531,7 @@ export class DatabaseService implements OnApplicationShutdown {
           .select('org.id')
           .where('membership.user_id', '=', userId)
           .where('membership.status', '=', 'active')
-          .where('membership.role', 'in', ['owner', 'admin', 'finance', 'member', 'viewer'])
+          .where('membership.role', 'in', financingApplicationReadRoles)
           .where('org.status', '=', 'active')
           .where('org.type', '=', 'vendor');
         if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
@@ -2510,20 +2548,7 @@ export class DatabaseService implements OnApplicationShutdown {
 
         let query = tx
           .selectFrom('financing_applications as application')
-          .select([
-            'application.id',
-            'application.organization_id',
-            'application.product_type',
-            'application.source_resource_id',
-            'application.requested_amount',
-            'application.currency',
-            'application.tenor_days',
-            'application.status',
-            'application.updated_at',
-            sql<string>`to_char(application.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-              'cursor_created_at',
-            ),
-          ])
+          .select(financingApplicationColumns)
           .where('application.organization_id', 'in', eligibleOrganizations);
         if (status !== undefined) query = query.where('application.status', '=', status);
         if (position) {
@@ -2540,30 +2565,45 @@ export class DatabaseService implements OnApplicationShutdown {
         const pageRows = rows.slice(0, limit);
         const last = pageRows.at(-1);
         return {
-          applications: pageRows.map((row) => ({
-            id: row.id,
-            organizationId: row.organization_id,
-            productType: row.product_type,
-            sourceResourceId: row.source_resource_id,
-            requestedAmount: row.requested_amount,
-            currency: row.currency,
-            tenorDays: row.tenor_days,
-            status: row.status,
-            createdAt: row.cursor_created_at,
-            updatedAt: row.updated_at.toISOString(),
-          })),
+          applications: pageRows.map(toFinancingApplication),
           page: {
             hasMore,
             nextCursor:
               hasMore && last
                 ? encodeListCursor(key.value, scope, {
-                    createdAt: last.cursor_created_at,
+                    createdAt: last.created_at,
                     id: last.id,
                   })
                 : null,
           },
         } satisfies components['schemas']['FinancingApplicationListResponse']['data'];
       });
+  }
+
+  async getFinancingApplication(userId: string, applicationId: string) {
+    const application = await this.db
+      .selectFrom('financing_applications as application')
+      .innerJoin('organizations as org', 'org.id', 'application.organization_id')
+      .innerJoin('organization_members as membership', 'membership.organization_id', 'org.id')
+      .select(financingApplicationColumns)
+      .select([
+        'org.type as organization_type',
+        'org.status as organization_status',
+        'membership.role',
+      ])
+      .where('application.id', '=', applicationId)
+      .where('membership.user_id', '=', userId)
+      .where('membership.status', '=', 'active')
+      .executeTakeFirst();
+    if (!application) return 'not_found' as const;
+    if (
+      application.organization_type !== 'vendor' ||
+      application.organization_status !== 'active' ||
+      !financingApplicationReadRoles.includes(application.role)
+    ) {
+      return 'forbidden' as const;
+    }
+    return toFinancingApplication(application);
   }
 
   async createFinancingApplication(

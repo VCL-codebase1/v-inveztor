@@ -5571,6 +5571,23 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  async function seedApplication(
+    organizationId: string,
+    status = 'draft',
+    createdAt = '2026-01-02T03:04:05.123456Z',
+    id: string = randomUUID(),
+  ) {
+    await database.query(
+      `INSERT INTO public.financing_applications
+        (id, organization_id, product_type, source_resource_id, requested_amount, currency,
+         purpose, metadata, tenor_days, status, created_at, updated_at)
+       VALUES ($1, $2, 'purchase_order_financing', gen_random_uuid(), 9007199254740993.0123, 'NGN',
+               '"Private purpose"'::json, '{"private":true}'::json, 30, $3, $4, $4)`,
+      [id, organizationId, status, createdAt],
+    );
+    return id;
+  }
+
   describe('Sprint 5 listFinancingApplications', () => {
     const path = '/api/v1/financing-applications';
     const operation = 'listFinancingApplications';
@@ -5588,23 +5605,6 @@ describe('Invoice, bid, and purchase order workflows', () => {
       const call = request(listingApp.getHttpServer()).get(path);
       return accessToken === undefined ? call : auth(call, accessToken);
     };
-
-    async function seedApplication(
-      organizationId: string,
-      status = 'draft',
-      createdAt = '2026-01-02T03:04:05.123456Z',
-      id: string = randomUUID(),
-    ) {
-      await database.query(
-        `INSERT INTO public.financing_applications
-          (id, organization_id, product_type, source_resource_id, requested_amount, currency,
-           purpose, metadata, tenor_days, status, created_at, updated_at)
-         VALUES ($1, $2, 'purchase_order_financing', gen_random_uuid(), 9007199254740993.0123, 'NGN',
-                 '"Private purpose"'::json, '{"private":true}'::json, 30, $3, $4, $4)`,
-        [id, organizationId, status, createdAt],
-      );
-      return id;
-    }
 
     test('lists approved vendor roles across organizations and excludes all other tenants', async () => {
       const caller = await registerAndLogin('s5-financing-list-caller');
@@ -5803,6 +5803,166 @@ describe('Invoice, bid, and purchase order workflows', () => {
         await list().expect(401);
       }
       expectContractResponse(operation, await list().expect(429));
+    });
+  });
+
+  describe('Sprint 6 getFinancingApplication', () => {
+    const operation = 'getFinancingApplication';
+    let detailApp: INestApplication;
+
+    beforeEach(async () => {
+      detailApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await detailApp?.close();
+    });
+
+    const get = (id: string, accessToken?: string) => {
+      const call = request(detailApp.getHttpServer()).get(`/api/v1/financing-applications/${id}`);
+      return accessToken === undefined ? call : auth(call, accessToken);
+    };
+
+    test('returns the current contracted details for all five read roles', async () => {
+      const owner = await registerAndLogin('s6-financing-detail-owner');
+      const org = await seedOrg(owner.user.id);
+      const id = await seedApplication(org);
+      const { rows } = await database.query(
+        'SELECT source_resource_id FROM public.financing_applications WHERE id = $1',
+        [id],
+      );
+
+      for (const [role, status] of [
+        ['owner', 'draft'],
+        ['admin', 'submitted'],
+        ['finance', 'approved'],
+        ['member', 'funded'],
+        ['viewer', 'completed'],
+      ] as const) {
+        const actor =
+          role === 'owner' ? owner : await registerAndLogin('s6-financing-detail-reader');
+        if (role !== 'owner') await seedOrgMember(org, actor.user.id, role);
+        await database.query(
+          "UPDATE public.financing_applications SET status = $1, updated_at = '2026-01-03T00:00:00Z' WHERE id = $2",
+          [status, id],
+        );
+        const requestId = randomUUID();
+        const response = await get(id, actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse(operation, response);
+        expect(response.body).toEqual({
+          success: true,
+          data: {
+            id,
+            organizationId: org,
+            productType: 'purchase_order_financing',
+            sourceResourceId: rows[0].source_resource_id,
+            requestedAmount: '9007199254740993.0123',
+            currency: 'NGN',
+            tenorDays: 30,
+            status,
+            createdAt: '2026-01-02T03:04:05.123456Z',
+            updatedAt: '2026-01-03T00:00:00.000Z',
+          },
+          meta: { requestId },
+        });
+      }
+    });
+
+    test('validates UUIDs and rejects missing, invalid or revoked bearer sessions', async () => {
+      const owner = await registerAndLogin('s6-financing-detail-auth');
+      const org = await seedOrg(owner.user.id);
+      const id = await seedApplication(org);
+      expectContractResponse(operation, await get('invalid', owner.accessToken).expect(400));
+      for (const credential of [undefined, 'invalid', token()]) {
+        expectContractResponse(
+          operation,
+          await get(id, credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      await database.query(
+        'UPDATE public.identity_sessions SET revoked_at = now() WHERE user_id = $1',
+        [owner.user.id],
+      );
+      expectContractResponse(
+        operation,
+        await get(id, owner.accessToken).expect('WWW-Authenticate', 'Bearer').expect(401),
+      );
+    });
+
+    test('conceals unknown and foreign applications and rechecks membership on every read', async () => {
+      const owner = await registerAndLogin('s6-financing-detail-tenant');
+      const reader = await registerAndLogin('s6-financing-detail-reader');
+      const outsider = await registerAndLogin('s6-financing-detail-outsider');
+      const org = await seedOrg(owner.user.id);
+      const foreignOrg = await seedOrg(outsider.user.id);
+      await seedOrgMember(org, reader.user.id, 'viewer');
+      const id = await seedApplication(org);
+      const foreignId = await seedApplication(foreignOrg);
+      expectContractResponse(operation, await get(id, reader.accessToken).expect(200));
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [org, reader.user.id],
+      );
+
+      const requestId = randomUUID();
+      const errors = [];
+      for (const [applicationId, credential] of [
+        [randomUUID(), reader.accessToken],
+        [foreignId, owner.accessToken],
+        [id, outsider.accessToken],
+        [id, reader.accessToken],
+      ] as const) {
+        const response = await get(applicationId, credential)
+          .set('X-Request-Id', requestId)
+          .expect(404);
+        expectContractResponse(operation, response);
+        errors.push(JSON.stringify(response.body));
+      }
+      expect(new Set(errors).size).toBe(1);
+    });
+
+    test('forbids active members of ineligible organizations and blocked accounts', async () => {
+      const owner = await registerAndLogin('s6-financing-detail-forbidden');
+      const vendor = await seedOrg(owner.user.id);
+      const investor = await seedOrg(owner.user.id, 'investor');
+      const inactive = await seedOrg(owner.user.id);
+      const accessibleId = await seedApplication(vendor);
+      const investorId = await seedApplication(investor);
+      const inactiveId = await seedApplication(inactive);
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactive,
+      ]);
+      for (const id of [investorId, inactiveId]) {
+        expectContractResponse(operation, await get(id, owner.accessToken).expect(403));
+      }
+
+      await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+        owner.user.id,
+      ]);
+      expectContractResponse(operation, await get(accessibleId, owner.accessToken).expect(403));
+    });
+
+    test('uses the existing error envelope for storage failure', async () => {
+      const caller = await registerAndLogin('s6-financing-detail-storage');
+      const failure = jest
+        .spyOn(detailApp.get(DatabaseService), 'getFinancingApplication')
+        .mockRejectedValueOnce(new Error('hidden storage error'));
+      try {
+        expectContractResponse(operation, await get(randomUUID(), caller.accessToken).expect(500));
+      } finally {
+        failure.mockRestore();
+      }
+    });
+
+    test('uses the existing access-session rate limit', async () => {
+      const id = randomUUID();
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await get(id).expect(401);
+      }
+      expectContractResponse(operation, await get(id).expect(429));
     });
   });
 
