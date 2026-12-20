@@ -5571,6 +5571,241 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  describe('Sprint 5 listFinancingApplications', () => {
+    const path = '/api/v1/financing-applications';
+    const operation = 'listFinancingApplications';
+    let listingApp: INestApplication;
+
+    beforeEach(async () => {
+      listingApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await listingApp?.close();
+    });
+
+    const list = (accessToken?: string) => {
+      const call = request(listingApp.getHttpServer()).get(path);
+      return accessToken === undefined ? call : auth(call, accessToken);
+    };
+
+    async function seedApplication(
+      organizationId: string,
+      status = 'draft',
+      createdAt = '2026-01-02T03:04:05.123456Z',
+      id: string = randomUUID(),
+    ) {
+      await database.query(
+        `INSERT INTO public.financing_applications
+          (id, organization_id, product_type, source_resource_id, requested_amount, currency,
+           purpose, metadata, tenor_days, status, created_at, updated_at)
+         VALUES ($1, $2, 'purchase_order_financing', gen_random_uuid(), 9007199254740993.0123, 'NGN',
+                 '"Private purpose"'::json, '{"private":true}'::json, 30, $3, $4, $4)`,
+        [id, organizationId, status, createdAt],
+      );
+      return id;
+    }
+
+    test('lists approved vendor roles across organizations and excludes all other tenants', async () => {
+      const caller = await registerAndLogin('s5-financing-list-caller');
+      const other = await registerAndLogin('s5-financing-list-other');
+      const ids = [];
+      for (const role of ['owner', 'admin', 'finance', 'member', 'viewer']) {
+        const organizationId = await seedOrg(role === 'owner' ? caller.user.id : other.user.id);
+        if (role !== 'owner') await seedOrgMember(organizationId, caller.user.id, role);
+        ids.push(await seedApplication(organizationId));
+      }
+
+      const foreign = await seedOrg(other.user.id);
+      const suspendedMembership = await seedOrg(other.user.id);
+      const inactive = await seedOrg(caller.user.id);
+      const investor = await seedOrg(caller.user.id, 'investor');
+      await seedOrgMember(suspendedMembership, caller.user.id, 'member');
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [suspendedMembership, caller.user.id],
+      );
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        inactive,
+      ]);
+      for (const organizationId of [foreign, suspendedMembership, inactive, investor]) {
+        await seedApplication(organizationId);
+      }
+
+      const requestId = randomUUID();
+      const response = await list(caller.accessToken)
+        .set('X-Request-Id', requestId)
+        .expect('X-Request-Id', requestId)
+        .expect(200);
+      expectContractResponse(operation, response);
+      expect(response.body.meta.requestId).toBe(requestId);
+      expect(
+        response.body.data.applications.map((application: { id: string }) => application.id),
+      ).toEqual(ids.sort().reverse());
+      for (const application of response.body.data.applications) {
+        expect(application).toMatchObject({
+          productType: 'purchase_order_financing',
+          status: 'draft',
+          requestedAmount: '9007199254740993.0123',
+          currency: 'NGN',
+          tenorDays: 30,
+        });
+        expect(application).not.toHaveProperty('purpose');
+        expect(application).not.toHaveProperty('metadata');
+      }
+      expect(response.body.data.page).toEqual({ hasMore: false, nextCursor: null });
+
+      const empty = await list(caller.accessToken)
+        .query({ status: 'more_information_required' })
+        .expect(200);
+      expectContractResponse(operation, empty);
+      expect(empty.body.data).toEqual({
+        applications: [],
+        page: { hasMore: false, nextCursor: null },
+      });
+    });
+
+    test('requires a bearer session and at least one eligible vendor membership', async () => {
+      const caller = await registerAndLogin('s5-financing-list-no-access');
+      await seedOrg(caller.user.id, 'investor');
+      for (const credential of [undefined, token(), 'invalid']) {
+        expectContractResponse(
+          operation,
+          await list(credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      expectContractResponse(operation, await list(caller.accessToken).expect(403));
+    });
+
+    test('paginates by full timestamp and UUID while restricting the cursor to the caller and filter', async () => {
+      const caller = await registerAndLogin('s5-financing-list-pages');
+      const other = await registerAndLogin('s5-financing-list-pages-other');
+      const retainedOrg = await seedOrg(caller.user.id);
+      const revokedOrg = await seedOrg(other.user.id);
+      await seedOrgMember(revokedOrg, caller.user.id, 'member');
+      const timestamp = '2026-01-02T03:04:05.123456Z';
+      const idPrefix = randomUUID().slice(0, -1);
+      const newest = await seedApplication(
+        retainedOrg,
+        'draft',
+        '2026-01-02T03:04:05.123457Z',
+        `${idPrefix}1`,
+      );
+      const tiedHigh = await seedApplication(revokedOrg, 'draft', timestamp, `${idPrefix}3`);
+      const tiedLow = await seedApplication(retainedOrg, 'draft', timestamp, `${idPrefix}2`);
+      await seedApplication(retainedOrg, 'funded', '2026-01-03T00:00:00Z');
+
+      const first = await list(caller.accessToken).query({ limit: 1, status: 'draft' }).expect(200);
+      expectContractResponse(operation, first);
+      expect(
+        first.body.data.applications.map((application: { id: string }) => application.id),
+      ).toEqual([newest]);
+      expect(first.body.data.page.hasMore).toBe(true);
+      const cursor = first.body.data.page.nextCursor;
+      expect(typeof cursor).toBe('string');
+
+      const second = await list(caller.accessToken)
+        .query({ cursor, limit: 1, status: 'draft' })
+        .expect(200);
+      expectContractResponse(operation, second);
+      expect(
+        second.body.data.applications.map((application: { id: string }) => application.id),
+      ).toEqual([tiedHigh]);
+      const tail = await list(caller.accessToken)
+        .query({
+          cursor: second.body.data.page.nextCursor,
+          limit: 1,
+          status: 'draft',
+        })
+        .expect(200);
+      expectContractResponse(operation, tail);
+      expect(
+        tail.body.data.applications.map((application: { id: string }) => application.id),
+      ).toEqual([tiedLow]);
+      expect(tail.body.data.page).toEqual({ hasMore: false, nextCursor: null });
+
+      const invalidCursors = [
+        await list(other.accessToken).query({ cursor, status: 'draft' }).expect(400),
+        await list(caller.accessToken).query({ cursor, status: 'funded' }).expect(400),
+        await list(caller.accessToken)
+          .query({
+            cursor: cursor.replace(/.$/, cursor.endsWith('A') ? 'B' : 'A'),
+            status: 'draft',
+          })
+          .expect(400),
+      ];
+      for (const response of invalidCursors) expectContractResponse(operation, response);
+
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [revokedOrg, caller.user.id],
+      );
+      const continued = await list(caller.accessToken)
+        .query({ cursor, status: 'draft' })
+        .expect(200);
+      expectContractResponse(operation, continued);
+      expect(
+        continued.body.data.applications.map((application: { id: string }) => application.id),
+      ).toEqual([tiedLow]);
+    });
+
+    test('bounds page sizes and rejects unsupported query input', async () => {
+      const caller = await registerAndLogin('s5-financing-list-limits');
+      const org = await seedOrg(caller.user.id);
+      await database.query(
+        `INSERT INTO public.financing_applications
+          (id, organization_id, product_type, source_resource_id, requested_amount, currency,
+           purpose, status, created_at, updated_at)
+         SELECT gen_random_uuid(), $1, 'invoice_discounting', gen_random_uuid(), 1, 'NGN',
+                '"Purpose"'::json, 'draft', now(), now()
+         FROM generate_series(1, 101)`,
+        [org],
+      );
+      const standard = await list(caller.accessToken).expect(200);
+      const maximum = await list(caller.accessToken).query({ limit: 100 }).expect(200);
+      expectContractResponse(operation, standard);
+      expectContractResponse(operation, maximum);
+      expect(standard.body.data.applications).toHaveLength(20);
+      expect(maximum.body.data.applications).toHaveLength(100);
+      expect(maximum.body.data.page.hasMore).toBe(true);
+
+      for (const query of [
+        'limit=0',
+        'limit=101',
+        'limit=1.5',
+        'limit=1&limit=2',
+        'status=Draft',
+        'status=constructor',
+        'status=draft&status=funded',
+        'cursor=',
+        'cursor=invalid',
+        'cursor=a&cursor=b',
+        'organizationId=anything',
+      ]) {
+        expectContractResponse(operation, await list(caller.accessToken).query(query).expect(400));
+      }
+    });
+
+    test('returns the documented envelope for storage failures', async () => {
+      const caller = await registerAndLogin('s5-financing-list-storage');
+      const failure = jest
+        .spyOn(listingApp.get(DatabaseService), 'listFinancingApplications')
+        .mockRejectedValueOnce(new Error('hidden storage error'));
+      try {
+        expectContractResponse(operation, await list(caller.accessToken).expect(500));
+      } finally {
+        failure.mockRestore();
+      }
+    });
+
+    test('applies the existing access-session rate limit', async () => {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await list().expect(401);
+      }
+      expectContractResponse(operation, await list().expect(429));
+    });
+  });
+
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
 
