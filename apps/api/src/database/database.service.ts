@@ -12,11 +12,7 @@ import {
 import { Pool } from 'pg';
 import { API_ENV, type Environment } from '../config/environment';
 import { accessTokenDigest } from '../modules/authentication/credentials';
-import {
-  decodePurchaseOrderCursor,
-  encodePurchaseOrderCursor,
-  purchaseOrderCursorKey,
-} from './purchase-order-cursor';
+import { decodeListCursor, encodeListCursor } from './list-cursor';
 
 function normalizeOrganizationName(value: string) {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('und');
@@ -306,6 +302,8 @@ const invoiceColumns = [
 ] as const;
 
 const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
+const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
+const financingApplicationCursorKey = 'financing_application_list_cursor_key';
 const purchaseOrderReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 const purchaseOrderColumns = [
   'purchase_order.id',
@@ -2129,14 +2127,14 @@ export class DatabaseService implements OnApplicationShutdown {
       .transaction()
       .setIsolationLevel('repeatable read')
       .execute(async (tx) => {
-        const scope = { userId, status };
+        const scope = { namespace: purchaseOrderCursorKey, userId, status };
         const key = await tx
           .selectFrom('foundation_metadata')
           .select('value')
           .where('key', '=', purchaseOrderCursorKey)
           .executeTakeFirstOrThrow();
         const position =
-          cursor === undefined ? undefined : decodePurchaseOrderCursor(key.value, scope, cursor);
+          cursor === undefined ? undefined : decodeListCursor(key.value, scope, cursor);
         if (cursor !== undefined && !position) return 'bad_cursor' as const;
 
         const eligibleOrganizations = tx
@@ -2174,7 +2172,7 @@ export class DatabaseService implements OnApplicationShutdown {
             hasMore,
             nextCursor:
               hasMore && last
-                ? encodePurchaseOrderCursor(key.value, scope, {
+                ? encodeListCursor(key.value, scope, {
                     createdAt: last.created_at,
                     id: last.id,
                   })
@@ -2474,6 +2472,98 @@ export class DatabaseService implements OnApplicationShutdown {
         createdAt: access.now.toISOString(),
       } satisfies components['schemas']['PurchaseOrder'];
     });
+  }
+
+  async listFinancingApplications(
+    userId: string,
+    options: {
+      status?: components['schemas']['FinancingApplication']['status'];
+      cursor?: string;
+      limit: number;
+    },
+  ) {
+    const { status, cursor, limit } = options;
+    return this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (tx) => {
+        const eligibleOrganizations = tx
+          .selectFrom('organization_members as membership')
+          .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
+          .select('org.id')
+          .where('membership.user_id', '=', userId)
+          .where('membership.status', '=', 'active')
+          .where('membership.role', 'in', ['owner', 'admin', 'finance', 'member', 'viewer'])
+          .where('org.status', '=', 'active')
+          .where('org.type', '=', 'vendor');
+        if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
+
+        const scope = { namespace: financingApplicationCursorKey, userId, status };
+        const key = await tx
+          .selectFrom('foundation_metadata')
+          .select('value')
+          .where('key', '=', financingApplicationCursorKey)
+          .executeTakeFirstOrThrow();
+        const position =
+          cursor === undefined ? undefined : decodeListCursor(key.value, scope, cursor);
+        if (cursor !== undefined && !position) return 'bad_cursor' as const;
+
+        let query = tx
+          .selectFrom('financing_applications as application')
+          .select([
+            'application.id',
+            'application.organization_id',
+            'application.product_type',
+            'application.source_resource_id',
+            'application.requested_amount',
+            'application.currency',
+            'application.tenor_days',
+            'application.status',
+            'application.updated_at',
+            sql<string>`to_char(application.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              'cursor_created_at',
+            ),
+          ])
+          .where('application.organization_id', 'in', eligibleOrganizations);
+        if (status !== undefined) query = query.where('application.status', '=', status);
+        if (position) {
+          query = query.where(sql<boolean>`
+            (application.created_at, application.id) < (${position.createdAt}::timestamptz, ${position.id}::uuid)
+          `);
+        }
+        const rows = await query
+          .orderBy('application.created_at', 'desc')
+          .orderBy('application.id', 'desc')
+          .limit(limit + 1)
+          .execute();
+        const hasMore = rows.length > limit;
+        const pageRows = rows.slice(0, limit);
+        const last = pageRows.at(-1);
+        return {
+          applications: pageRows.map((row) => ({
+            id: row.id,
+            organizationId: row.organization_id,
+            productType: row.product_type,
+            sourceResourceId: row.source_resource_id,
+            requestedAmount: row.requested_amount,
+            currency: row.currency,
+            tenorDays: row.tenor_days,
+            status: row.status,
+            createdAt: row.cursor_created_at,
+            updatedAt: row.updated_at.toISOString(),
+          })),
+          page: {
+            hasMore,
+            nextCursor:
+              hasMore && last
+                ? encodeListCursor(key.value, scope, {
+                    createdAt: last.cursor_created_at,
+                    id: last.id,
+                  })
+                : null,
+          },
+        } satisfies components['schemas']['FinancingApplicationListResponse']['data'];
+      });
   }
 
   async createFinancingApplication(
