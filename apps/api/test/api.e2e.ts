@@ -6283,6 +6283,312 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  describe('Sprint 6 withdrawFinancingApplication', () => {
+    const path = '/api/v1/financing-applications';
+    const operation = 'withdrawFinancingApplication';
+    let withdrawalApp: INestApplication;
+
+    beforeEach(async () => {
+      withdrawalApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await withdrawalApp?.close();
+    });
+
+    const withdraw = (id: string, accessToken?: string) => {
+      const call = request(withdrawalApp.getHttpServer()).post(`${path}/${id}/withdraw`);
+      return accessToken === undefined ? call : auth(call, accessToken);
+    };
+
+    const stored = (id: string) =>
+      database.query('SELECT status, updated_at FROM public.financing_applications WHERE id = $1', [
+        id,
+      ]);
+    const audits = (ids: string[]) =>
+      database.query(
+        'SELECT request_id, actor_user_id, action, occurred_at FROM public.identity_audit_events WHERE request_id = ANY($1)',
+        [ids],
+      );
+
+    async function fixture() {
+      const owner = await registerAndLogin('s6-financing-withdraw-owner');
+      const org = await seedOrg(owner.user.id);
+      const sourceId = await seedOrder(org, 'submitted');
+      const payload = {
+        organizationId: org,
+        productType: 'purchase_order_financing',
+        sourceResourceId: sourceId,
+        requestedAmount: '9007199254740993.0123',
+        currency: 'NGN',
+        purpose: 'Working capital',
+      };
+      const create = () =>
+        auth(request(withdrawalApp.getHttpServer()).post(path), owner.accessToken).send(payload);
+      const created = await create().expect(201);
+      return { owner, org, sourceId, create, id: created.body.data.id as string };
+    }
+
+    test('withdraws from all four eligible states for approved roles even after the source advances', async () => {
+      const { owner, org, sourceId, id } = await fixture();
+      const admin = await registerAndLogin('s6-financing-withdraw-admin');
+      const finance = await registerAndLogin('s6-financing-withdraw-finance');
+      await seedOrgMember(org, admin.user.id, 'admin');
+      await seedOrgMember(org, finance.user.id, 'finance');
+      await database.query(
+        "UPDATE public.purchase_orders SET status = 'under_review' WHERE id = $1",
+        [sourceId],
+      );
+      const readSource = () =>
+        database.query('SELECT * FROM public.purchase_orders WHERE id = $1', [sourceId]);
+      const sourceBefore = (await readSource()).rows;
+      for (const [state, actor] of [
+        ['draft', owner],
+        ['submitted', admin],
+        ['under_review', finance],
+        ['more_information_required', owner],
+      ] as const) {
+        await database.query(
+          "UPDATE public.financing_applications SET status = $1, updated_at = '2026-01-02T00:00:00Z' WHERE id = $2",
+          [state, id],
+        );
+        const requestId = randomUUID();
+        const response = await withdraw(id, actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse(operation, response);
+        expect(response.body.meta.requestId).toBe(requestId);
+        const updatedAt = new Date(response.body.data.updatedAt);
+        expect(response.body.data).toMatchObject({
+          id,
+          organizationId: org,
+          sourceResourceId: sourceId,
+          status: 'withdrawn',
+        });
+        expect((await stored(id)).rows).toEqual([{ status: 'withdrawn', updated_at: updatedAt }]);
+        expect((await audits([requestId])).rows).toEqual([
+          {
+            request_id: requestId,
+            actor_user_id: actor.user.id,
+            action: 'financing_application.withdrawn',
+            occurred_at: updatedAt,
+          },
+        ]);
+      }
+      expect((await readSource()).rows).toEqual(sourceBefore);
+    });
+
+    test('validates the UUID, empty body and bearer session', async () => {
+      const { owner, id } = await fixture();
+      for (const credential of [undefined, 'invalid', token()]) {
+        expectContractResponse(
+          operation,
+          await withdraw(id, credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      expectContractResponse(operation, await withdraw('invalid', owner.accessToken).expect(400));
+      expectContractResponse(operation, await withdraw(id, owner.accessToken).send({}).expect(400));
+      expect((await stored(id)).rows[0].status).toBe('draft');
+    });
+
+    test('enforces tenant permissions on withdrawals and retries', async () => {
+      const { owner, org, id } = await fixture();
+      const finance = await registerAndLogin('s6-financing-withdraw-revoked');
+      const member = await registerAndLogin('s6-financing-withdraw-member');
+      const viewer = await registerAndLogin('s6-financing-withdraw-viewer');
+      const outsider = await registerAndLogin('s6-financing-withdraw-outsider');
+      await seedOrgMember(org, finance.user.id, 'finance');
+      await seedOrgMember(org, member.user.id, 'member');
+      await seedOrgMember(org, viewer.user.id, 'viewer');
+      const investor = await seedOrg(owner.user.id, 'investor');
+      const investorId = await seedApplication(investor, 'withdrawn');
+      expectContractResponse(operation, await withdraw(id, finance.accessToken).expect(200));
+
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [org, finance.user.id],
+      );
+      const requestId = randomUUID();
+      const errors = [];
+      for (const [appId, actor] of [
+        [randomUUID(), owner],
+        [id, outsider],
+        [id, finance],
+      ] as const) {
+        const response = await withdraw(appId, actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect(404);
+        expectContractResponse(operation, response);
+        errors.push(response.body);
+      }
+      expect(errors).toEqual([errors[0], errors[0], errors[0]]);
+
+      for (const actor of [member, viewer]) {
+        expectContractResponse(operation, await withdraw(id, actor.accessToken).expect(403));
+      }
+      expectContractResponse(operation, await withdraw(investorId, owner.accessToken).expect(403));
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        org,
+      ]);
+      expectContractResponse(operation, await withdraw(id, owner.accessToken).expect(403));
+      expect((await audits([requestId])).rows).toEqual([]);
+    });
+
+    test('returns a conflict for every ineligible state', async () => {
+      const { owner, id } = await fixture();
+      const requestIds = [];
+      for (const status of [
+        'approved',
+        'rejected',
+        'funding',
+        'funded',
+        'repayment',
+        'completed',
+        'defaulted',
+      ]) {
+        await database.query('UPDATE public.financing_applications SET status = $1 WHERE id = $2', [
+          status,
+          id,
+        ]);
+        const before = (await stored(id)).rows;
+        const requestId = randomUUID();
+        requestIds.push(requestId);
+        expectContractResponse(
+          operation,
+          await withdraw(id, owner.accessToken).set('X-Request-Id', requestId).expect(409),
+        );
+        expect((await stored(id)).rows).toEqual(before);
+      }
+      expect((await audits(requestIds)).rows).toEqual([]);
+    });
+
+    test('commits one withdrawal across concurrent calls and permits a new eligible draft', async () => {
+      const { owner, org, id, create } = await fixture();
+      const finance = await registerAndLogin('s6-financing-withdraw-concurrent');
+      await seedOrgMember(org, finance.user.id, 'finance');
+      const firstId = randomUUID();
+      const secondId = randomUUID();
+      const retryId = randomUUID();
+      const [first, second] = await Promise.all([
+        withdraw(id, owner.accessToken).set('X-Request-Id', firstId).expect(200),
+        withdraw(id, finance.accessToken).set('X-Request-Id', secondId).expect(200),
+      ]);
+      const retry = await withdraw(id, owner.accessToken).set('X-Request-Id', retryId).expect(200);
+      for (const response of [first, second, retry]) expectContractResponse(operation, response);
+      expect(second.body.data).toEqual(first.body.data);
+      expect(retry.body.data).toEqual(first.body.data);
+      expect(retry.body.meta.requestId).toBe(retryId);
+      const { rows } = await audits([firstId, secondId, retryId]);
+      expect(rows).toHaveLength(1);
+      expect([firstId, secondId]).toContain(rows[0].request_id);
+      expect(rows[0].action).toBe('financing_application.withdrawn');
+      const created = await create().expect(201);
+      expect(created.body.data.id).not.toBe(id);
+      expect((await stored(id)).rows[0].status).toBe('withdrawn');
+    });
+
+    test.each(['withdraw', 'submit'] as const)(
+      'serializes submission and withdrawal when %s reaches the row first',
+      async (firstAction) => {
+        const { owner, org, id } = await fixture();
+        const finance = await registerAndLogin('s6-financing-withdraw-race');
+        await seedOrgMember(org, finance.user.id, 'finance');
+        const submit = () =>
+          auth(
+            request(withdrawalApp.getHttpServer()).post(`${path}/${id}/submit`),
+            finance.accessToken,
+          );
+        const withdrawId = randomUUID();
+        const submitId = randomUUID();
+        const withdrawal = withdraw(id, owner.accessToken).set('X-Request-Id', withdrawId);
+        const submission = submit().set('X-Request-Id', submitId);
+        const writer = await database.connect();
+
+        try {
+          await writer.query('BEGIN');
+          const pid = (await writer.query<{ pid: number }>('SELECT pg_backend_pid() AS pid'))
+            .rows[0]!.pid;
+          await writer.query(
+            'SELECT id FROM public.financing_applications WHERE id = $1 FOR UPDATE',
+            [id],
+          );
+          const first = (firstAction === 'withdraw' ? withdrawal : submission).then(
+            (response) => response,
+          );
+          let waiting = false;
+          for (let attempt = 0; attempt < 75; attempt++) {
+            const result = await database.query(
+              'SELECT 1 FROM pg_stat_activity WHERE $1 = ANY(pg_blocking_pids(pid))',
+              [pid],
+            );
+            if (result.rows.length > 0) {
+              waiting = true;
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 10));
+          }
+
+          const second = (firstAction === 'withdraw' ? submission : withdrawal).then(
+            (response) => response,
+          );
+          await writer.query('COMMIT');
+          const [firstResponse, secondResponse] = await Promise.all([first, second]);
+          expect(waiting).toBe(true);
+          const [withdrawn, submitted] =
+            firstAction === 'withdraw'
+              ? [firstResponse, secondResponse]
+              : [secondResponse, firstResponse];
+          expect(withdrawn.status).toBe(200);
+          expect(submitted.status).toBe(firstAction === 'withdraw' ? 409 : 202);
+          expectContractResponse(operation, withdrawn);
+          expectContractResponse('submitFinancingApplication', submitted);
+          expect((await stored(id)).rows[0].status).toBe('withdrawn');
+          const { rows } = await audits([withdrawId, submitId]);
+          expect(rows.map((row) => row.action).sort()).toEqual(
+            firstAction === 'withdraw'
+              ? ['financing_application.withdrawn']
+              : ['financing_application.submitted', 'financing_application.withdrawn'],
+          );
+        } finally {
+          await writer.query('ROLLBACK');
+          writer.release();
+        }
+      },
+    );
+
+    test('rolls back withdrawal if the audit write fails', async () => {
+      const { owner, id } = await fixture();
+      const before = (await stored(id)).rows;
+      const requestId = 's6-financing-withdraw-audit-rollback';
+      await database.query(
+        `ALTER TABLE public.identity_audit_events ADD CONSTRAINT test_financing_withdrawal_audit
+         CHECK (request_id <> 's6-financing-withdraw-audit-rollback') NOT VALID`,
+      );
+      try {
+        expectContractResponse(
+          operation,
+          await withdraw(id, owner.accessToken).set('X-Request-Id', requestId).expect(500),
+        );
+        expect((await stored(id)).rows).toEqual(before);
+        expect((await audits([requestId])).rows).toEqual([]);
+      } finally {
+        await database.query(
+          'ALTER TABLE public.identity_audit_events DROP CONSTRAINT test_financing_withdrawal_audit',
+        );
+      }
+      expectContractResponse(operation, await withdraw(id, owner.accessToken).expect(200));
+    });
+
+    test('applies the existing access-session rate limit', async () => {
+      const id = randomUUID();
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await withdraw(id).expect(401);
+      }
+      expectContractResponse(operation, await withdraw(id).expect(429));
+    });
+  });
+
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
 
