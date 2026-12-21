@@ -43,3 +43,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [021. S6 financing application submission rules](021-s6-submit-financing-application-rules.md) — defines submitter permissions, source and draft eligibility, and the audited transition to `submitted`.
 - [022. S6 financing application withdrawal rules](022-s6-withdraw-financing-application-rules.md) — defines eligible lifecycle states, tenant permissions, authorized retries, and the audited withdrawal transition.
 - [023. S6 financing product catalogue rules](023-s6-list-financing-products-rules.md) — defines enabled catalogue entries, vendor read permissions, and pagination for `listFinancingProducts`.
+- [024. S6 investment opportunity listing rules](024-s6-list-investment-opportunities-rules.md) — defines publication eligibility, marketplace visibility, source ID disclosure, and pagination for `listInvestmentOpportunities`.
