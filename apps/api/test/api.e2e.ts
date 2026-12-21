@@ -6589,6 +6589,180 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  describe('Sprint 6 listFinancingProducts', () => {
+    const path = '/api/v1/financing-products';
+    const operation = 'listFinancingProducts';
+    const vendorRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
+    let productsApp: INestApplication;
+
+    beforeEach(async () => {
+      productsApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await productsApp?.close();
+    });
+
+    const list = (accessToken?: string) => {
+      const call = request(productsApp.getHttpServer()).get(path);
+      return accessToken === undefined ? call : auth(call, accessToken);
+    };
+
+    const products = [
+      { code: 'invoice_discounting', name: 'Invoice Discounting' },
+      { code: 'purchase_order_financing', name: 'Purchase Order Financing' },
+    ].map((entry) => ({
+      ...entry,
+      enabled: true,
+      minimumAmount: null,
+      maximumAmount: null,
+      currency: null,
+    }));
+
+    test('returns the same approved catalogue for all five roles across vendor tenants', async () => {
+      const owner = await registerAndLogin('s6-products-owner');
+      const org = await seedOrg(owner.user.id);
+      const otherOwner = await registerAndLogin('s6-products-other-tenant');
+      await seedOrg(otherOwner.user.id);
+      const readers = [owner, otherOwner];
+      for (const role of vendorRoles.slice(1)) {
+        const reader = await registerAndLogin(`s6-products-${role}`);
+        await seedOrgMember(org, reader.user.id, role);
+        readers.push(reader);
+      }
+      for (const reader of readers) {
+        const requestId = randomUUID();
+        const listed = await list(reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse(operation, listed);
+        expect(listed.body).toEqual({
+          success: true,
+          data: { products, page: { hasMore: false, nextCursor: null } },
+          meta: { requestId },
+        });
+      }
+    });
+
+    test('keeps catalogue enablement aligned with actual application intake', async () => {
+      const owner = await registerAndLogin('s6-products-intake');
+      const organizationId = await seedOrg(owner.user.id);
+      const invoice = await seedInvoice(organizationId, { status: 'submitted' });
+      const order = await seedOrder(organizationId, 'submitted');
+      const listed = await list(owner.accessToken).expect(200);
+      expectContractResponse(operation, listed);
+      const enabled = listed.body.data.products.map((product: { code: string }) => product.code);
+      for (const [productType, sourceResourceId, currency] of [
+        ['invoice_discounting', invoice, 'USD'],
+        ['purchase_order_financing', order, 'NGN'],
+        ['invoice_factoring', invoice, 'USD'],
+        ['rent_financing', invoice, 'USD'],
+        ['salary_financing', invoice, 'USD'],
+      ] as const) {
+        const result = await auth(
+          request(productsApp.getHttpServer()).post('/api/v1/financing-applications'),
+          owner.accessToken,
+        )
+          .send({
+            organizationId,
+            productType,
+            sourceResourceId,
+            currency,
+            purpose: 'Working capital',
+            requestedAmount: '1',
+          })
+          .expect(enabled.includes(productType) ? 201 : 422);
+        expectContractResponse('createFinancingApplication', result);
+      }
+    });
+
+    test('uses cursor pagination and rejects invalid or unsupported queries', async () => {
+      const owner = await registerAndLogin('s6-products-pages');
+      await seedOrg(owner.user.id);
+      const first = await list(owner.accessToken).query({ limit: 1 }).expect(200);
+      expectContractResponse(operation, first);
+      expect(first.body.data.products).toEqual(products.slice(0, 1));
+      expect(first.body.data.page).toEqual({ hasMore: true, nextCursor: expect.any(String) });
+
+      const next = await list(owner.accessToken)
+        .query({ limit: 1, cursor: first.body.data.page.nextCursor })
+        .expect(200);
+      expectContractResponse(operation, next);
+      expect(next.body.data).toEqual({
+        products: products.slice(1),
+        page: { hasMore: false, nextCursor: null },
+      });
+
+      const maximum = await list(owner.accessToken).query({ limit: 100 }).expect(200);
+      expectContractResponse(operation, maximum);
+      expect(maximum.body.data).toEqual({ products, page: { hasMore: false, nextCursor: null } });
+
+      for (const query of [
+        'cursor=',
+        'cursor=invalid',
+        'cursor=a&cursor=b',
+        'limit=0',
+        'limit=101',
+        'limit=1.5',
+        'limit=1&limit=2',
+        'organizationId=foreign',
+      ]) {
+        expectContractResponse(operation, await list(owner.accessToken).query(query).expect(400));
+      }
+    });
+
+    test('requires a valid session and active vendor membership on every page', async () => {
+      const caller = await registerAndLogin('s6-products-access');
+      const owner = await registerAndLogin('s6-products-access-owner');
+      const org = await seedOrg(owner.user.id);
+      await seedOrg(caller.user.id, 'investor');
+      for (const credential of [undefined, 'invalid', token()]) {
+        expectContractResponse(
+          operation,
+          await list(credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      expectContractResponse(operation, await list(caller.accessToken).expect(403));
+
+      await seedOrgMember(org, caller.user.id, 'viewer');
+      const first = await list(caller.accessToken).query({ limit: 1 }).expect(200);
+      const cursor = first.body.data.page.nextCursor;
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [org, caller.user.id],
+      );
+      expectContractResponse(
+        operation,
+        await list(caller.accessToken).query({ cursor }).expect(403),
+      );
+
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        org,
+      ]);
+      expectContractResponse(operation, await list(owner.accessToken).expect(403));
+    });
+
+    test('returns the documented envelope if the access lookup fails', async () => {
+      const caller = await registerAndLogin('s6-products-storage');
+      const failure = jest
+        .spyOn(productsApp.get(DatabaseService), 'hasFinancingReadAccess')
+        .mockRejectedValueOnce(new Error('hidden storage error'));
+      try {
+        expectContractResponse(operation, await list(caller.accessToken).expect(500));
+      } finally {
+        failure.mockRestore();
+      }
+    });
+
+    test('applies the existing access-session rate limit', async () => {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await list().expect(401);
+      }
+      expectContractResponse(operation, await list().expect(429));
+    });
+  });
+
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
 

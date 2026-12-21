@@ -2519,6 +2519,25 @@ export class DatabaseService implements OnApplicationShutdown {
     });
   }
 
+  private financingReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {
+    return connection
+      .selectFrom('organization_members as membership')
+      .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
+      .select('org.id')
+      .where('membership.user_id', '=', userId)
+      .where('membership.status', '=', 'active')
+      .where('membership.role', 'in', financingApplicationReadRoles)
+      .where('org.status', '=', 'active')
+      .where('org.type', '=', 'vendor');
+  }
+
+  async hasFinancingReadAccess(userId: string) {
+    const organization = await this.financingReadOrganizations(this.db, userId)
+      .limit(1)
+      .executeTakeFirst();
+    return organization !== undefined;
+  }
+
   async listFinancingApplications(
     userId: string,
     options: {
@@ -2532,15 +2551,7 @@ export class DatabaseService implements OnApplicationShutdown {
       .transaction()
       .setIsolationLevel('repeatable read')
       .execute(async (tx) => {
-        const eligibleOrganizations = tx
-          .selectFrom('organization_members as membership')
-          .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
-          .select('org.id')
-          .where('membership.user_id', '=', userId)
-          .where('membership.status', '=', 'active')
-          .where('membership.role', 'in', financingApplicationReadRoles)
-          .where('org.status', '=', 'active')
-          .where('org.type', '=', 'vendor');
+        const eligibleOrganizations = this.financingReadOrganizations(tx, userId);
         if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
 
         const scope = { namespace: financingApplicationCursorKey, userId, status };
