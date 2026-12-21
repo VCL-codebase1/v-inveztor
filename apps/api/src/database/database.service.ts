@@ -338,7 +338,8 @@ const invoiceColumns = [
 const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
 const investmentOpportunityCursorKey = 'investment_opportunity_list_cursor_key';
-const investmentOpportunityReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
+const investmentCommitmentCursorKey = 'investment_commitment_list_cursor_key';
+const investorReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 
 type InvestmentOpportunityRow = Omit<
   Selectable<ApiDatabase['investment_opportunities']>,
@@ -2581,18 +2582,16 @@ export class DatabaseService implements OnApplicationShutdown {
     });
   }
 
-  private findInvestmentMarketplaceMembership(connection: Kysely<ApiDatabase>, userId: string) {
+  private investorReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {
     return connection
       .selectFrom('organization_members as membership')
       .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
       .select('org.id')
       .where('membership.user_id', '=', userId)
       .where('membership.status', '=', 'active')
-      .where('membership.role', 'in', investmentOpportunityReadRoles)
+      .where('membership.role', 'in', investorReadRoles)
       .where('org.status', '=', 'active')
-      .where('org.type', '=', 'investor')
-      .limit(1)
-      .executeTakeFirst();
+      .where('org.type', '=', 'investor');
   }
 
   private publishedInvestmentOpportunities(connection: Kysely<ApiDatabase>) {
@@ -2632,7 +2631,7 @@ export class DatabaseService implements OnApplicationShutdown {
       .transaction()
       .setIsolationLevel('repeatable read')
       .execute(async (tx) => {
-        if (!(await this.findInvestmentMarketplaceMembership(tx, userId))) {
+        if (!(await this.investorReadOrganizations(tx, userId).limit(1).executeTakeFirst())) {
           return 'forbidden' as const;
         }
 
@@ -2680,7 +2679,7 @@ export class DatabaseService implements OnApplicationShutdown {
       .transaction()
       .setIsolationLevel('repeatable read')
       .execute(async (tx) => {
-        if (!(await this.findInvestmentMarketplaceMembership(tx, userId))) {
+        if (!(await this.investorReadOrganizations(tx, userId).limit(1).executeTakeFirst())) {
           return 'forbidden' as const;
         }
 
@@ -2820,6 +2819,79 @@ export class DatabaseService implements OnApplicationShutdown {
       );
       return commitment;
     });
+  }
+
+  async listInvestmentCommitments(
+    userId: string,
+    { cursor, limit }: { cursor?: string; limit: number },
+  ) {
+    return this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (tx) => {
+        const eligibleOrganizations = this.investorReadOrganizations(tx, userId);
+        if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
+
+        const scope = { namespace: investmentCommitmentCursorKey, userId };
+        const key = await tx
+          .selectFrom('foundation_metadata')
+          .select('value')
+          .where('key', '=', investmentCommitmentCursorKey)
+          .executeTakeFirstOrThrow();
+        const position =
+          cursor === undefined ? undefined : decodeListCursor(key.value, scope, cursor);
+        if (cursor !== undefined && !position) return 'bad_cursor' as const;
+
+        let query = tx
+          .selectFrom('investment_commitments')
+          .select([
+            'id',
+            'opportunity_id',
+            'investor_organization_id',
+            'amount',
+            'currency',
+            'status',
+            sql<string>`to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              'created_at_iso',
+            ),
+          ])
+          .where('investor_organization_id', 'in', eligibleOrganizations);
+        if (position) {
+          query = query.where(sql<boolean>`
+            (created_at, id) < (${position.createdAt}::timestamptz, ${position.id}::uuid)
+          `);
+        }
+        const rows = await query
+          .orderBy('created_at', 'desc')
+          .orderBy('id', 'desc')
+          .limit(limit + 1)
+          .execute();
+        const page = rows.slice(0, limit);
+        const hasMore = rows.length > limit;
+        const last = page.at(-1);
+        return {
+          commitments: page.map((row) => ({
+            id: row.id,
+            opportunityId: row.opportunity_id,
+            investorOrganizationId: row.investor_organization_id,
+            amount: row.amount,
+            currency: row.currency,
+            status: row.status,
+            transactionId: null,
+            createdAt: row.created_at_iso,
+          })),
+          page: {
+            hasMore,
+            nextCursor:
+              hasMore && last
+                ? encodeListCursor(key.value, scope, {
+                    createdAt: last.created_at_iso,
+                    id: last.id,
+                  })
+                : null,
+          },
+        } satisfies components['schemas']['InvestmentCommitmentListResponse']['data'];
+      });
   }
 
   private financingReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {
