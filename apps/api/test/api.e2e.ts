@@ -7551,6 +7551,34 @@ describe('Invoice, bid, and purchase order workflows', () => {
       });
     });
 
+    async function seedCommitment(
+      owner: { user: { id: string }; org: string },
+      {
+        id = randomUUID(),
+        createdAt = '2026-01-01T12:00:00.000123Z',
+        opportunityId,
+      }: { id?: string; createdAt?: string; opportunityId?: string } = {},
+    ) {
+      const opportunity = opportunityId ?? (await seedOpportunity());
+      await database.query(
+        `INSERT INTO public.investment_commitments
+           (id, opportunity_id, investor_organization_id, amount, currency, status,
+            acknowledged_disclosure_version, actor_user_id, request_id, created_at)
+         VALUES ($1, $2, $3, '9007199254740993.0123', 'NGN', 'initiated', 'v1', $4, $5, $6)`,
+        [id, opportunity, owner.org, owner.user.id, randomUUID(), createdAt],
+      );
+      return {
+        id,
+        opportunityId: opportunity,
+        investorOrganizationId: owner.org,
+        amount: '9007199254740993.0123',
+        currency: 'NGN',
+        status: 'initiated',
+        transactionId: null,
+        createdAt,
+      };
+    }
+
     describe('listInvestmentCommitments', () => {
       const listOperation = 'listInvestmentCommitments';
       const commitmentsPath = '/api/v1/investment-commitments';
@@ -7558,34 +7586,6 @@ describe('Invoice, bid, and purchase order workflows', () => {
       function history(credential?: string) {
         const call = request(marketplaceApp.getHttpServer()).get(commitmentsPath);
         return credential === undefined ? call : auth(call, credential);
-      }
-
-      async function seedCommitment(
-        owner: { user: { id: string }; org: string },
-        {
-          id = randomUUID(),
-          createdAt = '2026-01-01T12:00:00.000123Z',
-          opportunityId,
-        }: { id?: string; createdAt?: string; opportunityId?: string } = {},
-      ) {
-        const opportunity = opportunityId ?? (await seedOpportunity());
-        await database.query(
-          `INSERT INTO public.investment_commitments
-             (id, opportunity_id, investor_organization_id, amount, currency, status,
-              acknowledged_disclosure_version, actor_user_id, request_id, created_at)
-           VALUES ($1, $2, $3, '9007199254740993.0123', 'NGN', 'initiated', 'v1', $4, $5, $6)`,
-          [id, opportunity, owner.org, owner.user.id, randomUUID(), createdAt],
-        );
-        return {
-          id,
-          opportunityId: opportunity,
-          investorOrganizationId: owner.org,
-          amount: '9007199254740993.0123',
-          currency: 'NGN',
-          status: 'initiated',
-          transactionId: null,
-          createdAt,
-        };
       }
 
       test('returns organization-wide history for all five roles, including colleague instructions after opportunity closure', async () => {
@@ -7820,6 +7820,125 @@ describe('Invoice, bid, and purchase order workflows', () => {
           await history().expect(401);
         }
         expectContractResponse(listOperation, await history().expect(429));
+      });
+    });
+
+    describe('getInvestmentCommitment', () => {
+      const operation = 'getInvestmentCommitment';
+
+      function detail(id: string, credential?: string) {
+        const call = request(marketplaceApp.getHttpServer()).get(
+          `/api/v1/investment-commitments/${id}`,
+        );
+        return credential === undefined ? call : auth(call, credential);
+      }
+
+      test('returns the contracted details and null transaction reference for all five roles after opportunity closure', async () => {
+        const owner = await investor();
+        const opportunityId = await seedOpportunity({
+          status: 'closed',
+          closesAt: '2026-01-01T12:00:00Z',
+        });
+        const commitment = await seedCommitment(owner, { opportunityId });
+        for (const role of ['owner', 'admin', 'finance', 'member', 'viewer']) {
+          const reader = role === 'owner' ? owner : await registerAndLogin(`s6-detail-${role}`);
+          if (role !== 'owner') await seedOrgMember(owner.org, reader.user.id, role);
+          const requestId = randomUUID();
+          const reply = await detail(commitment.id, reader.accessToken)
+            .set('X-Request-Id', requestId)
+            .expect('X-Request-Id', requestId)
+            .expect(200);
+          expectContractResponse(operation, reply);
+          expect(reply.body).toEqual({ success: true, data: commitment, meta: { requestId } });
+        }
+      });
+
+      test('validates the commitment ID, bearer session, and account state', async () => {
+        const owner = await investor();
+        const commitment = await seedCommitment(owner);
+        expectContractResponse(operation, await detail('invalid', owner.accessToken).expect(400));
+        for (const credential of [undefined, 'invalid', token()]) {
+          expectContractResponse(
+            operation,
+            await detail(commitment.id, credential)
+              .expect('WWW-Authenticate', 'Bearer')
+              .expect(401),
+          );
+        }
+        await database.query(
+          "UPDATE public.identity_users SET status = 'suspended' WHERE id = $1",
+          [owner.user.id],
+        );
+        expectContractResponse(
+          operation,
+          await detail(commitment.id, owner.accessToken).expect(403),
+        );
+      });
+
+      test('conceals unknown and foreign commitments and rechecks membership on each request', async () => {
+        const owner = await investor();
+        const reader = await investor();
+        const commitment = await seedCommitment(owner);
+        const requestId = randomUUID();
+        const missing = await detail(randomUUID(), reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect(404);
+        const foreign = await detail(commitment.id, reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect(404);
+        expect(foreign.body).toEqual(missing.body);
+        expectContractResponse(operation, foreign);
+        await seedOrgMember(owner.org, reader.user.id, 'viewer');
+        expectContractResponse(
+          operation,
+          await detail(commitment.id, reader.accessToken).expect(200),
+        );
+        await database.query(
+          "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+          [owner.org, reader.user.id],
+        );
+        const suspended = await detail(commitment.id, reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect(404);
+        expect(suspended.body).toEqual(missing.body);
+        await database.query(
+          'DELETE FROM public.organization_members WHERE organization_id = $1 AND user_id = $2',
+          [owner.org, reader.user.id],
+        );
+        const revoked = await detail(commitment.id, reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect(404);
+        expect(revoked.body).toEqual(missing.body);
+      });
+
+      test('forbids active members of inactive or non-investor owning organizations', async () => {
+        const owner = await investor();
+        const commitment = await seedCommitment(owner);
+        const vendorOrg = await seedOrg(owner.user.id);
+        const vendorCommitment = await seedCommitment({ user: owner.user, org: vendorOrg });
+        await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+          owner.org,
+        ]);
+        for (const id of [commitment.id, vendorCommitment.id]) {
+          expectContractResponse(operation, await detail(id, owner.accessToken).expect(403));
+        }
+      });
+
+      test('returns the documented storage error envelope and enforces the read rate limit', async () => {
+        const owner = await investor();
+        const id = randomUUID();
+        const failure = jest
+          .spyOn(marketplaceApp.get(DatabaseService), 'getInvestmentCommitment')
+          .mockRejectedValueOnce(new Error('hidden storage failure'));
+        try {
+          expectContractResponse(operation, await detail(id, owner.accessToken).expect(500));
+        } finally {
+          failure.mockRestore();
+        }
+        for (let attempt = 1; attempt < accessSessionAttemptsPerSource; attempt++) {
+          await detail(id).expect(401);
+        }
+        expectContractResponse(operation, await detail(id).expect(429));
       });
     });
   });

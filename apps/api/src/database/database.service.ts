@@ -341,6 +341,38 @@ const investmentOpportunityCursorKey = 'investment_opportunity_list_cursor_key';
 const investmentCommitmentCursorKey = 'investment_commitment_list_cursor_key';
 const investorReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 
+const investmentCommitmentColumns = [
+  'investment_commitments.id',
+  'investment_commitments.opportunity_id',
+  'investment_commitments.investor_organization_id',
+  'investment_commitments.amount',
+  'investment_commitments.currency',
+  'investment_commitments.status',
+  sql<string>`to_char(investment_commitments.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+    'created_at_iso',
+  ),
+] as const;
+
+type InvestmentCommitmentRow = Pick<
+  Selectable<ApiDatabase['investment_commitments']>,
+  'id' | 'opportunity_id' | 'investor_organization_id' | 'amount' | 'currency' | 'status'
+> & { created_at_iso: string };
+
+function toInvestmentCommitment(
+  row: InvestmentCommitmentRow,
+): components['schemas']['InvestmentCommitment'] {
+  return {
+    id: row.id,
+    opportunityId: row.opportunity_id,
+    investorOrganizationId: row.investor_organization_id,
+    amount: row.amount,
+    currency: row.currency,
+    status: row.status,
+    transactionId: null,
+    createdAt: row.created_at_iso,
+  };
+}
+
 type InvestmentOpportunityRow = Omit<
   Selectable<ApiDatabase['investment_opportunities']>,
   'closes_at' | 'published_at'
@@ -2844,17 +2876,7 @@ export class DatabaseService implements OnApplicationShutdown {
 
         let query = tx
           .selectFrom('investment_commitments')
-          .select([
-            'id',
-            'opportunity_id',
-            'investor_organization_id',
-            'amount',
-            'currency',
-            'status',
-            sql<string>`to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
-              'created_at_iso',
-            ),
-          ])
+          .select(investmentCommitmentColumns)
           .where('investor_organization_id', 'in', eligibleOrganizations);
         if (position) {
           query = query.where(sql<boolean>`
@@ -2870,16 +2892,7 @@ export class DatabaseService implements OnApplicationShutdown {
         const hasMore = rows.length > limit;
         const last = page.at(-1);
         return {
-          commitments: page.map((row) => ({
-            id: row.id,
-            opportunityId: row.opportunity_id,
-            investorOrganizationId: row.investor_organization_id,
-            amount: row.amount,
-            currency: row.currency,
-            status: row.status,
-            transactionId: null,
-            createdAt: row.created_at_iso,
-          })),
+          commitments: page.map(toInvestmentCommitment),
           page: {
             hasMore,
             nextCursor:
@@ -2892,6 +2905,36 @@ export class DatabaseService implements OnApplicationShutdown {
           },
         } satisfies components['schemas']['InvestmentCommitmentListResponse']['data'];
       });
+  }
+
+  async getInvestmentCommitment(userId: string, commitmentId: string) {
+    const commitment = await this.db
+      .selectFrom('investment_commitments')
+      .innerJoin(
+        'organizations as org',
+        'org.id',
+        'investment_commitments.investor_organization_id',
+      )
+      .innerJoin('organization_members as membership', 'membership.organization_id', 'org.id')
+      .select(investmentCommitmentColumns)
+      .select([
+        'org.type as organization_type',
+        'org.status as organization_status',
+        'membership.role',
+      ])
+      .where('investment_commitments.id', '=', commitmentId)
+      .where('membership.user_id', '=', userId)
+      .where('membership.status', '=', 'active')
+      .executeTakeFirst();
+    if (!commitment) return 'not_found' as const;
+    if (
+      commitment.organization_type !== 'investor' ||
+      commitment.organization_status !== 'active' ||
+      !investorReadRoles.some((role) => role === commitment.role)
+    ) {
+      return 'forbidden' as const;
+    }
+    return toInvestmentCommitment(commitment);
   }
 
   private financingReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {
