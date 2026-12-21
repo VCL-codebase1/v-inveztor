@@ -315,7 +315,8 @@ export function VendorOnboarding() {
       >
         <SubmittedView
           copy="We've received your business, bank and guarantor details along with 4 documents. Our compliance team typically reviews within 1–2 business days — we'll notify you the moment it's done."
-          onLogin={() => router.push("/login")}
+          ctaLabel="Go to dashboard"
+          onLogin={() => router.push("/vendors/dashboard")}
         />
       </OnboardingFrame>
     );

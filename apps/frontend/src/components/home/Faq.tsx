@@ -27,7 +27,7 @@ export function Faq() {
           </p>
           <div className="mt-5">
             <Button href="/creditcheck" arrow className="max-sm:whitespace-normal">
-              Explore CreditCheck
+              Explore Zurix AI
             </Button>
           </div>
         </div>

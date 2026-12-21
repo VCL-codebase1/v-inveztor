@@ -47,7 +47,7 @@ export default function DesignSystemPage() {
           <h2 className="type-display text-[1.6rem]">Type</h2>
           <p className="type-hero text-left">Capital for every stage</p>
           <p className="type-path-title">Capital works differently</p>
-          <p className="type-nav">Home · Financing Solutions · CreditCheck</p>
+          <p className="type-nav">Home · Financing Solutions · Zurix AI</p>
           <p className="type-announce">A smarter way to connect capital with opportunity</p>
         </section>
 

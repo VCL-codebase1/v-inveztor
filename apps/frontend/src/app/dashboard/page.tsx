@@ -10,6 +10,7 @@ import {
   type DashboardProduct,
 } from "@/lib/dashboard-data";
 import { cn } from "@/lib/cn";
+import { loadDraft } from "@/lib/idf-vendor-onboarding";
 
 const productCardClass =
   "relative flex min-h-[9.25rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.34)] bg-[rgba(10,30,62,0.78)] px-4 py-4 text-left text-inherit no-underline transition hover:-translate-y-0.5 hover:border-[rgba(0,190,155,0.65)] hover:bg-[rgba(14,41,82,0.92)] sm:min-h-[9.75rem] sm:px-5 sm:py-[1.15rem]";
@@ -60,7 +61,8 @@ export default function DashboardHomePage() {
   function handleIdfRole(roleId: (typeof IDF_ROLES)[number]["id"]) {
     setIdfOpen(false);
     if (roleId === "vendor") {
-      router.push("/onboarding/idf/vendor");
+      // Already onboarded vendors go straight to their IDF portal.
+      router.push(loadDraft()?.submitted ? "/vendors/dashboard" : "/onboarding/idf/vendor");
       return;
     }
     setFinancierOpen(true);

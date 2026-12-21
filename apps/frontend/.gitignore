@@ -22,6 +22,9 @@
 /dist
 /inveztor-openapi-contract-pack-v1
 
+# Reference copy of the previous platform (read-only source for the FE port)
+/V1-TFP
+
 # misc
 .DS_Store
 *.pem

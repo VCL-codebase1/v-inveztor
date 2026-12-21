@@ -2,7 +2,6 @@ import Image from "next/image";
 import { Button } from "@/components/ui/Button";
 import { Container } from "@/components/ui/Container";
 import { CreditGauge } from "@/components/ui/CreditGauge";
-import { ProductMark } from "@/components/ui/ProductMark";
 
 export function VeriChek() {
   return (
@@ -20,7 +19,10 @@ export function VeriChek() {
       <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(11,32,64,0.72),rgba(11,32,64,0.94))]" />
       <Container className="relative z-2 grid grid-cols-2 items-center gap-[clamp(1.75rem,4vw,3.5rem)] py-[clamp(3.5rem,7vw,5.5rem)] max-nav:grid-cols-1">
         <div className="max-w-[31rem] max-md:max-w-none">
-          <ProductMark brand="verichek" className="mb-3.5 [&_img]:h-[1.65rem] [&_img]:max-w-[7.5rem]" />
+          <div className="mb-3.5 flex items-center gap-2.5">
+            <Image src="/images/zurix-ai.png" alt="" width={67} height={59} className="h-[2.4rem] w-auto" />
+            <p className="text-[1.5rem] leading-none font-bold tracking-[-0.02em] text-white">Zurix AI</p>
+          </div>
           <p className="type-eyebrow">Financial intelligence</p>
           <h2 id="insight-title" className="type-display mt-2.5 text-[#5bc8af]">
             Make your next financial
@@ -30,8 +32,8 @@ export function VeriChek() {
             insight.
           </h2>
           <p className="mt-4 text-md leading-normal text-white/90">
-            CREDCHECK is an integrated automated credit assessment and financial
-            intelligence module that enables SMEs, corporates and financiers to
+            Zurix AI is an integrated automated credit assessment and financial
+            intelligence engine that enables SMEs, corporates and financiers to
             evaluate financial health, creditworthiness and borrowing capacity.
           </p>
           <div className="my-6 mb-6 flex flex-wrap gap-6 max-sm:gap-4">
@@ -49,7 +51,7 @@ export function VeriChek() {
             </div>
           </div>
           <Button href="/creditcheck" arrow className="max-md:min-h-11">
-            Explore CreditCheck
+            Explore Zurix AI
           </Button>
         </div>
 

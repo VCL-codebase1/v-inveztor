@@ -10,7 +10,7 @@ const columns = [
       ["Personal Financing", "/financing-solutions"],
       ["Asset Financing", "/financing-solutions"],
       ["Venture Funds", "/venture-funds"],
-      ["CreditCheck", "/creditcheck"],
+      ["Zurix AI", "/creditcheck"],
     ],
   },
   {

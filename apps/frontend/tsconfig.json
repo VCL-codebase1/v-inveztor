@@ -33,6 +33,7 @@
   "exclude": [
     "node_modules",
     "inveztor-openapi-contract-pack-v1",
+    "V1-TFP",
     "dist"
   ]
 }

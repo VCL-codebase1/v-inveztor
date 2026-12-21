@@ -1,0 +1,84 @@
+export const VENDOR_BASE = "/vendors";
+
+export interface VendorNavItem {
+  href: string;
+  label: string;
+  icon:
+    | "dashboard"
+    | "profile"
+    | "principals"
+    | "kyc"
+    | "invoices"
+    | "bidding"
+    | "financing"
+    | "accounts"
+    | "transactions"
+    | "documents"
+    | "notifications"
+    | "support"
+    | "settings";
+  /** Locked until the vendor account is approved by compliance. */
+  lockedUntilVerified?: boolean;
+  /** Larger row used for the primary group. */
+  primary?: boolean;
+}
+
+export interface VendorNavGroup {
+  label?: string;
+  items: VendorNavItem[];
+}
+
+export const VENDOR_NAV: VendorNavGroup[] = [
+  {
+    items: [
+      { href: "/vendors/dashboard", label: "Dashboard", icon: "dashboard", primary: true },
+      { href: "/vendors/profile", label: "Profile", icon: "profile", primary: true },
+      { href: "/vendors/principals", label: "Principals", icon: "principals", primary: true, lockedUntilVerified: true },
+      { href: "/vendors/kyc", label: "KYC", icon: "kyc", primary: true },
+    ],
+  },
+  {
+    label: "Trading",
+    items: [
+      { href: "/vendors/invoices", label: "Invoices", icon: "invoices", lockedUntilVerified: true },
+      { href: "/vendors/bidding", label: "Bidding", icon: "bidding", lockedUntilVerified: true },
+      { href: "/vendors/financing", label: "Financing", icon: "financing", lockedUntilVerified: true },
+    ],
+  },
+  {
+    label: "Money",
+    items: [
+      { href: "/vendors/accounts", label: "Accounts & wallet", icon: "accounts", lockedUntilVerified: true },
+      { href: "/vendors/transactions", label: "Transactions", icon: "transactions", lockedUntilVerified: true },
+    ],
+  },
+  {
+    label: "General",
+    items: [
+      { href: "/vendors/documents", label: "Documents", icon: "documents" },
+      { href: "/vendors/notifications", label: "Notifications", icon: "notifications" },
+      { href: "/vendors/support", label: "Support", icon: "support" },
+      { href: "/vendors/settings", label: "Settings", icon: "settings" },
+    ],
+  },
+];
+
+/** Page titles for the header, keyed by first path segment after /vendors. */
+export const VENDOR_ROUTE_TITLES: Record<string, string> = {
+  profile: "Profile",
+  principals: "Principals",
+  kyc: "KYC",
+  invoices: "Invoices",
+  bidding: "Bidding",
+  financing: "Financing",
+  accounts: "Accounts & Wallet",
+  transactions: "Transactions",
+  documents: "Documents",
+  notifications: "Notifications",
+  support: "Support",
+  settings: "Settings",
+};
+
+export function isNavActive(pathname: string, href: string) {
+  return pathname === href || pathname.startsWith(`${href}/`);
+}

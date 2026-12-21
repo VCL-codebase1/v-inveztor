@@ -2,7 +2,7 @@ export const navLinks = [
   { href: "/", label: "Home" },
   { href: "/financing-solutions", label: "Financing solutions" },
   { href: "/venture-funds", label: "Venture Funds" },
-  { href: "/creditcheck", label: "CreditCheck" },
+  { href: "/creditcheck", label: "Zurix AI" },
   { href: "/borrowers", label: "For Borrowers" },
   { href: "/financiers", label: "For Financiers" },
   { href: "/resources", label: "Resources" },
@@ -131,7 +131,7 @@ export const steps = [
   {
     n: "05",
     title: "Credit assessment",
-    body: "CREDCHECK evaluates the applicant using available authorised data.",
+    body: "Zurix AI evaluates the applicant using available authorised data.",
   },
   {
     n: "06",
@@ -155,7 +155,7 @@ export const faqs = [
   },
   {
     q: "How is my credit profile assessed?",
-    a: "CREDCHECK evaluates financial health, creditworthiness and borrowing capacity using authorised financial and identity information.",
+    a: "Zurix AI evaluates financial health, creditworthiness and borrowing capacity using authorised financial and identity information.",
   },
   {
     q: "Can I invest in businesses through V-Inveztor?",

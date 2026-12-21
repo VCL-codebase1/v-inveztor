@@ -550,11 +550,13 @@ export function SubmittedView({
   bullets,
   minInvestment,
   onLogin,
+  ctaLabel = "Login",
 }: {
   copy: string;
   bullets?: string[];
   minInvestment?: string;
   onLogin: () => void;
+  ctaLabel?: string;
 }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-1 py-6 text-center sm:px-4 sm:py-10">
@@ -592,7 +594,7 @@ export function SubmittedView({
         className="mt-8 inline-flex min-h-11 w-full max-w-[18rem] cursor-pointer items-center justify-center rounded-[0.75rem] bg-[#0d2242] text-[0.92rem] font-semibold text-white"
         onClick={onLogin}
       >
-        Login
+        {ctaLabel}
       </button>
     </div>
   );
