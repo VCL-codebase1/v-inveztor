@@ -9,6 +9,7 @@ import { CreditModule } from './modules/credit/credit.module';
 import { InvoicesModule } from './modules/invoices/invoices.module';
 import { FinancingApplicationsModule } from './modules/financing-applications/financing-applications.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
+import { InvestmentOpportunitiesModule } from './modules/investment-opportunities/investment-opportunities.module';
 
 @Module({
   imports: [
@@ -22,6 +23,7 @@ import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.
     InvoicesModule,
     PurchaseOrdersModule,
     FinancingApplicationsModule,
+    InvestmentOpportunitiesModule,
   ],
 })
 export class AppModule {}

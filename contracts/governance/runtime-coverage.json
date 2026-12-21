@@ -102,6 +102,7 @@
   ],
   "listFinancingApplications": [200, 400, 401, 403, 429, 500],
   "listFinancingProducts": [200, 400, 401, 403, 429, 500],
+  "listInvestmentOpportunities": [200, 400, 401, 403, 429, 500],
   "listInvoiceBids": [200, 400, 401, 403, 404],
   "listInvoiceDocuments": [
     200,

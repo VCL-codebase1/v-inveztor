@@ -212,6 +212,21 @@ interface ApiDatabase {
     description: string | null;
     created_at: Date;
   };
+  investment_opportunities: {
+    id: string;
+    title: string;
+    summary: string | null;
+    source_type: components['schemas']['InvestmentOpportunity']['sourceType'];
+    source_resource_id: string;
+    target_amount: string;
+    committed_amount: string;
+    currency: string;
+    indicative_return_rate: string | null;
+    disclosure_version: string;
+    status: components['schemas']['InvestmentOpportunity']['status'];
+    published_at: Date | null;
+    closes_at: Date;
+  };
   financing_applications: {
     id: string;
     organization_id: string;
@@ -303,6 +318,8 @@ const invoiceColumns = [
 
 const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
+const investmentOpportunityCursorKey = 'investment_opportunity_list_cursor_key';
+const investmentOpportunityReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 const financingApplicationCursorKey = 'financing_application_list_cursor_key';
 const withdrawableFinancingApplicationStatuses = [
   'draft',
@@ -2517,6 +2534,104 @@ export class DatabaseService implements OnApplicationShutdown {
         createdAt: access.now.toISOString(),
       } satisfies components['schemas']['PurchaseOrder'];
     });
+  }
+
+  async listInvestmentOpportunities(
+    userId: string,
+    options: {
+      sourceType?: components['schemas']['InvestmentOpportunity']['sourceType'];
+      cursor?: string;
+      limit: number;
+    },
+  ) {
+    const { sourceType, cursor, limit } = options;
+    return this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .execute(async (tx) => {
+        const membership = await tx
+          .selectFrom('organization_members as membership')
+          .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
+          .select('org.id')
+          .where('membership.user_id', '=', userId)
+          .where('membership.status', '=', 'active')
+          .where('membership.role', 'in', investmentOpportunityReadRoles)
+          .where('org.status', '=', 'active')
+          .where('org.type', '=', 'investor')
+          .limit(1)
+          .executeTakeFirst();
+        if (!membership) return 'forbidden' as const;
+
+        const scope = { namespace: investmentOpportunityCursorKey, userId, status: sourceType };
+        const key = await tx
+          .selectFrom('foundation_metadata')
+          .select('value')
+          .where('key', '=', investmentOpportunityCursorKey)
+          .executeTakeFirstOrThrow();
+        const position =
+          cursor === undefined ? undefined : decodeListCursor(key.value, scope, cursor);
+        if (cursor !== undefined && !position) return 'bad_cursor' as const;
+
+        let query = tx
+          .selectFrom('investment_opportunities')
+          .select([
+            'id',
+            'title',
+            'summary',
+            'source_type',
+            'source_resource_id',
+            'target_amount',
+            'committed_amount',
+            'currency',
+            'indicative_return_rate',
+            'disclosure_version',
+            'status',
+            sql<string>`to_char(closes_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              'closes_at',
+            ),
+          ])
+          .where('status', '=', 'published')
+          .where('published_at', '<=', sql<Date>`statement_timestamp()`)
+          .where('closes_at', '>', sql<Date>`statement_timestamp()`);
+        if (sourceType !== undefined) query = query.where('source_type', '=', sourceType);
+        if (position) {
+          query = query.where(sql<boolean>`
+            (closes_at, id) > (${position.createdAt}::timestamptz, ${position.id}::uuid)
+          `);
+        }
+        const rows = await query
+          .orderBy('closes_at')
+          .orderBy('id')
+          .limit(limit + 1)
+          .execute();
+        const page = rows.slice(0, limit);
+        const last = page.at(-1);
+        const hasMore = rows.length > limit;
+
+        return {
+          opportunities: page.map((row) => ({
+            id: row.id,
+            title: row.title,
+            summary: row.summary ?? undefined,
+            sourceType: row.source_type,
+            sourceResourceId: row.source_resource_id,
+            targetAmount: row.target_amount,
+            committedAmount: row.committed_amount,
+            currency: row.currency,
+            indicativeReturnRate: row.indicative_return_rate,
+            disclosureVersion: row.disclosure_version,
+            status: row.status,
+            closesAt: row.closes_at,
+          })),
+          page: {
+            hasMore,
+            nextCursor:
+              hasMore && last
+                ? encodeListCursor(key.value, scope, { createdAt: last.closes_at, id: last.id })
+                : null,
+          },
+        } satisfies components['schemas']['InvestmentOpportunityListResponse']['data'];
+      });
   }
 
   private financingReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {
