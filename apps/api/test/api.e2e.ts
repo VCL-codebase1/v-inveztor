@@ -6763,6 +6763,309 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
+  describe('Sprint 6 listInvestmentOpportunities', () => {
+    const operation = 'listInvestmentOpportunities';
+    const path = '/api/v1/investment-opportunities';
+    const fixtureIds: string[] = [];
+    let marketplaceApp: INestApplication;
+
+    beforeEach(async () => {
+      marketplaceApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await marketplaceApp?.close();
+      await database.query('DELETE FROM public.investment_opportunities WHERE id = ANY($1)', [
+        fixtureIds.splice(0),
+      ]);
+    });
+
+    function list(accessToken?: string) {
+      const call = request(marketplaceApp.getHttpServer()).get(path);
+      return accessToken === undefined ? call : auth(call, accessToken);
+    }
+
+    async function investor() {
+      const caller = await registerAndLogin('s6-marketplace-investor');
+      const org = await seedOrg(caller.user.id, 'investor');
+      return { ...caller, org };
+    }
+
+    async function seedOpportunity({
+      id = randomUUID(),
+      sourceId = randomUUID(),
+      sourceType = 'invoice_discounting',
+      status = 'published',
+      publishedAt = new Date(Date.now() - 60000).toISOString(),
+      closesAt = new Date(Date.now() + 3600000).toISOString(),
+    }: {
+      id?: string;
+      sourceId?: string;
+      sourceType?: string;
+      status?: string;
+      publishedAt?: string | null;
+      closesAt?: string;
+    } = {}) {
+      await database.query(
+        `INSERT INTO public.investment_opportunities
+          (id, title, summary, source_type, source_resource_id, target_amount, committed_amount,
+           currency, indicative_return_rate, disclosure_version, status, published_at, closes_at)
+         VALUES ($1, 'Working capital', 'Marketplace summary', $2, $3, '9007199254740993.0123',
+                 '1000.0010', 'NGN', NULL, 'v1', $4, $5, $6)`,
+        [id, sourceType, sourceId, status, publishedAt, closesAt],
+      );
+      fixtureIds.push(id);
+      return id;
+    }
+
+    test('returns the approved publication including source ID to all five roles across investor tenants', async () => {
+      const owner = await investor();
+      const other = await investor();
+      const vendor = await registerAndLogin('s6-marketplace-source-owner');
+      const vendorOrg = await seedOrg(vendor.user.id);
+      const sourceId = await seedInvoice(vendorOrg, { status: 'submitted' });
+      const closesAt = new Date(Date.now() + 1800000).toISOString();
+      const id = await seedOpportunity({ sourceId, closesAt });
+      const readers = [owner, other];
+      for (const role of ['admin', 'finance', 'member', 'viewer']) {
+        const reader = await registerAndLogin(`s6-marketplace-${role}`);
+        await seedOrgMember(owner.org, reader.user.id, role);
+        readers.push({ ...reader, org: owner.org });
+      }
+      for (const reader of readers) {
+        const requestId = randomUUID();
+        const response = await list(reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse(operation, response);
+        expect(response.body).toEqual({
+          success: true,
+          data: {
+            opportunities: [
+              {
+                id,
+                title: 'Working capital',
+                summary: 'Marketplace summary',
+                sourceType: 'invoice_discounting',
+                sourceResourceId: sourceId,
+                targetAmount: '9007199254740993.0123',
+                committedAmount: '1000.0010',
+                currency: 'NGN',
+                indicativeReturnRate: null,
+                disclosureVersion: 'v1',
+                status: 'published',
+                closesAt: closesAt.replace('Z', '000Z'),
+              },
+            ],
+            page: { hasMore: false, nextCursor: null },
+          },
+          meta: { requestId },
+        });
+      }
+      await auth(
+        request(marketplaceApp.getHttpServer()).get(`/api/v1/invoices/${sourceId}`),
+        owner.accessToken,
+      ).expect(404);
+    });
+
+    test('excludes records without current publication and never derives listings from source state', async () => {
+      const caller = await investor();
+      const vendor = await registerAndLogin('s6-marketplace-source-only');
+      const vendorOrg = await seedOrg(vendor.user.id);
+      await seedInvoice(vendorOrg, { status: 'listed' });
+      await seedApplication(vendorOrg, 'approved');
+      await seedOpportunity({ publishedAt: null });
+      await seedOpportunity({ publishedAt: new Date(Date.now() + 60000).toISOString() });
+      for (const status of ['fully_committed', 'closed', 'cancelled']) {
+        await seedOpportunity({ status });
+      }
+      const cutoff = await seedOpportunity();
+      await database.query(
+        'UPDATE public.investment_opportunities SET closes_at = statement_timestamp() WHERE id = $1',
+        [cutoff],
+      );
+      const response = await list(caller.accessToken).expect(200);
+      expectContractResponse(operation, response);
+      expect(response.body.data).toEqual({
+        opportunities: [],
+        page: { hasMore: false, nextCursor: null },
+      });
+    });
+
+    test('paginates by closing time and UUID at database precision and binds the cursor to caller and filter', async () => {
+      const caller = await investor();
+      const other = await investor();
+      const tiedAt = new Date(Date.now() + 600000).toISOString().replace('Z', '123Z');
+      const laterAt = tiedAt.replace('123Z', '124Z');
+      const prefix = randomUUID().slice(0, -1);
+      const firstId = await seedOpportunity({ id: `${prefix}2`, closesAt: tiedAt });
+      const secondId = await seedOpportunity({ id: `${prefix}3`, closesAt: tiedAt });
+      const lastId = await seedOpportunity({ id: `${prefix}1`, closesAt: laterAt });
+      await seedOpportunity({ sourceType: 'purchase_order', closesAt: tiedAt });
+
+      const filter = { sourceType: 'invoice_discounting', limit: 1 };
+      const first = await list(caller.accessToken).query(filter).expect(200);
+      expectContractResponse(operation, first);
+      expect(first.body.data.opportunities).toMatchObject([{ id: firstId, closesAt: tiedAt }]);
+      const cursor = first.body.data.page.nextCursor as string;
+      expect(first.body.data.page.hasMore).toBe(true);
+      const second = await list(caller.accessToken)
+        .query({ ...filter, cursor })
+        .expect(200);
+      expectContractResponse(operation, second);
+      expect(second.body.data.opportunities).toMatchObject([{ id: secondId }]);
+      const third = await list(caller.accessToken)
+        .query({ ...filter, cursor: second.body.data.page.nextCursor })
+        .expect(200);
+      expectContractResponse(operation, third);
+      expect(third.body.data.opportunities).toMatchObject([{ id: lastId, closesAt: laterAt }]);
+      expect(third.body.data.page).toEqual({ hasMore: false, nextCursor: null });
+
+      const modified = cursor.slice(0, -1) + (cursor.endsWith('A') ? 'B' : 'A');
+      for (const response of [
+        await list(other.accessToken)
+          .query({ ...filter, cursor })
+          .expect(400),
+        await list(caller.accessToken).query({ sourceType: 'purchase_order', cursor }).expect(400),
+        await list(caller.accessToken)
+          .query({ ...filter, cursor: modified })
+          .expect(400),
+      ]) {
+        expectContractResponse(operation, response);
+      }
+      const empty = await list(caller.accessToken).query({ sourceType: 'rent' }).expect(200);
+      expectContractResponse(operation, empty);
+      expect(empty.body.data).toEqual({
+        opportunities: [],
+        page: { hasMore: false, nextCursor: null },
+      });
+    });
+
+    test('rechecks publication and closing time between pages', async () => {
+      const caller = await investor();
+      const firstId = await seedOpportunity();
+      const expiredId = await seedOpportunity();
+      const cancelledId = await seedOpportunity();
+      await database.query(
+        `UPDATE public.investment_opportunities AS opportunity
+         SET closes_at = statement_timestamp() + timing.delay
+         FROM (VALUES ($1::uuid, interval '2 seconds'), ($2::uuid, interval '3 seconds'),
+                      ($3::uuid, interval '1 hour')) AS timing(id, delay)
+         WHERE opportunity.id = timing.id`,
+        [firstId, expiredId, cancelledId],
+      );
+      const first = await list(caller.accessToken).query({ limit: 1 }).expect(200);
+      expectContractResponse(operation, first);
+      expect(first.body.data.opportunities).toMatchObject([{ id: firstId }]);
+      expect(first.body.data.page.hasMore).toBe(true);
+      await database.query(
+        "UPDATE public.investment_opportunities SET status = 'cancelled' WHERE id = $1",
+        [cancelledId],
+      );
+      await database.query(
+        `SELECT pg_sleep(GREATEST(0, EXTRACT(EPOCH FROM (closes_at - clock_timestamp()))))
+         FROM public.investment_opportunities WHERE id = $1`,
+        [expiredId],
+      );
+      const next = await list(caller.accessToken)
+        .query({ cursor: first.body.data.page.nextCursor })
+        .expect(200);
+      expectContractResponse(operation, next);
+      expect(next.body.data).toEqual({
+        opportunities: [],
+        page: { hasMore: false, nextCursor: null },
+      });
+    }, 10000);
+
+    test('checks investor access on every request and conceals data from ineligible callers', async () => {
+      const owner = await investor();
+      const reader = await registerAndLogin('s6-marketplace-access');
+      await seedOrg(reader.user.id);
+      await seedOpportunity();
+      await seedOpportunity();
+      for (const credential of [undefined, 'invalid', token()]) {
+        expectContractResponse(
+          operation,
+          await list(credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      expectContractResponse(operation, await list(reader.accessToken).expect(403));
+      await seedOrgMember(owner.org, reader.user.id, 'viewer');
+      const first = await list(reader.accessToken).query({ limit: 1 }).expect(200);
+      await database.query(
+        "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+        [owner.org, reader.user.id],
+      );
+      expectContractResponse(
+        operation,
+        await list(reader.accessToken)
+          .query({ cursor: first.body.data.page.nextCursor })
+          .expect(403),
+      );
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        owner.org,
+      ]);
+      expectContractResponse(operation, await list(owner.accessToken).expect(403));
+    });
+
+    test('validates the query and enforces the default and maximum limits', async () => {
+      const caller = await investor();
+      const { rows } = await database.query<{ id: string }>(
+        `INSERT INTO public.investment_opportunities
+          (id, title, source_type, source_resource_id, target_amount, committed_amount,
+           currency, disclosure_version, status, published_at, closes_at)
+         SELECT gen_random_uuid(), 'Opportunity', 'salary', gen_random_uuid(), 100, 0, 'NGN',
+                'v1', 'published', statement_timestamp(), statement_timestamp() + interval '1 hour'
+         FROM generate_series(1, 101)
+         RETURNING id`,
+      );
+      fixtureIds.push(...rows.map(({ id }) => id));
+      const standard = await list(caller.accessToken).query({ sourceType: 'salary' }).expect(200);
+      const maximum = await list(caller.accessToken)
+        .query({ sourceType: 'salary', limit: 100 })
+        .expect(200);
+      for (const response of [standard, maximum]) expectContractResponse(operation, response);
+      expect(standard.body.data.opportunities).toHaveLength(20);
+      expect(maximum.body.data.opportunities).toHaveLength(100);
+      expect(maximum.body.data.page.hasMore).toBe(true);
+      for (const query of [
+        'sourceType=constructor',
+        'sourceType=Invoice_discounting',
+        'sourceType=rent&sourceType=salary',
+        'limit=0',
+        'limit=101',
+        'limit=1.5',
+        'limit=1&limit=2',
+        'cursor=',
+        'cursor=invalid',
+        'cursor=a&cursor=b',
+        'organizationId=other',
+      ]) {
+        expectContractResponse(operation, await list(caller.accessToken).query(query).expect(400));
+      }
+    });
+
+    test('uses the documented envelope on storage failure', async () => {
+      const caller = await investor();
+      const failure = jest
+        .spyOn(marketplaceApp.get(DatabaseService), 'listInvestmentOpportunities')
+        .mockRejectedValueOnce(new Error('hidden storage error'));
+      try {
+        expectContractResponse(operation, await list(caller.accessToken).expect(500));
+      } finally {
+        failure.mockRestore();
+      }
+    });
+
+    test('enforces the existing access-session rate limit', async () => {
+      for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await list().expect(401);
+      }
+      expectContractResponse(operation, await list().expect(429));
+    });
+  });
+
   describe('withdrawBid', () => {
     let withdrawalApp: INestApplication;
 
