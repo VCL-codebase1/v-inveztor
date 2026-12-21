@@ -60,6 +60,7 @@
   "getFinancingApplication": [200, 400, 401, 403, 404, 429, 500],
   "getInvestmentOpportunity": [200, 400, 401, 403, 404, 429, 500],
   "createInvestmentCommitment": [201, 400, 401, 403, 404, 409, 422, 429, 500],
+  "listInvestmentCommitments": [200, 400, 401, 403, 429, 500],
   "getHealth": [
     200,
     400
