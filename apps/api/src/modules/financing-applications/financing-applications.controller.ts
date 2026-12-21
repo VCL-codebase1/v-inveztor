@@ -211,13 +211,7 @@ export class FinancingApplicationsController {
     @Headers('x-request-id') requestId: string,
   ): Promise<components['schemas']['FinancingApplicationResponse']> {
     const authorization = this.requireAuthorization(request, response);
-    if (
-      !isUUID(applicationId) ||
-      !/^0+$/.test(request.get('Content-Length') ?? '0') ||
-      request.get('Transfer-Encoding')
-    ) {
-      throw new BadRequestException();
-    }
+    this.validateBodylessAction(request, applicationId);
 
     const result = await this.db.submitFinancingApplication(
       authorization,
@@ -225,6 +219,35 @@ export class FinancingApplicationsController {
       requestId,
     );
     return this.mutationResponse(result, response, requestId);
+  }
+
+  @Post(':applicationId/withdraw')
+  @HttpCode(200)
+  async withdraw(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('applicationId') applicationId: string,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['FinancingApplicationResponse']> {
+    const authorization = this.requireAuthorization(request, response);
+    this.validateBodylessAction(request, applicationId);
+
+    const result = await this.db.withdrawFinancingApplication(
+      authorization,
+      applicationId,
+      requestId,
+    );
+    return this.mutationResponse(result, response, requestId);
+  }
+
+  private validateBodylessAction(request: Request, applicationId: string) {
+    if (
+      !isUUID(applicationId) ||
+      !/^0+$/.test(request.get('Content-Length') ?? '0') ||
+      request.get('Transfer-Encoding')
+    ) {
+      throw new BadRequestException();
+    }
   }
 
   private requireAuthorization(request: Request, response: Response) {

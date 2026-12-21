@@ -304,6 +304,12 @@ const invoiceColumns = [
 const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
 const financingApplicationCursorKey = 'financing_application_list_cursor_key';
+const withdrawableFinancingApplicationStatuses = [
+  'draft',
+  'submitted',
+  'under_review',
+  'more_information_required',
+] as const;
 const financingApplicationWriteRoles = ['owner', 'admin', 'finance'] as const;
 const financingApplicationReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 const financingApplicationColumns = [
@@ -2642,6 +2648,32 @@ export class DatabaseService implements OnApplicationShutdown {
       .executeTakeFirst();
   }
 
+  private async lockFinancingApplicationForWrite(
+    tx: Transaction<ApiDatabase>,
+    accessDigest: string,
+    applicationId: string,
+  ) {
+    const session = await this.lockAccessSession(tx, accessDigest);
+    if (!session) return 'unauthorized' as const;
+    const { user } = session;
+    if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
+
+    const application = await this.financingApplicationForMember(tx, user.id, applicationId)
+      .select('application.purpose')
+      .forUpdate('application')
+      .forShare(['org', 'membership'])
+      .executeTakeFirst();
+    if (!application) return 'not_found' as const;
+    if (
+      application.organization_type !== 'vendor' ||
+      application.organization_status !== 'active' ||
+      !financingApplicationWriteRoles.some((role) => role === application.role)
+    ) {
+      return 'forbidden' as const;
+    }
+    return { application, user };
+  }
+
   async submitFinancingApplication(
     authorization: string,
     applicationId: string,
@@ -2651,24 +2683,9 @@ export class DatabaseService implements OnApplicationShutdown {
     if (!accessDigest) return 'unauthorized' as const;
 
     return this.db.transaction().execute(async (tx) => {
-      const session = await this.lockAccessSession(tx, accessDigest);
-      if (!session) return 'unauthorized' as const;
-      const { user } = session;
-      if (!sessionStatuses.some((status) => status === user.status)) return 'forbidden' as const;
-
-      const application = await this.financingApplicationForMember(tx, user.id, applicationId)
-        .select('application.purpose')
-        .forUpdate('application')
-        .forShare(['org', 'membership'])
-        .executeTakeFirst();
-      if (!application) return 'not_found' as const;
-      if (
-        application.organization_type !== 'vendor' ||
-        application.organization_status !== 'active' ||
-        !financingApplicationWriteRoles.some((role) => role === application.role)
-      ) {
-        return 'forbidden' as const;
-      }
+      const access = await this.lockFinancingApplicationForWrite(tx, accessDigest, applicationId);
+      if (typeof access === 'string') return access;
+      const { application, user } = access;
       if (application.status !== 'draft') return 'conflict' as const;
 
       const {
@@ -2722,6 +2739,50 @@ export class DatabaseService implements OnApplicationShutdown {
         .execute();
 
       return toFinancingApplication(submitted);
+    });
+  }
+
+  async withdrawFinancingApplication(
+    authorization: string,
+    applicationId: string,
+    requestId: string,
+  ) {
+    const accessDigest = accessTokenDigest(authorization);
+    if (!accessDigest) return 'unauthorized' as const;
+
+    return this.db.transaction().execute(async (tx) => {
+      const access = await this.lockFinancingApplicationForWrite(tx, accessDigest, applicationId);
+      if (typeof access === 'string') return access;
+      const { application, user } = access;
+
+      if (application.status === 'withdrawn') return toFinancingApplication(application);
+      if (
+        !withdrawableFinancingApplicationStatuses.some((status) => status === application.status)
+      ) {
+        return 'conflict' as const;
+      }
+
+      const now = new Date();
+      const withdrawn = await tx
+        .updateTable('financing_applications as application')
+        .set({ status: 'withdrawn', updated_at: now })
+        .where('application.id', '=', application.id)
+        .returning(financingApplicationColumns)
+        .executeTakeFirstOrThrow();
+
+      await tx
+        .insertInto('identity_audit_events')
+        .values({
+          actor_user_id: user.id,
+          target_user_id: user.id,
+          action: 'financing_application.withdrawn',
+          result: 'success',
+          request_id: requestId,
+          occurred_at: now,
+        })
+        .execute();
+
+      return toFinancingApplication(withdrawn);
     });
   }
 
