@@ -10,6 +10,7 @@ import { InvoicesModule } from './modules/invoices/invoices.module';
 import { FinancingApplicationsModule } from './modules/financing-applications/financing-applications.module';
 import { PurchaseOrdersModule } from './modules/purchase-orders/purchase-orders.module';
 import { InvestmentOpportunitiesModule } from './modules/investment-opportunities/investment-opportunities.module';
+import { TransactionsModule } from './modules/transactions/transactions.module';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { InvestmentOpportunitiesModule } from './modules/investment-opportunitie
     PurchaseOrdersModule,
     FinancingApplicationsModule,
     InvestmentOpportunitiesModule,
+    TransactionsModule,
   ],
 })
 export class AppModule {}
