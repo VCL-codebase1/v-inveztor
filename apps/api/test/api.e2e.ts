@@ -6763,7 +6763,7 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
-  describe('Sprint 6 listInvestmentOpportunities', () => {
+  describe('Sprint 6 investment opportunity reads', () => {
     const operation = 'listInvestmentOpportunities';
     const path = '/api/v1/investment-opportunities';
     const fixtureIds: string[] = [];
@@ -7063,6 +7063,138 @@ describe('Invoice, bid, and purchase order workflows', () => {
         await list().expect(401);
       }
       expectContractResponse(operation, await list().expect(429));
+    });
+    describe('getInvestmentOpportunity', () => {
+      const detailOperation = 'getInvestmentOpportunity';
+
+      function get(id: string, accessToken?: string) {
+        const call = request(marketplaceApp.getHttpServer()).get(`${path}/${id}`);
+        return accessToken === undefined ? call : auth(call, accessToken);
+      }
+
+      test('returns the list projection with the stored disclosure version for every read role', async () => {
+        const owner = await investor();
+        const other = await investor();
+        const sourceId = randomUUID();
+        const id = await seedOpportunity({ sourceId });
+        await database.query(
+          "UPDATE public.investment_opportunities SET disclosure_version = 'review-v3' WHERE id = $1",
+          [id],
+        );
+        const listing = await list(owner.accessToken).expect(200);
+        const expected = listing.body.data.opportunities.find(
+          (entry: { id: string }) => entry.id === id,
+        );
+        expect(expected).toMatchObject({
+          id,
+          sourceResourceId: sourceId,
+          disclosureVersion: 'review-v3',
+          committedAmount: '1000.0010',
+        });
+
+        const readers = [owner, other];
+        for (const role of ['admin', 'finance', 'member', 'viewer']) {
+          const reader = await registerAndLogin(`s6-marketplace-detail-${role}`);
+          await seedOrgMember(owner.org, reader.user.id, role);
+          readers.push({ ...reader, org: owner.org });
+        }
+        for (const reader of readers) {
+          const requestId = randomUUID();
+          const response = await get(id, reader.accessToken)
+            .set('X-Request-Id', requestId)
+            .expect('X-Request-Id', requestId)
+            .expect(200);
+          expectContractResponse(detailOperation, response);
+          expect(response.body).toEqual({ success: true, data: expected, meta: { requestId } });
+        }
+      });
+
+      test('returns the same 404 for unknown and non-current publications', async () => {
+        const caller = await investor();
+        const expired = await seedOpportunity();
+        await database.query(
+          'UPDATE public.investment_opportunities SET closes_at = statement_timestamp() WHERE id = $1',
+          [expired],
+        );
+        const hidden = [
+          randomUUID(),
+          expired,
+          await seedOpportunity({ publishedAt: null }),
+          await seedOpportunity({ publishedAt: new Date(Date.now() + 60000).toISOString() }),
+        ];
+        for (const status of ['fully_committed', 'closed', 'cancelled']) {
+          hidden.push(await seedOpportunity({ status }));
+        }
+        const requestId = randomUUID();
+        const errors = [];
+        for (const id of hidden) {
+          const response = await get(id, caller.accessToken)
+            .set('X-Request-Id', requestId)
+            .expect(404);
+          expectContractResponse(detailOperation, response);
+          errors.push(JSON.stringify(response.body));
+        }
+        expect(new Set(errors).size).toBe(1);
+      });
+
+      test('validates the UUID and session and rechecks marketplace membership before returning details', async () => {
+        const owner = await investor();
+        const reader = await registerAndLogin('s6-marketplace-detail-access');
+        await seedOrg(reader.user.id);
+        const id = await seedOpportunity();
+        expectContractResponse(
+          detailOperation,
+          await get('invalid', owner.accessToken).expect(400),
+        );
+        for (const credential of [undefined, 'invalid', token()]) {
+          expectContractResponse(
+            detailOperation,
+            await get(id, credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+          );
+        }
+        const requestId = randomUUID();
+        const known = await get(id, reader.accessToken).set('X-Request-Id', requestId).expect(403);
+        const unknown = await get(randomUUID(), reader.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect(403);
+        for (const response of [known, unknown]) expectContractResponse(detailOperation, response);
+        expect(known.body).toEqual(unknown.body);
+
+        await seedOrgMember(owner.org, reader.user.id, 'viewer');
+        expectContractResponse(detailOperation, await get(id, reader.accessToken).expect(200));
+        await database.query(
+          "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+          [owner.org, reader.user.id],
+        );
+        expectContractResponse(detailOperation, await get(id, reader.accessToken).expect(403));
+        await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+          owner.org,
+        ]);
+        expectContractResponse(detailOperation, await get(id, owner.accessToken).expect(403));
+      });
+
+      test('uses the documented envelope on storage failure', async () => {
+        const caller = await investor();
+        const failure = jest
+          .spyOn(marketplaceApp.get(DatabaseService), 'getInvestmentOpportunity')
+          .mockRejectedValueOnce(new Error('hidden storage error'));
+        try {
+          expectContractResponse(
+            detailOperation,
+            await get(randomUUID(), caller.accessToken).expect(500),
+          );
+        } finally {
+          failure.mockRestore();
+        }
+      });
+
+      test('enforces the existing access-session rate limit', async () => {
+        const id = randomUUID();
+        for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+          await get(id).expect(401);
+        }
+        expectContractResponse(detailOperation, await get(id).expect(429));
+      });
     });
   });
 

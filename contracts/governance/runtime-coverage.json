@@ -58,6 +58,7 @@
     500
   ],
   "getFinancingApplication": [200, 400, 401, 403, 404, 429, 500],
+  "getInvestmentOpportunity": [200, 400, 401, 403, 404, 429, 500],
   "getHealth": [
     200,
     400

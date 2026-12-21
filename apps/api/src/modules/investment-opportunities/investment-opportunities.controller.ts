@@ -4,11 +4,14 @@ import {
   ForbiddenException,
   Get,
   Headers,
+  NotFoundException,
+  Param,
   Query,
   Req,
   UseGuards,
 } from '@nestjs/common';
 import type { components } from '@v-inveztor/contracts';
+import { isUUID } from 'class-validator';
 import { DatabaseService } from '../../database/database.service';
 import { AccessSessionRateGuard } from '../authentication/access-session-rate.guard';
 import {
@@ -73,6 +76,22 @@ export class InvestmentOpportunitiesController {
     );
     if (result === 'forbidden') throw new ForbiddenException();
     if (result === 'bad_cursor') throw new BadRequestException();
+    return { success: true, data: result, meta: { requestId } };
+  }
+
+  @Get(':opportunityId')
+  async get(
+    @Req() request: AuthenticatedRequest,
+    @Param('opportunityId') opportunityId: string,
+    @Headers('x-request-id') requestId: string,
+  ): Promise<components['schemas']['InvestmentOpportunityResponse']> {
+    if (!isUUID(opportunityId)) throw new BadRequestException();
+    const result = await this.db.getInvestmentOpportunity(
+      request[authenticatedUser].id,
+      opportunityId,
+    );
+    if (result === 'forbidden') throw new ForbiddenException();
+    if (result === 'not_found') throw new NotFoundException();
     return { success: true, data: result, meta: { requestId } };
   }
 }
