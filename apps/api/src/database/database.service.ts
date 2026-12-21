@@ -227,6 +227,25 @@ interface ApiDatabase {
     published_at: Date | null;
     closes_at: Date;
   };
+  investment_commitments: {
+    id: string;
+    opportunity_id: string;
+    investor_organization_id: string;
+    amount: string;
+    currency: string;
+    status: 'initiated';
+    acknowledged_disclosure_version: string;
+    actor_user_id: string;
+    request_id: string;
+    created_at: Date;
+  };
+  investment_commitment_idempotency: {
+    user_id: string;
+    key_digest: string;
+    payload_digest: string;
+    commitment_id: string;
+    response: ColumnType<components['schemas']['InvestmentCommitment'], string>;
+  };
   financing_applications: {
     id: string;
     organization_id: string;
@@ -737,7 +756,8 @@ export class DatabaseService implements OnApplicationShutdown {
       | 'session.refreshed'
       | 'session.refresh_reused'
       | 'session.logged_out'
-      | 'user.profile_updated',
+      | 'user.profile_updated'
+      | 'investment.commitment_created',
     result: 'revoked' | 'success',
   ): Promise<void> {
     await transaction
@@ -2669,6 +2689,137 @@ export class DatabaseService implements OnApplicationShutdown {
           .executeTakeFirst();
         return opportunity ? toInvestmentOpportunity(opportunity) : ('not_found' as const);
       });
+  }
+
+  async createInvestmentCommitment(
+    authorization: string | undefined,
+    opportunityId: string,
+    input: components['schemas']['CreateInvestmentCommitmentRequest'],
+    key: string,
+    requestId: string,
+  ) {
+    const { investorOrganizationId, amount, currency, acknowledgedDisclosureVersion } = input;
+    const keyDigest = createHash('sha256').update(key).digest('hex');
+    const payloadDigest = createHash('sha256')
+      .update(
+        JSON.stringify([
+          opportunityId.toLowerCase(),
+          investorOrganizationId.toLowerCase(),
+          amount,
+          currency,
+          acknowledgedDisclosureVersion,
+        ]),
+      )
+      .digest('hex');
+
+    return this.db.transaction().execute(async (tx) => {
+      // The user lock in requireOrgAccess serializes retries across sessions of the principal.
+      const access = await this.requireOrgAccess(
+        tx,
+        authorization,
+        investorOrganizationId,
+        ['owner', 'admin', 'finance'],
+        true,
+      );
+      if (access.error) return access.error;
+      if (access.org.type !== 'investor' || access.org.status !== 'active')
+        return 'forbidden' as const;
+
+      const prior = await tx
+        .selectFrom('investment_commitment_idempotency')
+        .select(['payload_digest', 'response'])
+        .where('user_id', '=', access.user.id)
+        .where('key_digest', '=', keyDigest)
+        .executeTakeFirst();
+      if (prior)
+        return prior.payload_digest === payloadDigest ? prior.response : ('conflict' as const);
+
+      // Lock before checking publication so a request that waits for another writer uses a fresh cutoff.
+      const locked = await tx
+        .selectFrom('investment_opportunities')
+        .select('id')
+        .where('id', '=', opportunityId)
+        .forNoKeyUpdate()
+        .executeTakeFirst();
+      if (!locked) return 'not_found' as const;
+      const opportunity = await this.publishedInvestmentOpportunities(tx)
+        .select([
+          sql<string>`greatest(target_amount - committed_amount, 0)::text`.as('remaining'),
+          sql<Date>`statement_timestamp()`.as('received_at'),
+        ])
+        .where('id', '=', locked.id)
+        .executeTakeFirst();
+      if (!opportunity) return 'not_found' as const;
+      if (!/[1-9]/.test(amount) || currency !== opportunity.currency)
+        return 'unprocessable' as const;
+      if (
+        acknowledgedDisclosureVersion !== opportunity.disclosure_version ||
+        compareFinancingAmounts(amount, opportunity.remaining) > 0
+      )
+        return 'conflict' as const;
+
+      const commitment = {
+        id: randomUUID(),
+        opportunityId: opportunity.id,
+        investorOrganizationId: access.org.id,
+        amount,
+        currency,
+        status: 'initiated',
+        transactionId: null,
+        createdAt: opportunity.received_at.toISOString(),
+      } satisfies components['schemas']['InvestmentCommitment'];
+      const inserted = await tx
+        .insertInto('investment_commitments')
+        .values({
+          id: commitment.id,
+          opportunity_id: commitment.opportunityId,
+          investor_organization_id: commitment.investorOrganizationId,
+          amount,
+          currency,
+          status: commitment.status,
+          acknowledged_disclosure_version: acknowledgedDisclosureVersion,
+          actor_user_id: access.user.id,
+          request_id: requestId,
+          created_at: opportunity.received_at,
+        })
+        .onConflict((conflict) =>
+          conflict.columns(['opportunity_id', 'investor_organization_id']).doNothing(),
+        )
+        .returning('id')
+        .executeTakeFirst();
+      if (!inserted) return 'conflict' as const;
+
+      await tx
+        .updateTable('investment_opportunities')
+        .set({
+          committed_amount: sql<string>`committed_amount + ${amount}::numeric`,
+          status: sql<components['schemas']['InvestmentOpportunity']['status']>`
+            CASE WHEN committed_amount + ${amount}::numeric = target_amount
+              THEN 'fully_committed' ELSE status END
+          `,
+        })
+        .where('id', '=', opportunity.id)
+        .execute();
+      await tx
+        .insertInto('investment_commitment_idempotency')
+        .values({
+          user_id: access.user.id,
+          key_digest: keyDigest,
+          payload_digest: payloadDigest,
+          commitment_id: commitment.id,
+          response: JSON.stringify(commitment),
+        })
+        .execute();
+      await this.recordIdentityEvent(
+        tx,
+        access.user.id,
+        requestId,
+        opportunity.received_at,
+        'investment.commitment_created',
+        'success',
+      );
+      return commitment;
+    });
   }
 
   private financingReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {
