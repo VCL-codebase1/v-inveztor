@@ -7550,6 +7550,278 @@ describe('Invoice, bid, and purchase order workflows', () => {
         );
       });
     });
+
+    describe('listInvestmentCommitments', () => {
+      const listOperation = 'listInvestmentCommitments';
+      const commitmentsPath = '/api/v1/investment-commitments';
+
+      function history(credential?: string) {
+        const call = request(marketplaceApp.getHttpServer()).get(commitmentsPath);
+        return credential === undefined ? call : auth(call, credential);
+      }
+
+      async function seedCommitment(
+        owner: { user: { id: string }; org: string },
+        {
+          id = randomUUID(),
+          createdAt = '2026-01-01T12:00:00.000123Z',
+          opportunityId,
+        }: { id?: string; createdAt?: string; opportunityId?: string } = {},
+      ) {
+        const opportunity = opportunityId ?? (await seedOpportunity());
+        await database.query(
+          `INSERT INTO public.investment_commitments
+             (id, opportunity_id, investor_organization_id, amount, currency, status,
+              acknowledged_disclosure_version, actor_user_id, request_id, created_at)
+           VALUES ($1, $2, $3, '9007199254740993.0123', 'NGN', 'initiated', 'v1', $4, $5, $6)`,
+          [id, opportunity, owner.org, owner.user.id, randomUUID(), createdAt],
+        );
+        return {
+          id,
+          opportunityId: opportunity,
+          investorOrganizationId: owner.org,
+          amount: '9007199254740993.0123',
+          currency: 'NGN',
+          status: 'initiated',
+          transactionId: null,
+          createdAt,
+        };
+      }
+
+      test('returns organization-wide history for all five roles, including colleague instructions after opportunity closure', async () => {
+        const owner = await investor();
+        const secondOwner = await investor();
+        const outsider = await investor();
+        const second = await seedCommitment(secondOwner);
+        await seedCommitment(outsider);
+        const opportunityId = await seedOpportunity();
+        const created = await auth(
+          request(marketplaceApp.getHttpServer()).post(`${path}/${opportunityId}/commitments`),
+          owner.accessToken,
+        )
+          .set('Idempotency-Key', randomUUID())
+          .send({
+            investorOrganizationId: owner.org,
+            amount: '1.2345',
+            currency: 'NGN',
+            acknowledgedDisclosureVersion: 'v1',
+          })
+          .expect(201);
+        await database.query(
+          "UPDATE public.investment_opportunities SET status = 'closed', closes_at = statement_timestamp() WHERE id = $1",
+          [opportunityId],
+        );
+        const first = {
+          ...created.body.data,
+          createdAt: created.body.data.createdAt.replace('Z', '000Z'),
+        };
+        for (const role of ['owner', 'admin', 'finance', 'member', 'viewer']) {
+          const reader = role === 'owner' ? owner : await registerAndLogin(`s6-history-${role}`);
+          if (role !== 'owner') await seedOrgMember(owner.org, reader.user.id, role);
+          if (role === 'viewer') await seedOrgMember(secondOwner.org, reader.user.id, 'viewer');
+          const requestId = randomUUID();
+          const response = await history(reader.accessToken)
+            .set('X-Request-Id', requestId)
+            .expect('X-Request-Id', requestId)
+            .expect(200);
+          expectContractResponse(listOperation, response);
+          expect(response.body).toEqual({
+            success: true,
+            data: {
+              commitments: role === 'viewer' ? [first, second] : [first],
+              page: { hasMore: false, nextCursor: null },
+            },
+            meta: { requestId },
+          });
+        }
+      });
+
+      test('distinguishes unauthorized, ineligible, and eligible empty results without exposing other commitments', async () => {
+        for (const credential of [undefined, 'not-a-token', token()]) {
+          expectContractResponse(
+            listOperation,
+            await history(credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+          );
+        }
+        const reader = await registerAndLogin('s6-history-ineligible');
+        await seedCommitment(await investor());
+        const vendorOrg = await seedOrg(reader.user.id);
+        await seedCommitment({ user: reader.user, org: vendorOrg });
+        const inactive = await investor();
+        await seedCommitment(inactive);
+        await seedOrgMember(inactive.org, reader.user.id, 'finance');
+        await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+          inactive.org,
+        ]);
+        const former = await investor();
+        await seedCommitment(former);
+        await seedOrgMember(former.org, reader.user.id, 'admin');
+        await database.query(
+          "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+          [former.org, reader.user.id],
+        );
+        expectContractResponse(listOperation, await history(reader.accessToken).expect(403));
+
+        await seedOrg(reader.user.id, 'investor');
+        const empty = await history(reader.accessToken).expect(200);
+        expectContractResponse(listOperation, empty);
+        expect(empty.body.data).toEqual({
+          commitments: [],
+          page: { hasMore: false, nextCursor: null },
+        });
+        await database.query(
+          "UPDATE public.identity_users SET status = 'suspended' WHERE id = $1",
+          [reader.user.id],
+        );
+        expectContractResponse(listOperation, await history(reader.accessToken).expect(403));
+      });
+
+      test('accepts cursor and limit only and enforces the default and maximum page sizes', async () => {
+        const owner = await investor();
+        const ids = Array.from({ length: 101 }, () => randomUUID());
+        await database.query(
+          `INSERT INTO public.investment_opportunities
+             (id, title, source_type, source_resource_id, target_amount, committed_amount, currency,
+              disclosure_version, status, closes_at)
+           SELECT id, 'Test opportunity', 'invoice_discounting', id, 1, 1, 'NGN',
+                  'v1', 'closed', statement_timestamp()
+           FROM unnest($1::uuid[]) AS fixture(id)`,
+          [ids],
+        );
+        fixtureIds.push(...ids);
+        await database.query(
+          `INSERT INTO public.investment_commitments
+             (id, opportunity_id, investor_organization_id, amount, currency, status,
+              acknowledged_disclosure_version, actor_user_id, request_id, created_at)
+           SELECT id, id, $2, 1, 'NGN', 'initiated', 'v1', $3, id::text, statement_timestamp()
+           FROM unnest($1::uuid[]) AS fixture(id)`,
+          [ids, owner.org, owner.user.id],
+        );
+        for (const query of [
+          'limit=0',
+          'limit=101',
+          'limit=1.2',
+          'limit=1&limit=2',
+          'limit=',
+          'cursor=',
+          'status=initiated',
+          'opportunityId=anything',
+          'investorOrganizationId=anything',
+        ]) {
+          expectContractResponse(
+            listOperation,
+            await history(owner.accessToken).query(query).expect(400),
+          );
+        }
+        for (const limit of [undefined, 1, 100]) {
+          const call = history(owner.accessToken);
+          if (limit !== undefined) call.query({ limit });
+          const response = await call.expect(200);
+          expectContractResponse(listOperation, response);
+          expect(response.body.data.commitments).toHaveLength(limit ?? 20);
+          expect(response.body.data.page).toEqual({
+            hasMore: true,
+            nextCursor: expect.any(String),
+          });
+        }
+      });
+
+      test('orders by exact database timestamp and UUID and rejects tampered or cross-scope cursors', async () => {
+        const owner = await investor();
+        const other = await investor();
+        const earlier = '2026-01-01T12:00:00.000123Z';
+        const later = '2026-01-01T12:00:00.000124Z';
+        const olderLow = await seedCommitment(owner, {
+          id: '10000000-0000-4000-8000-000000000001',
+          createdAt: earlier,
+        });
+        const olderHigh = await seedCommitment(owner, {
+          id: 'f0000000-0000-4000-8000-000000000001',
+          createdAt: earlier,
+        });
+        const newest = await seedCommitment(owner, {
+          id: '00000000-0000-4000-8000-000000000001',
+          createdAt: later,
+        });
+        const first = await history(owner.accessToken).query({ limit: 1 }).expect(200);
+        expectContractResponse(listOperation, first);
+        expect(first.body.data.commitments).toEqual([newest]);
+        const cursor: string = first.body.data.page.nextCursor;
+        const tampered = (cursor[0] === 'A' ? 'B' : 'A') + cursor.slice(1);
+        const marketplace = await list(owner.accessToken).query({ limit: 1 }).expect(200);
+        for (const invalid of ['bad-cursor', tampered, marketplace.body.data.page.nextCursor]) {
+          expectContractResponse(
+            listOperation,
+            await history(owner.accessToken).query({ cursor: invalid }).expect(400),
+          );
+        }
+        expectContractResponse(
+          listOperation,
+          await history(other.accessToken).query({ cursor }).expect(400),
+        );
+
+        const middle = await history(owner.accessToken).query({ limit: 1, cursor }).expect(200);
+        expectContractResponse(listOperation, middle);
+        expect(middle.body.data.commitments).toEqual([olderHigh]);
+        const final = await history(owner.accessToken)
+          .query({ limit: 2, cursor: middle.body.data.page.nextCursor })
+          .expect(200);
+        expectContractResponse(listOperation, final);
+        expect(final.body.data).toEqual({
+          commitments: [olderLow],
+          page: { hasMore: false, nextCursor: null },
+        });
+      });
+
+      test('rechecks tenant visibility after a membership changes between pages', async () => {
+        const owner = await investor();
+        const otherOwner = await investor();
+        await seedOrgMember(otherOwner.org, owner.user.id, 'member');
+        const retained = await seedCommitment(owner, { createdAt: '2026-01-01T12:00:00.000120Z' });
+        await seedCommitment(otherOwner, { createdAt: '2026-01-01T12:00:00.000121Z' });
+        const newest = await seedCommitment(owner, { createdAt: '2026-01-01T12:00:00.000122Z' });
+        const first = await history(owner.accessToken).query({ limit: 1 }).expect(200);
+        expectContractResponse(listOperation, first);
+        expect(first.body.data.commitments).toEqual([newest]);
+        const cursor: string = first.body.data.page.nextCursor;
+        await database.query(
+          "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+          [otherOwner.org, owner.user.id],
+        );
+        const second = await history(owner.accessToken).query({ cursor }).expect(200);
+        expectContractResponse(listOperation, second);
+        expect(second.body.data).toEqual({
+          commitments: [retained],
+          page: { hasMore: false, nextCursor: null },
+        });
+        await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+          owner.org,
+        ]);
+        expectContractResponse(
+          listOperation,
+          await history(owner.accessToken).query({ cursor }).expect(403),
+        );
+      });
+
+      test('uses the documented error envelope when the history store fails', async () => {
+        const reader = await investor();
+        const failure = jest
+          .spyOn(marketplaceApp.get(DatabaseService), 'listInvestmentCommitments')
+          .mockRejectedValueOnce(new Error('hidden storage failure'));
+        try {
+          expectContractResponse(listOperation, await history(reader.accessToken).expect(500));
+        } finally {
+          failure.mockRestore();
+        }
+      });
+
+      test('enforces the existing access-session request limit', async () => {
+        for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+          await history().expect(401);
+        }
+        expectContractResponse(listOperation, await history().expect(429));
+      });
+    });
   });
 
   describe('withdrawBid', () => {
