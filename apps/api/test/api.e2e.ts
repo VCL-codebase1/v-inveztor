@@ -6763,7 +6763,7 @@ describe('Invoice, bid, and purchase order workflows', () => {
     });
   });
 
-  describe('Sprint 6 investment opportunity reads', () => {
+  describe('Sprint 6 investment opportunities', () => {
     const operation = 'listInvestmentOpportunities';
     const path = '/api/v1/investment-opportunities';
     const fixtureIds: string[] = [];
@@ -6775,6 +6775,10 @@ describe('Invoice, bid, and purchase order workflows', () => {
 
     afterEach(async () => {
       await marketplaceApp?.close();
+      await database.query(
+        'DELETE FROM public.investment_commitments WHERE opportunity_id = ANY($1)',
+        [fixtureIds],
+      );
       await database.query('DELETE FROM public.investment_opportunities WHERE id = ANY($1)', [
         fixtureIds.splice(0),
       ]);
@@ -6796,6 +6800,7 @@ describe('Invoice, bid, and purchase order workflows', () => {
       sourceId = randomUUID(),
       sourceType = 'invoice_discounting',
       status = 'published',
+      targetAmount = '9007199254740993.0123',
       publishedAt = new Date(Date.now() - 60000).toISOString(),
       closesAt = new Date(Date.now() + 3600000).toISOString(),
     }: {
@@ -6803,6 +6808,7 @@ describe('Invoice, bid, and purchase order workflows', () => {
       sourceId?: string;
       sourceType?: string;
       status?: string;
+      targetAmount?: string;
       publishedAt?: string | null;
       closesAt?: string;
     } = {}) {
@@ -6810,9 +6816,9 @@ describe('Invoice, bid, and purchase order workflows', () => {
         `INSERT INTO public.investment_opportunities
           (id, title, summary, source_type, source_resource_id, target_amount, committed_amount,
            currency, indicative_return_rate, disclosure_version, status, published_at, closes_at)
-         VALUES ($1, 'Working capital', 'Marketplace summary', $2, $3, '9007199254740993.0123',
+         VALUES ($1, 'Working capital', 'Marketplace summary', $2, $3, $7,
                  '1000.0010', 'NGN', NULL, 'v1', $4, $5, $6)`,
-        [id, sourceType, sourceId, status, publishedAt, closesAt],
+        [id, sourceType, sourceId, status, publishedAt, closesAt, targetAmount],
       );
       fixtureIds.push(id);
       return id;
@@ -7194,6 +7200,354 @@ describe('Invoice, bid, and purchase order workflows', () => {
           await get(id).expect(401);
         }
         expectContractResponse(detailOperation, await get(id).expect(429));
+      });
+    });
+
+    describe('createInvestmentCommitment', () => {
+      const createOperation = 'createInvestmentCommitment';
+      const createPath = (id: string) => `${path}/${id}/commitments`;
+      const payload = (investorOrganizationId: string, amount = '1.0001') => ({
+        investorOrganizationId,
+        amount,
+        currency: 'NGN',
+        acknowledgedDisclosureVersion: 'v1',
+      });
+
+      function post(id: string, credential: string, key: string = randomUUID()) {
+        return auth(request(marketplaceApp.getHttpServer()).post(createPath(id)), credential).set(
+          'Idempotency-Key',
+          key,
+        );
+      }
+
+      async function capacity(opportunityId: string) {
+        const { rows } = await database.query(
+          'SELECT committed_amount, status FROM public.investment_opportunities WHERE id = $1',
+          [opportunityId],
+        );
+        return rows[0];
+      }
+
+      test('uses the selected tenant, records disclosure and audit, and counts exact initiated capacity without a transaction', async () => {
+        const caller = await investor();
+        const selected = await seedOrg(caller.user.id, 'investor');
+        const id = await seedOpportunity();
+        const otherInvestor = await investor();
+        const requestId = randomUUID();
+        const response = await post(id, caller.accessToken)
+          .set('X-Request-Id', requestId)
+          .send(payload(selected, '9007199254739993.0113'))
+          .expect('X-Request-Id', requestId)
+          .expect(201);
+        expectContractResponse(createOperation, response);
+        expect(response.body).toEqual({
+          success: true,
+          data: {
+            id: expect.any(String),
+            opportunityId: id,
+            investorOrganizationId: selected,
+            amount: '9007199254739993.0113',
+            currency: 'NGN',
+            status: 'initiated',
+            transactionId: null,
+            createdAt: expect.any(String),
+          },
+          meta: { requestId },
+        });
+        expect(await capacity(id)).toEqual({
+          committed_amount: '9007199254740993.0123',
+          status: 'fully_committed',
+        });
+        const { rows } = await database.query(
+          `SELECT c.actor_user_id, c.investor_organization_id, c.acknowledged_disclosure_version,
+                  c.request_id, a.action, a.result
+           FROM public.investment_commitments c
+           JOIN public.identity_audit_events a
+             ON a.request_id = c.request_id AND a.actor_user_id = c.actor_user_id
+           WHERE c.id = $1`,
+          [response.body.data.id],
+        );
+        expect(rows).toEqual([
+          {
+            actor_user_id: caller.user.id,
+            investor_organization_id: selected,
+            acknowledged_disclosure_version: 'v1',
+            request_id: requestId,
+            action: 'investment.commitment_created',
+            result: 'success',
+          },
+        ]);
+        expectContractResponse(
+          createOperation,
+          await post(id, otherInvestor.accessToken).send(payload(otherInvestor.org)).expect(404),
+        );
+      });
+
+      test('checks authentication, request shape, key, and tenant permissions', async () => {
+        const owner = await investor();
+        const outsider = await investor();
+        const id = await seedOpportunity();
+        for (const call of [
+          request(marketplaceApp.getHttpServer()).post(createPath(id)),
+          post(id, 'invalid'),
+          post(id, token()),
+        ]) {
+          expectContractResponse(
+            createOperation,
+            await call.send(payload(owner.org)).expect('WWW-Authenticate', 'Bearer').expect(401),
+          );
+        }
+        for (const input of [
+          { amount: '1', currency: 'NGN', acknowledgedDisclosureVersion: 'v1' },
+          payload('invalid'),
+          { ...payload(owner.org), amount: 1 },
+          { ...payload(owner.org), amount: '1.00001' },
+          { ...payload(owner.org), currency: 'ngn' },
+          { ...payload(owner.org), acknowledgedDisclosureVersion: 1 },
+          { ...payload(owner.org), status: 'initiated' },
+        ]) {
+          expectContractResponse(
+            createOperation,
+            await post(id, owner.accessToken).send(input).expect(400),
+          );
+        }
+        for (const call of [
+          post('invalid', owner.accessToken),
+          auth(request(marketplaceApp.getHttpServer()).post(createPath(id)), owner.accessToken),
+          post(id, owner.accessToken, 'too-short'),
+          post(id, owner.accessToken, 'x'.repeat(129)),
+        ]) {
+          expectContractResponse(createOperation, await call.send(payload(owner.org)).expect(400));
+        }
+
+        const requestId = randomUUID();
+        const hidden = [];
+        for (const org of [randomUUID(), owner.org]) {
+          const response = await post(id, outsider.accessToken)
+            .set('X-Request-Id', requestId)
+            .send(payload(org))
+            .expect(404);
+          expectContractResponse(createOperation, response);
+          hidden.push(response.body);
+        }
+        expect(hidden[0]).toEqual(hidden[1]);
+        for (const role of ['member', 'viewer', 'admin', 'finance']) {
+          const actor = await registerAndLogin(`s6-commitment-${role}`);
+          const org = await seedOrg(owner.user.id, 'investor');
+          await seedOrgMember(org, actor.user.id, role);
+          expectContractResponse(
+            createOperation,
+            await post(id, actor.accessToken)
+              .send(payload(org))
+              .expect(role === 'member' || role === 'viewer' ? 403 : 201),
+          );
+        }
+        for (const org of [await seedOrg(owner.user.id), owner.org]) {
+          if (org === owner.org) {
+            await database.query(
+              "UPDATE public.organizations SET status = 'suspended' WHERE id = $1",
+              [org],
+            );
+          }
+          expectContractResponse(
+            createOperation,
+            await post(id, owner.accessToken).send(payload(org)).expect(403),
+          );
+        }
+      });
+
+      test('applies the publication cutoff and rejects invalid amount, stale disclosure, and insufficient capacity', async () => {
+        const caller = await investor();
+        const id = await seedOpportunity({ targetAmount: '1001.0000' });
+        const expired = await seedOpportunity();
+        await database.query(
+          'UPDATE public.investment_opportunities SET closes_at = statement_timestamp() WHERE id = $1',
+          [expired],
+        );
+        const requestId = randomUUID();
+        const hidden = [
+          randomUUID(),
+          expired,
+          await seedOpportunity({ publishedAt: null }),
+          await seedOpportunity({ publishedAt: new Date(Date.now() + 60000).toISOString() }),
+          await seedOpportunity({ status: 'closed' }),
+          await seedOpportunity({ status: 'cancelled' }),
+        ];
+        const errors = [];
+        for (const hiddenId of hidden) {
+          const response = await post(hiddenId, caller.accessToken)
+            .set('X-Request-Id', requestId)
+            .send(payload(caller.org))
+            .expect(404);
+          expectContractResponse(createOperation, response);
+          errors.push(JSON.stringify(response.body));
+        }
+        expect(new Set(errors).size).toBe(1);
+        for (const input of [
+          payload(caller.org, '0.0000'),
+          { ...payload(caller.org), currency: 'USD' },
+        ]) {
+          expectContractResponse(
+            createOperation,
+            await post(id, caller.accessToken).send(input).expect(422),
+          );
+        }
+        for (const input of [
+          payload(caller.org, '0.9991'),
+          { ...payload(caller.org, '0.9990'), acknowledgedDisclosureVersion: 'v0' },
+        ]) {
+          expectContractResponse(
+            createOperation,
+            await post(id, caller.accessToken).send(input).expect(409),
+          );
+        }
+        expect(await capacity(id)).toEqual({ committed_amount: '1000.0010', status: 'published' });
+      });
+
+      test('replays once across sessions, rejects changed commands and duplicate tenants, and reauthorizes after closure', async () => {
+        const caller = await investor();
+        const id = await seedOpportunity();
+        const otherOpportunity = await seedOpportunity();
+        const secondSession = await seedSession(caller.user.id);
+        const secondOrg = await seedOrg(caller.user.id, 'investor');
+        const key = randomUUID();
+        const input = payload(caller.org);
+        const [created, replay] = await Promise.all([
+          post(id, caller.accessToken, key).send(input).expect(201),
+          post(id, secondSession.accessToken, key).send(input).expect(201),
+        ]);
+        for (const reply of [created, replay]) expectContractResponse(createOperation, reply);
+        expect(created.body.data).toEqual(replay.body.data);
+        expect(await capacity(id)).toEqual({ committed_amount: '1001.0011', status: 'published' });
+        for (const [opportunity, changed] of [
+          [otherOpportunity, input],
+          [id, payload(secondOrg)],
+          [id, payload(caller.org, '2.0001')],
+          [id, { ...input, currency: 'USD' }],
+          [id, { ...input, acknowledgedDisclosureVersion: 'v2' }],
+        ] as const) {
+          expectContractResponse(
+            createOperation,
+            await post(opportunity, caller.accessToken, key).send(changed).expect(409),
+          );
+        }
+        const colleague = await registerAndLogin('s6-commitment-colleague');
+        await seedOrgMember(caller.org, colleague.user.id, 'finance');
+        const sameTenant = await Promise.all([
+          post(otherOpportunity, caller.accessToken).send(input),
+          post(otherOpportunity, colleague.accessToken).send(input),
+        ]);
+        expect(sameTenant.map(({ status }) => status).sort()).toEqual([201, 409]);
+        sameTenant.forEach((reply) => expectContractResponse(createOperation, reply));
+        expect(await capacity(otherOpportunity)).toEqual({
+          committed_amount: '1001.0011',
+          status: 'published',
+        });
+        expectContractResponse(
+          createOperation,
+          await post(id, colleague.accessToken).send(input).expect(409),
+        );
+        expectContractResponse(
+          createOperation,
+          await post(id, caller.accessToken, key).send(payload(caller.org)).expect(201),
+        );
+        await database.query(
+          "UPDATE public.investment_opportunities SET status = 'closed', disclosure_version = 'v2' WHERE id = $1",
+          [id],
+        );
+        const lateReplay = await post(id, caller.accessToken, key).send(input).expect(201);
+        expectContractResponse(createOperation, lateReplay);
+        expect(lateReplay.body.data).toEqual(created.body.data);
+        await database.query(
+          "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+          [caller.org, caller.user.id],
+        );
+        expectContractResponse(
+          createOperation,
+          await post(id, caller.accessToken, key).send(input).expect(404),
+        );
+      });
+
+      test('serializes competing organizations and scopes the same key to each principal', async () => {
+        const first = await investor();
+        const second = await investor();
+        const id = await seedOpportunity({ targetAmount: '1001.0010' });
+        const key = randomUUID();
+        const responses = await Promise.all([
+          post(id, first.accessToken, key).send(payload(first.org, '0.7500')),
+          post(id, second.accessToken, key).send(payload(second.org, '0.7500')),
+        ]);
+        expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+        responses.forEach((response) => expectContractResponse(createOperation, response));
+        expect(await capacity(id)).toEqual({ committed_amount: '1000.7510', status: 'published' });
+        const rejected = responses[0]?.status === 409 ? first : second;
+        expectContractResponse(
+          createOperation,
+          await post(id, rejected.accessToken, key)
+            .send(payload(rejected.org, '0.2500'))
+            .expect(201),
+        );
+        expect(await capacity(id)).toEqual({
+          committed_amount: '1001.0010',
+          status: 'fully_committed',
+        });
+      });
+
+      test('rolls back the instruction, acknowledgement, capacity, and replay when audit fails', async () => {
+        const caller = await investor();
+        const id = await seedOpportunity({ targetAmount: '1001.0011' });
+        const key = randomUUID();
+        const input = payload(caller.org);
+        await database.query(
+          `ALTER TABLE public.identity_audit_events ADD CONSTRAINT test_commitment_audit_rollback
+           CHECK (request_id <> 's6-commitment-rollback-request') NOT VALID`,
+        );
+        try {
+          expectContractResponse(
+            createOperation,
+            await post(id, caller.accessToken, key)
+              .set('X-Request-Id', 's6-commitment-rollback-request')
+              .send(input)
+              .expect(500),
+          );
+          expect(await capacity(id)).toEqual({
+            committed_amount: '1000.0010',
+            status: 'published',
+          });
+          const commitments = await database.query(
+            'SELECT id FROM public.investment_commitments WHERE opportunity_id = $1',
+            [id],
+          );
+          const replays = await database.query(
+            'SELECT commitment_id FROM public.investment_commitment_idempotency WHERE user_id = $1',
+            [caller.user.id],
+          );
+          expect(commitments.rows).toEqual([]);
+          expect(replays.rows).toEqual([]);
+        } finally {
+          await database.query(
+            'ALTER TABLE public.identity_audit_events DROP CONSTRAINT test_commitment_audit_rollback',
+          );
+        }
+        expectContractResponse(
+          createOperation,
+          await post(id, caller.accessToken, key).send(input).expect(201),
+        );
+        expect(await capacity(id)).toEqual({
+          committed_amount: '1001.0011',
+          status: 'fully_committed',
+        });
+      });
+
+      test('uses the existing access-session rate limit', async () => {
+        const id = randomUUID();
+        for (let attempt = 0; attempt < accessSessionAttemptsPerSource; attempt++) {
+          await request(marketplaceApp.getHttpServer()).post(createPath(id)).expect(401);
+        }
+        expectContractResponse(
+          createOperation,
+          await request(marketplaceApp.getHttpServer()).post(createPath(id)).expect(429),
+        );
       });
     });
   });
