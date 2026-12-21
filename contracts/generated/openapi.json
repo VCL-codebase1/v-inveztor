@@ -6918,6 +6918,9 @@
       "CreateInvestmentCommitmentRequest": {
         "type": "object",
         "properties": {
+          "investorOrganizationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
           "amount": {
             "$ref": "#/components/schemas/Money"
           },
@@ -6930,6 +6933,7 @@
         },
         "additionalProperties": false,
         "required": [
+          "investorOrganizationId",
           "amount",
           "currency",
           "acknowledgedDisclosureVersion"
