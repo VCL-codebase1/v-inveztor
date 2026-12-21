@@ -48,3 +48,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [026. S6 investment commitment creation rules](026-s6-create-investment-commitment-rules.md) — defines explicit investor tenant selection, disclosure acknowledgement, immediate capacity accounting, and authorized idempotent retries.
 - [027. S6 investment commitment listing rules](027-s6-list-investment-commitments-rules.md) — defines organization-wide history, five reader roles, and caller-bound pagination for `listInvestmentCommitments`.
 - [028. S6 investment commitment detail rules](028-s6-get-investment-commitment-rules.md) — defines detail access for the five reader roles, tenant-safe errors, and the explicit null transaction reference.
+- [029. S6 transaction listing rules](029-s6-list-transactions-rules.md) — defines the read-only transaction source, vendor and investor access, status filtering, and caller-bound pagination.
