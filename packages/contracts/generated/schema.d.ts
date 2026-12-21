@@ -1749,6 +1749,7 @@ export interface components {
             };
         };
         CreateInvestmentCommitmentRequest: {
+            investorOrganizationId: components["schemas"]["UUID"];
             amount: components["schemas"]["Money"];
             currency: components["schemas"]["Currency"];
             acknowledgedDisclosureVersion: string;
