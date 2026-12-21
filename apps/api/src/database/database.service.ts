@@ -227,6 +227,17 @@ interface ApiDatabase {
     published_at: Date | null;
     closes_at: Date;
   };
+  financial_transactions: {
+    id: string;
+    organization_id: string;
+    type: components['schemas']['Transaction']['type'];
+    status: components['schemas']['Transaction']['status'];
+    amount: string;
+    currency: string;
+    reference: string;
+    created_at: Date;
+    completed_at: Date | null;
+  };
   investment_commitments: {
     id: string;
     opportunity_id: string;
@@ -339,6 +350,7 @@ const purchaseOrderWriteRoles = ['owner', 'admin', 'finance'] as const;
 const purchaseOrderCursorKey = 'purchase_order_list_cursor_key';
 const investmentOpportunityCursorKey = 'investment_opportunity_list_cursor_key';
 const investmentCommitmentCursorKey = 'investment_commitment_list_cursor_key';
+const transactionCursorKey = 'transaction_list_cursor_key';
 const investorReadRoles = ['owner', 'admin', 'finance', 'member', 'viewer'] as const;
 
 const investmentCommitmentColumns = [
@@ -2935,6 +2947,97 @@ export class DatabaseService implements OnApplicationShutdown {
       return 'forbidden' as const;
     }
     return toInvestmentCommitment(commitment);
+  }
+
+  async listTransactions(
+    userId: string,
+    {
+      status,
+      cursor,
+      limit,
+    }: {
+      status?: components['schemas']['Transaction']['status'];
+      cursor?: string;
+      limit: number;
+    },
+  ) {
+    return this.db
+      .transaction()
+      .setIsolationLevel('repeatable read')
+      .setAccessMode('read only')
+      .execute(async (tx) => {
+        const eligibleOrganizations = tx
+          .selectFrom('organization_members as membership')
+          .innerJoin('organizations as org', 'org.id', 'membership.organization_id')
+          .select('org.id')
+          .where('membership.user_id', '=', userId)
+          .where('membership.status', '=', 'active')
+          .where('membership.role', 'in', ['owner', 'admin', 'finance'])
+          .where('org.type', 'in', ['vendor', 'investor'])
+          .where('org.status', '=', 'active');
+        if (!(await eligibleOrganizations.limit(1).executeTakeFirst())) return 'forbidden' as const;
+
+        const scope = { namespace: transactionCursorKey, userId, status };
+        const key = await tx
+          .selectFrom('foundation_metadata')
+          .select('value')
+          .where('key', '=', transactionCursorKey)
+          .executeTakeFirstOrThrow();
+        const position =
+          cursor === undefined ? undefined : decodeListCursor(key.value, scope, cursor);
+        if (cursor !== undefined && !position) return 'bad_cursor' as const;
+
+        let query = tx
+          .selectFrom('financial_transactions')
+          .select([
+            'id',
+            'type',
+            'status',
+            'amount',
+            'currency',
+            'reference',
+            sql<string>`to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              'created_at_iso',
+            ),
+            sql<
+              string | null
+            >`to_char(completed_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')`.as(
+              'completed_at_iso',
+            ),
+          ])
+          .where('organization_id', 'in', eligibleOrganizations);
+        if (status !== undefined) query = query.where('status', '=', status);
+        if (position) {
+          query = query.where(sql<boolean>`
+            (created_at, id) < (${position.createdAt}::timestamptz, ${position.id}::uuid)
+          `);
+        }
+        const rows = await query
+          .orderBy('created_at', 'desc')
+          .orderBy('id', 'desc')
+          .limit(limit + 1)
+          .execute();
+        const page = rows.slice(0, limit);
+        const hasMore = rows.length > limit;
+        const last = page.at(-1);
+        return {
+          transactions: page.map(({ created_at_iso, completed_at_iso, ...fields }) => ({
+            ...fields,
+            createdAt: created_at_iso,
+            completedAt: completed_at_iso,
+          })),
+          page: {
+            hasMore,
+            nextCursor:
+              hasMore && last
+                ? encodeListCursor(key.value, scope, {
+                    createdAt: last.created_at_iso,
+                    id: last.id,
+                  })
+                : null,
+          },
+        } satisfies components['schemas']['TransactionListResponse']['data'];
+      });
   }
 
   private financingReadOrganizations(connection: Kysely<ApiDatabase>, userId: string) {

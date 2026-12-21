@@ -7579,6 +7579,35 @@ describe('Invoice, bid, and purchase order workflows', () => {
       };
     }
 
+    test('does not project bids, commitments, or audit events into transaction history', async () => {
+      const owner = await investor();
+      const vendor = await seedOrg(owner.user.id);
+      const invoiceId = await seedInvoice(vendor, { status: 'listed' });
+      await seedBid(invoiceId, owner.org, 'submitted', new Date().toISOString());
+      const opportunity = await seedOpportunity();
+      await auth(
+        request(marketplaceApp.getHttpServer()).post(`${path}/${opportunity}/commitments`),
+        owner.accessToken,
+      )
+        .set('Idempotency-Key', randomUUID())
+        .send({
+          investorOrganizationId: owner.org,
+          amount: '1.0000',
+          currency: 'NGN',
+          acknowledgedDisclosureVersion: 'v1',
+        })
+        .expect(201);
+      const response = await auth(
+        request(marketplaceApp.getHttpServer()).get('/api/v1/transactions'),
+        owner.accessToken,
+      ).expect(200);
+      expectContractResponse('listTransactions', response);
+      expect(response.body.data).toEqual({
+        transactions: [],
+        page: { hasMore: false, nextCursor: null },
+      });
+    });
+
     describe('listInvestmentCommitments', () => {
       const listOperation = 'listInvestmentCommitments';
       const commitmentsPath = '/api/v1/investment-commitments';
@@ -7940,6 +7969,292 @@ describe('Invoice, bid, and purchase order workflows', () => {
         }
         expectContractResponse(operation, await detail(id).expect(429));
       });
+    });
+  });
+
+  describe('listTransactions', () => {
+    const operation = 'listTransactions';
+    const statuses = [
+      'pending',
+      'processing',
+      'succeeded',
+      'failed',
+      'reversed',
+      'requires_action',
+    ];
+    const fixtureIds: string[] = [];
+    const timestamp = '2026-01-01T12:00:00.000123Z';
+    let transactionsApp: INestApplication;
+
+    beforeEach(async () => {
+      transactionsApp = await startApi(testDatabaseUrl, 'test');
+    });
+
+    afterEach(async () => {
+      await transactionsApp?.close();
+      await database.query('DELETE FROM public.financial_transactions WHERE id = ANY($1)', [
+        fixtureIds.splice(0),
+      ]);
+    });
+
+    function list(credential?: string) {
+      const call = request(transactionsApp.getHttpServer()).get('/api/v1/transactions');
+      return credential === undefined ? call : auth(call, credential);
+    }
+
+    async function seedTransactions(
+      organizationId: string,
+      records: Array<{ id?: string; status?: string; createdAt?: string }>,
+    ) {
+      const rows = records.map(
+        ({ id = randomUUID(), status = 'pending', createdAt = timestamp }) => ({
+          id,
+          type: 'funding',
+          status,
+          amount: '9007199254740993.0123',
+          currency: 'NGN',
+          reference: `test-${id}`,
+          createdAt,
+          completedAt: status === 'succeeded' ? '2026-01-01T12:00:01.000124Z' : null,
+        }),
+      );
+      await database.query(
+        `INSERT INTO public.financial_transactions
+          (organization_id, id, type, status, amount, currency, reference, created_at, completed_at)
+         SELECT $1, id, type, status, amount, currency, reference, "createdAt", "completedAt"
+         FROM jsonb_to_recordset($2::jsonb) AS row(
+           id uuid, type text, status text, amount numeric, currency text, reference text,
+           "createdAt" timestamptz, "completedAt" timestamptz
+         )`,
+        [organizationId, JSON.stringify(rows)],
+      );
+      fixtureIds.push(...rows.map(({ id }) => id));
+      return rows;
+    }
+
+    test('lists only eligible vendor and investor histories for owners, admins, and finance members', async () => {
+      const vendorOwner = await registerAndLogin('s6-transaction-vendor');
+      const investorOwner = await registerAndLogin('s6-transaction-investor');
+      const vendor = await seedOrg(vendorOwner.user.id);
+      const investor = await seedOrg(investorOwner.user.id, 'investor');
+      const vendorRows = await seedTransactions(
+        vendor,
+        statuses.map((status) => ({ status })),
+      );
+      const investorRows = await seedTransactions(investor, [{}]);
+
+      const admin = await registerAndLogin('s6-transaction-admin');
+      const finance = await registerAndLogin('s6-transaction-finance');
+      for (const [actor, role] of [
+        [admin, 'admin'],
+        [finance, 'finance'],
+      ] as const) {
+        await seedOrgMember(vendor, actor.user.id, role);
+        await seedOrgMember(investor, actor.user.id, role);
+      }
+      for (const [actor, expected] of [
+        [vendorOwner, vendorRows],
+        [investorOwner, investorRows],
+        [admin, [...vendorRows, ...investorRows]],
+        [finance, [...vendorRows, ...investorRows]],
+      ] as const) {
+        const requestId = randomUUID();
+        const response = await list(actor.accessToken)
+          .set('X-Request-Id', requestId)
+          .expect('X-Request-Id', requestId)
+          .expect(200);
+        expectContractResponse(operation, response);
+        expect(response.body).toEqual({
+          success: true,
+          data: {
+            transactions: [...expected].sort((a, b) => b.id.localeCompare(a.id)),
+            page: { hasMore: false, nextCursor: null },
+          },
+          meta: { requestId },
+        });
+      }
+    });
+
+    test('rejects unauthorized calls and excludes suspended memberships and ineligible roles and organizations', async () => {
+      for (const credential of [undefined, 'invalid', token()]) {
+        expectContractResponse(
+          operation,
+          await list(credential).expect('WWW-Authenticate', 'Bearer').expect(401),
+        );
+      }
+      const owner = await registerAndLogin('s6-transaction-owner');
+      const reader = await registerAndLogin('s6-transaction-reader');
+      for (const role of ['member', 'viewer', 'finance']) {
+        const org = await seedOrg(owner.user.id, 'investor');
+        await seedOrgMember(org, reader.user.id, role);
+        await seedTransactions(org, [{}]);
+        if (role === 'finance') {
+          await database.query(
+            "UPDATE public.organization_members SET status = 'suspended' WHERE organization_id = $1 AND user_id = $2",
+            [org, reader.user.id],
+          );
+        }
+      }
+      const corporate = await seedOrg(reader.user.id, 'corporate');
+      const suspended = await seedOrg(reader.user.id, 'investor');
+      await seedTransactions(corporate, [{}]);
+      await seedTransactions(suspended, [{}]);
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        suspended,
+      ]);
+      expectContractResponse(operation, await list(reader.accessToken).expect(403));
+
+      const vendor = await seedOrg(reader.user.id);
+      const rows = await seedTransactions(vendor, [{}]);
+      const reply = await list(reader.accessToken).expect(200);
+      expectContractResponse(operation, reply);
+      expect(reply.body.data.transactions).toEqual(rows);
+      await database.query("UPDATE public.identity_users SET status = 'suspended' WHERE id = $1", [
+        reader.user.id,
+      ]);
+      expectContractResponse(operation, await list(reader.accessToken).expect(403));
+    });
+
+    test('filters exact contract statuses and validates supported parameters and limits', async () => {
+      const owner = await registerAndLogin('s6-transaction-filters');
+      const org = await seedOrg(owner.user.id);
+      const rows = await seedTransactions(org, [
+        ...statuses.map((status) => ({ status })),
+        ...Array.from({ length: 100 }, () => ({ status: 'pending' })),
+      ]);
+      for (const status of statuses) {
+        const response = await list(owner.accessToken).query({ status, limit: 100 }).expect(200);
+        expectContractResponse(operation, response);
+        const matches = rows
+          .filter((row) => row.status === status)
+          .sort((a, b) => b.id.localeCompare(a.id));
+        expect(response.body.data.transactions).toEqual(matches.slice(0, 100));
+      }
+      const defaultPage = await list(owner.accessToken).expect(200);
+      expectContractResponse(operation, defaultPage);
+      expect(defaultPage.body.data.transactions).toHaveLength(20);
+      for (const query of [
+        'status=',
+        'status=Pending',
+        'status=initiated',
+        'status=pending&status=pending',
+        'cursor=',
+        'cursor=a&cursor=b',
+        'limit=0',
+        'limit=101',
+        'limit=1.5',
+        'limit=1&limit=1',
+        'organizationId=example',
+        'type=funding',
+      ]) {
+        expectContractResponse(operation, await list(owner.accessToken).query(query).expect(400));
+      }
+    });
+
+    test('paginates by full timestamp and UUID and rejects cursors outside their scope', async () => {
+      const owner = await registerAndLogin('s6-transaction-pages');
+      const other = await registerAndLogin('s6-transaction-other');
+      const org = await seedOrg(owner.user.id, 'investor');
+      await seedOrgMember(org, other.user.id, 'finance');
+      const [oldLow, oldHigh, newest] = await seedTransactions(org, [
+        { id: '10000000-0000-4000-8000-000000000001' },
+        { id: 'f0000000-0000-4000-8000-000000000001' },
+        { id: '00000000-0000-4000-8000-000000000001', createdAt: '2026-01-01T12:00:00.000124Z' },
+      ]);
+
+      const first = await list(owner.accessToken)
+        .query({ status: 'pending', limit: 1 })
+        .expect(200);
+      expectContractResponse(operation, first);
+      expect(first.body.data.transactions).toEqual([newest]);
+      expect(first.body.data.page.hasMore).toBe(true);
+      const cursor: string = first.body.data.page.nextCursor;
+      const tampered = (cursor[0] === 'A' ? 'B' : 'A') + cursor.slice(1);
+      for (const query of [
+        { cursor, status: 'failed' },
+        { cursor },
+        { cursor: tampered, status: 'pending' },
+      ]) {
+        expectContractResponse(operation, await list(owner.accessToken).query(query).expect(400));
+      }
+      expectContractResponse(
+        operation,
+        await list(other.accessToken).query({ cursor, status: 'pending' }).expect(400),
+      );
+      const crossOperation = await auth(
+        request(transactionsApp.getHttpServer()).get('/api/v1/investment-commitments'),
+        owner.accessToken,
+      )
+        .query({ cursor })
+        .expect(400);
+      expectContractResponse('listInvestmentCommitments', crossOperation);
+
+      const middle = await list(owner.accessToken)
+        .query({ status: 'pending', cursor, limit: 1 })
+        .expect(200);
+      expectContractResponse(operation, middle);
+      expect(middle.body.data.transactions).toEqual([oldHigh]);
+      const final = await list(owner.accessToken)
+        .query({
+          status: 'pending',
+          cursor: middle.body.data.page.nextCursor,
+        })
+        .expect(200);
+      expectContractResponse(operation, final);
+      expect(final.body.data).toEqual({
+        transactions: [oldLow],
+        page: { hasMore: false, nextCursor: null },
+      });
+    });
+
+    test('rechecks the owning tenant on each page', async () => {
+      const owner = await registerAndLogin('s6-transaction-retained');
+      const other = await registerAndLogin('s6-transaction-revoked');
+      const vendor = await seedOrg(owner.user.id);
+      const investor = await seedOrg(other.user.id, 'investor');
+      await seedOrgMember(investor, owner.user.id, 'finance');
+      const retained = await seedTransactions(vendor, [{}]);
+      const [latest] = await seedTransactions(investor, [
+        { createdAt: '2026-01-01T12:00:00.000125Z' },
+        { createdAt: '2026-01-01T12:00:00.000124Z' },
+      ]);
+      const first = await list(owner.accessToken).query({ limit: 1 }).expect(200);
+      expectContractResponse(operation, first);
+      expect(first.body.data.transactions).toEqual([latest]);
+      const cursor: string = first.body.data.page.nextCursor;
+      await database.query(
+        'DELETE FROM public.organization_members WHERE organization_id = $1 AND user_id = $2',
+        [investor, owner.user.id],
+      );
+      const second = await list(owner.accessToken).query({ cursor }).expect(200);
+      expectContractResponse(operation, second);
+      expect(second.body.data).toEqual({
+        transactions: retained,
+        page: { hasMore: false, nextCursor: null },
+      });
+      await database.query("UPDATE public.organizations SET status = 'suspended' WHERE id = $1", [
+        vendor,
+      ]);
+      expectContractResponse(
+        operation,
+        await list(owner.accessToken).query({ cursor }).expect(403),
+      );
+    });
+
+    test('returns the documented storage error and applies the existing request limit', async () => {
+      const owner = await registerAndLogin('s6-transaction-limit');
+      const failure = jest
+        .spyOn(transactionsApp.get(DatabaseService), 'listTransactions')
+        .mockRejectedValueOnce(new Error('hidden storage failure'));
+      try {
+        expectContractResponse(operation, await list(owner.accessToken).expect(500));
+      } finally {
+        failure.mockRestore();
+      }
+      for (let attempt = 1; attempt < accessSessionAttemptsPerSource; attempt++) {
+        await list().expect(401);
+      }
+      expectContractResponse(operation, await list().expect(429));
     });
   });
 
