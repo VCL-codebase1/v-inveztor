@@ -46,3 +46,4 @@ CTO review covers the OpenAPI format migration and generator choice, GitHub owne
 - [024. S6 investment opportunity listing rules](024-s6-list-investment-opportunities-rules.md) — defines publication eligibility, marketplace visibility, source ID disclosure, and pagination for `listInvestmentOpportunities`.
 - [025. S6 investment opportunity detail rules](025-s6-get-investment-opportunity-rules.md) — defines the shared marketplace visibility cutoff and version-only disclosure for `getInvestmentOpportunity`.
 - [026. S6 investment commitment creation rules](026-s6-create-investment-commitment-rules.md) — defines explicit investor tenant selection, disclosure acknowledgement, immediate capacity accounting, and authorized idempotent retries.
+- [027. S6 investment commitment listing rules](027-s6-list-investment-commitments-rules.md) — defines organization-wide history, five reader roles, and caller-bound pagination for `listInvestmentCommitments`.
