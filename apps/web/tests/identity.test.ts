@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const { jar } = vi.hoisted(() => ({ jar: { get: vi.fn(), set: vi.fn() } }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));
@@ -10,6 +10,7 @@ vi.mock('next/navigation', () => ({
 
 import {
   renewSession,
+  requestPasswordReset,
   resendVerification,
   saveProfile,
   signIn,
@@ -369,68 +370,82 @@ test('does not retry a timed-out single-use verification request', async () => {
   expect(fetch).toHaveBeenCalledOnce();
 });
 
-test.each(['Verification delivered to a pending account.', 'No eligible account found.'])(
-  'uses the same acceptance state without exposing the API message',
-  async (message) => {
-    const fetch = vi.fn(async (request: Request) => {
-      expect(request.method).toBe('POST');
-      expect(new URL(request.url).pathname).toBe('/api/v1/auth/resend-verification');
-      expect(new URL(request.url).search).toBe('');
-      expect(request.headers.get('Authorization')).toBeNull();
-      expect(await request.json()).toEqual({ email: 'person@example.test' });
-      return Response.json({ success: true, data: { message } }, { status: 202 });
+describe.each([
+  {
+    path: '/api/v1/auth/forgot-password',
+    requestEmail: requestPasswordReset,
+    disabledMessage: 'Password reset requests are currently unavailable',
+  },
+  {
+    path: '/api/v1/auth/resend-verification',
+    requestEmail: resendVerification,
+    disabledMessage: 'Verification requests are currently unavailable',
+  },
+])('$path', ({ path, requestEmail, disabledMessage }) => {
+  test.each(['Eligible account found.', 'No eligible account found.'])(
+    'uses the same acceptance state without exposing the API message',
+    async (message) => {
+      const fetch = vi.fn(async (request: Request) => {
+        expect(request.method).toBe('POST');
+        expect(new URL(request.url).pathname).toBe(path);
+        expect(new URL(request.url).search).toBe('');
+        expect(request.headers.get('Authorization')).toBeNull();
+        expect(await request.json()).toEqual({ email: 'person@example.test' });
+        return Response.json({ success: true, data: { message } }, { status: 202 });
+      });
+      vi.stubGlobal('fetch', fetch);
+
+      await expect(
+        requestEmail(payload({ email: ' person@example.test ', token: 'ignored' })),
+      ).resolves.toEqual({ received: true });
+      expect(fetch).toHaveBeenCalledOnce();
+      expect(jar.get).not.toHaveBeenCalled();
+      expect(jar.set).not.toHaveBeenCalled();
+    },
+  );
+
+  test('rejects an invalid email without calling the API', async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(requestEmail(payload({ email: 'not an email address' }))).resolves.toHaveProperty(
+      'error',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    [400, 'Check your email address'],
+    [403, disabledMessage],
+    [422, 'Check your email address'],
+    [429, 'Too many requests'],
+    [500, 'We could not confirm your request'],
+  ] as const)(
+    'handles HTTP %i with safe feedback and no automatic retry',
+    async (status, message) => {
+      const fetch = vi.fn(async () =>
+        Response.json({ error: { message: 'private backend detail' } }, { status }),
+      );
+      vi.stubGlobal('fetch', fetch);
+
+      const result = await requestEmail(payload({ email: 'person@example.test' }));
+      expect(result.received).toBeUndefined();
+      expect(result.error).toContain(message);
+      expect(result.error).not.toContain('private backend detail');
+      expect(fetch).toHaveBeenCalledOnce();
+    },
+  );
+
+  test('does not retry a request when the response is lost', async () => {
+    const fetch = vi.fn(async () => {
+      throw new Error('request timed out');
     });
     vi.stubGlobal('fetch', fetch);
 
-    await expect(
-      resendVerification(payload({ email: ' person@example.test ', token: 'ignored' })),
-    ).resolves.toEqual({ received: true });
-    expect(fetch).toHaveBeenCalledOnce();
-    expect(jar.get).not.toHaveBeenCalled();
-    expect(jar.set).not.toHaveBeenCalled();
-  },
-);
-
-test('rejects an invalid resend email without calling the API', async () => {
-  const fetch = vi.fn();
-  vi.stubGlobal('fetch', fetch);
-
-  await expect(
-    resendVerification(payload({ email: 'not an email address' })),
-  ).resolves.toHaveProperty('error');
-  expect(fetch).not.toHaveBeenCalled();
-});
-
-test.each([
-  [400, 'Check your email address'],
-  [403, 'Verification requests are currently unavailable'],
-  [422, 'Check your email address'],
-  [429, 'Too many requests'],
-  [500, 'We could not confirm your request'],
-] as const)(
-  'handles resend HTTP %i with safe feedback and no automatic retry',
-  async (status, message) => {
-    const fetch = vi.fn(async () =>
-      Response.json({ error: { message: 'private backend detail' } }, { status }),
+    await expect(requestEmail(payload({ email: 'person@example.test' }))).resolves.toHaveProperty(
+      'error',
+      expect.stringContaining('We could not confirm your request'),
     );
-    vi.stubGlobal('fetch', fetch);
-
-    const result = await resendVerification(payload({ email: 'person@example.test' }));
-    expect(result.received).toBeUndefined();
-    expect(result.error).toContain(message);
-    expect(result.error).not.toContain('private backend detail');
     expect(fetch).toHaveBeenCalledOnce();
-  },
-);
-
-test('does not retry a resend request when the response is lost', async () => {
-  const fetch = vi.fn(async () => {
-    throw new Error('request timed out');
   });
-  vi.stubGlobal('fetch', fetch);
-
-  await expect(
-    resendVerification(payload({ email: 'person@example.test' })),
-  ).resolves.toHaveProperty('error', expect.stringContaining('We could not confirm your request'));
-  expect(fetch).toHaveBeenCalledOnce();
 });
