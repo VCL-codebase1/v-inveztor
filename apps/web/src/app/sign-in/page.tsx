@@ -39,6 +39,9 @@ export default async function SignIn({
           </p>
         )}
         <SignInForm />
+        <p>
+          <Link href="/forgot-password">Forgot password?</Link>
+        </p>
         {refresh && <RenewSessionForm />}
         <p>
           Have a password reset token? <Link href="/reset-password">Set a new password</Link>

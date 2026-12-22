@@ -293,12 +293,12 @@ button {
   color: #a8e9da;
 }
 
-.verification-layout {
+.identity-single-column {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 
-.verification-layout > .identity-brand {
+.identity-single-column > .identity-brand {
   margin: clamp(1.5rem, 5vw, 5rem);
 }
 

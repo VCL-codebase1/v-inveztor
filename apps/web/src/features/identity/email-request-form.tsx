@@ -1,11 +1,18 @@
 'use client';
 
 import { useActionState } from 'react';
-import { resendVerification } from './actions';
 
-export function ResendVerificationForm() {
+type RequestState = { error?: string; received?: boolean };
+
+export function EmailRequestForm({
+  requestAction,
+  submitLabel,
+}: {
+  requestAction: (form: FormData) => Promise<RequestState>;
+  submitLabel: string;
+}) {
   const [state, action, pending] = useActionState(
-    (_previous: { error?: string; received?: boolean }, form: FormData) => resendVerification(form),
+    (_previous: RequestState, form: FormData) => requestAction(form),
     {},
   );
 
@@ -23,7 +30,7 @@ export function ResendVerificationForm() {
         </p>
       )}
       <button type="submit" disabled={pending}>
-        {pending ? 'Submitting request…' : 'Request verification email'}
+        {pending ? 'Submitting request…' : submitLabel}
       </button>
     </form>
   );
