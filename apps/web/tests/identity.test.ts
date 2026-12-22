@@ -1,0 +1,192 @@
+import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+
+const { jar } = vi.hoisted(() => ({ jar: { get: vi.fn(), set: vi.fn() } }));
+vi.mock('next/headers', () => ({ cookies: async () => jar }));
+vi.mock('next/navigation', () => ({
+  redirect: (path: string) => {
+    throw new Error(path);
+  },
+}));
+
+import { renewSession, saveProfile, signIn, signOut } from '../src/features/identity/actions';
+
+const user = {
+  id: '10000000-0000-4000-8000-000000000001',
+  firstName: 'Example',
+  lastName: 'Account',
+  phoneNumber: null,
+};
+const session = {
+  accessToken: 'fake-access',
+  refreshToken: 'fake-refresh',
+  tokenType: 'Bearer',
+  expiresIn: 600,
+  user,
+};
+
+function payload(values: Record<string, string>) {
+  const form = new FormData();
+  for (const [name, value] of Object.entries(values)) form.set(name, value);
+  return form;
+}
+
+function success<T>(data: T) {
+  return Response.json({ success: true, data, meta: { requestId: 'test' } });
+}
+
+function accessCookie(value: string) {
+  jar.get.mockImplementation((name: string) =>
+    name === 'inveztor-access' ? { value } : undefined,
+  );
+}
+
+beforeEach(() => {
+  vi.stubEnv('API_BASE_URL', 'http://127.0.0.1:3001/api/v1');
+  jar.get.mockReset();
+  jar.set.mockReset();
+});
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+test('signs in by email through the contract and sets HttpOnly cookies', async () => {
+  const fetch = vi.fn(async (request: Request) => {
+    expect(request.method).toBe('POST');
+    expect(new URL(request.url).pathname).toBe('/api/v1/auth/login');
+    expect(await request.json()).toEqual({
+      identifier: 'person@example.test',
+      password: 'example password',
+    });
+    return success(session);
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(
+    signIn(payload({ email: ' person@example.test ', password: 'example password' })),
+  ).rejects.toThrow('/profile');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.set).toHaveBeenCalledWith('inveztor-access', 'fake-access', {
+    path: '/',
+    sameSite: 'lax',
+    httpOnly: true,
+    secure: false,
+    maxAge: 600,
+  });
+  expect(jar.set).toHaveBeenCalledWith('inveztor-refresh', 'fake-refresh', {
+    path: '/',
+    sameSite: 'lax',
+    httpOnly: true,
+    secure: false,
+  });
+});
+
+test('rejects invalid identifiers and keeps backend auth error details private', async () => {
+  const fetch = vi.fn(async () =>
+    Response.json({ error: { message: 'internal-only detail' } }, { status: 401 }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(
+    signIn(payload({ email: '+2341234567890', password: 'test' })),
+  ).resolves.toHaveProperty('error');
+  expect(fetch).not.toHaveBeenCalled();
+  await expect(
+    signIn(payload({ email: 'person@example.test', password: 'test' })),
+  ).resolves.toEqual({
+    error: 'The email address or password is incorrect.',
+  });
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('renews expired sessions and uses replacement tokens', async () => {
+  jar.get.mockImplementation((name: string) =>
+    name === 'inveztor-refresh' ? { value: 'previous-refresh' } : undefined,
+  );
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      expect(new URL(request.url).pathname).toBe('/api/v1/auth/refresh');
+      expect(await request.json()).toEqual({ refreshToken: 'previous-refresh' });
+      return success(session);
+    }),
+  );
+  await expect(renewSession()).rejects.toThrow('/profile');
+  expect(jar.set).toHaveBeenCalledWith(
+    'inveztor-refresh',
+    'fake-refresh',
+    expect.objectContaining({ httpOnly: true }),
+  );
+});
+
+test('clears the renewal token if the rotation outcome is unknown', async () => {
+  jar.get.mockImplementation((name: string) =>
+    name === 'inveztor-refresh' ? { value: 'previous-refresh' } : undefined,
+  );
+  const fetch = vi.fn(async () => {
+    throw new Error('network failed');
+  });
+  vi.stubGlobal('fetch', fetch);
+  await expect(renewSession()).resolves.toHaveProperty(
+    'error',
+    'Your session could not be continued. Sign in again.',
+  );
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.set).toHaveBeenCalledWith(
+    'inveztor-refresh',
+    '',
+    expect.objectContaining({ maxAge: 0 }),
+  );
+});
+
+test('signs out through the API and clears both cookies', async () => {
+  accessCookie('fake-access');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (request: Request) => {
+      expect(request.method).toBe('POST');
+      expect(new URL(request.url).pathname).toBe('/api/v1/auth/logout');
+      expect(request.headers.get('Authorization')).toBe('Bearer fake-access');
+      expect(await request.text()).toBe('');
+      return new Response(null, { status: 204 });
+    }),
+  );
+  await expect(signOut()).rejects.toThrow('/sign-in');
+  for (const name of ['inveztor-access', 'inveztor-refresh']) {
+    expect(jar.set).toHaveBeenCalledWith(name, '', expect.objectContaining({ maxAge: 0 }));
+  }
+});
+
+test('updates only permitted profile fields and clears a blank phone number with null', async () => {
+  accessCookie('fake-access');
+  const fetch = vi.fn(async (request: Request) => {
+    expect(new URL(request.url).pathname).toBe('/api/v1/users/me');
+    expect(request.headers.get('Authorization')).toBe('Bearer fake-access');
+    if (request.method === 'GET') return success(user);
+    expect(request.method).toBe('PATCH');
+    expect(await request.json()).toEqual({ firstName: 'Updated', phoneNumber: null });
+    return success({ ...user, firstName: 'Updated' });
+  });
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    saveProfile(
+      payload({
+        profileId: user.id,
+        firstName: ' Updated ',
+        phoneNumber: '',
+        email: 'other@example.test',
+      }),
+    ),
+  ).resolves.toEqual({ saved: { firstName: 'Updated', lastName: 'Account', phoneNumber: null } });
+  expect(fetch).toHaveBeenCalledTimes(2);
+});
+
+test('blocks a stale profile form when another account is signed in', async () => {
+  accessCookie('fake-access');
+  const fetch = vi.fn(async () => success(user));
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    saveProfile(payload({ profileId: 'another-account', firstName: 'Updated' })),
+  ).resolves.toHaveProperty('error');
+  expect(fetch).toHaveBeenCalledOnce();
+});
