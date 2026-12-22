@@ -104,6 +104,31 @@ export async function verifyEmail(form: FormData): Promise<Feedback & { verified
   return { error: unconfirmed };
 }
 
+export async function resendVerification(
+  form: FormData,
+): Promise<Feedback & { received?: boolean }> {
+  const email = form.get('email');
+  if (typeof email !== 'string' || !z.email().safeParse(email.trim()).success) {
+    return { error: 'Enter a valid email address.' };
+  }
+
+  try {
+    const { data, response } = await identityClient().POST('/auth/resend-verification', {
+      body: { email: email.trim() },
+    });
+    if (response.status === 202 && data?.success) return { received: true };
+    if (response.status === 400 || response.status === 422) {
+      return { error: 'Check your email address and try again.' };
+    }
+    if (response.status === 403)
+      return { error: 'Verification requests are currently unavailable.' };
+    if (response.status === 429) return { error: throttled };
+  } catch {
+    // Intake might have accepted the request before the response was lost.
+  }
+  return { error: 'We could not confirm your request. Wait a moment before trying again.' };
+}
+
 export async function signIn(form: FormData): Promise<Feedback> {
   const email = form.get('email');
   const password = form.get('password');
