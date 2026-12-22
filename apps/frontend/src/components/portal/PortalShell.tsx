@@ -112,7 +112,7 @@ export function PortalShell({
 
         <main className="custom-scrollbar flex min-h-0 w-full min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
           {header}
-          <div className="mx-auto flex w-full max-w-[90rem] min-w-0 flex-col gap-5 px-3.5 py-4 sm:gap-6 sm:px-8 sm:py-8 2xl:px-12">
+          <div className="mx-auto flex w-full max-w-[90rem] min-w-0 flex-col gap-5 px-3.5 py-4 sm:gap-6 sm:px-8 sm:py-8 lg:pt-[13px] lg:pr-12 lg:pb-10 lg:pl-11 2xl:px-12">
             {children}
           </div>
         </main>

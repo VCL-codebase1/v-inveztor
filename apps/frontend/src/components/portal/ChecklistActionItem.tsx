@@ -1,87 +1,95 @@
 "use client";
 
 import React from "react";
+import { cn } from "@/lib/cn";
+
+export type ChecklistStepState = "done" | "in_review" | "pending";
+export type ChecklistActionVariant = "primary" | "secondary" | "faded";
 
 export interface ChecklistActionItemProps {
   title: string;
   subtitle: string;
-  isDone: boolean;
-  isUnlocked: boolean;
+  state: ChecklistStepState;
   isLoading?: boolean;
   hasTopBorder?: boolean;
-  doneLabel?: string;
-  hideDoneLabelOnMobile?: boolean;
-  inReviewBadge?: boolean;
-  actionButtonLabel?: string;
-  actionButtonEnabled?: boolean;
+  actionLabel?: string;
+  actionVariant?: ChecklistActionVariant;
   onActionClick?: () => void;
+}
+
+const BUTTON_BASE =
+  "h-[38px] w-[118px] shrink-0 rounded-xl text-[13px] font-bold whitespace-nowrap transition-all";
+
+const BUTTON_VARIANTS: Record<ChecklistActionVariant, string> = {
+  primary:
+    "cursor-pointer bg-portal-navy text-white shadow-[0_8px_18px_rgba(80,170,240,0.32)] hover:bg-[#16305C] active:scale-[0.98]",
+  secondary:
+    "cursor-pointer bg-white text-[#0D2242] shadow-[0_8px_18px_rgba(80,170,240,0.28)] hover:bg-slate-50 active:scale-[0.98]",
+  faded:
+    "cursor-pointer bg-white text-[#A9BADB] shadow-[0_8px_18px_rgba(80,170,240,0.22)] hover:bg-slate-50",
+};
+
+function DocIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="12"
+      height="12"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="3"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+      aria-hidden="true"
+    >
+      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+      <polyline points="14 2 14 8 20 8" />
+    </svg>
+  );
 }
 
 export function ChecklistActionItem({
   title,
   subtitle,
-  isDone,
-  isUnlocked,
+  state,
   isLoading = false,
   hasTopBorder = false,
-  doneLabel = "Approved",
-  hideDoneLabelOnMobile = false,
-  inReviewBadge = false,
-  actionButtonLabel,
-  actionButtonEnabled = false,
+  actionLabel,
+  actionVariant = "primary",
   onActionClick,
 }: ChecklistActionItemProps) {
   return (
     <div
-      className={`py-4 px-5 sm:px-7 flex items-center justify-between gap-3 sm:gap-4 ${
-        hasTopBorder ? "border-t border-[#E2E8F2] dark:border-slate-800" : ""
-      }`}
+      className={cn(
+        "flex h-auto min-h-[63.7px] items-center justify-between gap-3 px-4 sm:pr-5",
+        hasTopBorder && "border-t border-[#EEF1F7] dark:border-slate-800",
+      )}
     >
-      <div className="flex items-start sm:items-center gap-3 sm:gap-3.5 min-w-0 flex-1">
+      <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-[33px]">
         <div
-          className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center transition-colors ${
-            isDone
-              ? "bg-portal-navy text-white"
-              : isUnlocked
-                ? "border-3 border-[#0D2242] text-[#0D2242] bg-transparent"
-                : "border-2 border-slate-200 dark:border-slate-800 text-slate-300 dark:text-slate-600 bg-slate-50/50 dark:bg-slate-900/50"
-          }`}
+          className={cn(
+            "flex h-[35px] w-[35px] shrink-0 items-center justify-center rounded-full transition-colors",
+            state === "done" && "bg-portal-navy text-white",
+            state === "in_review" && "border-[3px] border-[#0D2242] bg-white text-[#0D2242]",
+            state === "pending" && "border border-[#28313A] bg-white text-[#0D2242]",
+          )}
         >
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="3"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          >
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-            <polyline points="14 2 14 8 20 8" />
-          </svg>
+          <DocIcon />
         </div>
 
         <div className="min-w-0 flex-1">
           {isLoading ? (
             <div className="space-y-1.5 py-0.5">
-              <div className="h-4 w-32 rounded-md bg-slate-200 dark:bg-slate-700 animate-pulse" />
-              <div className="h-3 w-56 rounded-md bg-slate-100 dark:bg-slate-800 animate-pulse" />
+              <div className="h-4 w-32 animate-pulse rounded-md bg-slate-200 dark:bg-slate-700" />
+              <div className="h-3 w-56 animate-pulse rounded-md bg-slate-100 dark:bg-slate-800" />
             </div>
           ) : (
             <>
-              <p
-                className={`text-xs sm:text-sm font-semibold tracking-wide font-mono ${
-                  isDone
-                    ? "text-[#0D2242]"
-                    : isUnlocked
-                      ? "text-[#0B1526] dark:text-white"
-                      : "text-slate-400 dark:text-slate-500"
-                }`}
-              >
+              <p className="font-mono text-[13px] leading-4 font-semibold text-[#0B1526] dark:text-white">
                 {title}
               </p>
-              <p className="text-xs text-[#64748B] font-jakarta dark:text-slate-400 leading-relaxed">
+              <p className="mt-0.5 text-[11px] leading-[14px] text-[#8A96A8] dark:text-slate-400">
                 {subtitle}
               </p>
             </>
@@ -89,40 +97,15 @@ export function ChecklistActionItem({
         </div>
       </div>
 
-      <div className="shrink-0">
-        {isLoading ? (
-          <div className="h-6 w-20 rounded-full bg-slate-100 dark:bg-slate-800 animate-pulse" />
-        ) : isDone ? (
-          doneLabel || hideDoneLabelOnMobile ? (
-            <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/40 px-2.5 py-1 rounded-full whitespace-nowrap">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-              <span className={hideDoneLabelOnMobile ? "hidden sm:inline" : ""}>
-                {doneLabel}
-              </span>
-            </span>
-          ) : null
-        ) : inReviewBadge ? (
-          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 rounded-full whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-            <span>In review</span>
-          </span>
-        ) : actionButtonLabel ? (
-          <button
-            type="button"
-            disabled={!actionButtonEnabled}
-            onClick={actionButtonEnabled ? onActionClick : undefined}
-            className={`px-6 py-2.5 rounded-xl text-sm font-bold font-jakarta transition-all whitespace-nowrap shadow-btn-glow ${
-              actionButtonEnabled
-                ? "bg-portal-navy text-white cursor-pointer active:scale-95"
-                : "bg-white dark:bg-slate-800 text-[#0D224266] dark:text-slate-500 cursor-not-allowed select-none border border-slate-200 dark:border-slate-800"
-            }`}
-          >
-            {actionButtonLabel}
-          </button>
-        ) : null}
-      </div>
+      {actionLabel && !isLoading && (
+        <button
+          type="button"
+          onClick={onActionClick}
+          className={cn(BUTTON_BASE, BUTTON_VARIANTS[actionVariant])}
+        >
+          {actionLabel}
+        </button>
+      )}
     </div>
   );
 }

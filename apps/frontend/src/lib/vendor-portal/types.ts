@@ -88,6 +88,9 @@ export interface InvoiceItem {
   remindersSentCount?: number;
   lastRemindedAt?: string;
   publishedAt?: string;
+  /** Live-auction display data (mocked until the bidding API is wired). */
+  bidsCount?: number;
+  auctionClosesInSeconds?: number;
   createdAt: string;
 }
 
@@ -119,7 +122,25 @@ export interface PrincipalItem {
   inviteSentAt?: string;
 }
 
-export type PreviewStage = "under_review" | "verified" | "active";
+export type PreviewStage = "under_review" | "verified" | "active" | "active_overdue";
+
+/**
+ * Lifetime figures shown in the active-dashboard hero. The backend will own
+ * these; until then they sit on top of the invoices held in the mock store.
+ */
+export interface PortfolioSnapshot {
+  outstandingFinancing: number;
+  totalFinancedYtd: number;
+  invoicesFundedCount: number;
+  weeklyChangePercent: number;
+  /** Set when a funded invoice is past its maturity date and unpaid. */
+  overdue?: {
+    invoiceNumber: string;
+    principalName: string;
+    daysOverdue: number;
+    lateFeeNaira: number;
+  };
+}
 
 export interface VendorPortalState {
   stage: PreviewStage;
@@ -127,6 +148,7 @@ export interface VendorPortalState {
   onboarding: OnboardingState;
   invoices: InvoiceItem[];
   principals: PrincipalItem[];
+  portfolio?: PortfolioSnapshot;
   unreadNotifications: number;
 }
 

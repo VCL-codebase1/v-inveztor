@@ -94,34 +94,36 @@ export function WhatWeAreCheckingCard({
   ];
 
   const renderStatusPill = (status: VerificationCheckStatus) => {
+    const base =
+      "inline-flex h-5 items-center gap-1.5 rounded-full px-3 text-[10.5px] leading-none font-semibold whitespace-nowrap";
     switch (status) {
       case "verified":
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-[#DCFCE7] dark:bg-emerald-950/50 text-[#16A34A] dark:text-emerald-400 border border-emerald-100 dark:border-emerald-900/30 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#16A34A]" />
-            <span>Verified</span>
+          <span className={`${base} bg-[#D8F5DD] text-[#0E8A48]`}>
+            <span className="size-[5px] rounded-full bg-[#0E8A48]" />
+            Verified
+          </span>
+        );
+      case "action_required":
+        return (
+          <span className={`${base} bg-[#FEF3C7] text-[#B45309]`}>
+            <span className="size-[5px] rounded-full bg-[#D97706]" />
+            Action required
+          </span>
+        );
+      case "rejected":
+        return (
+          <span className={`${base} bg-[#FEE2E2] text-[#DC2626]`}>
+            <span className="size-[5px] rounded-full bg-[#DC2626]" />
+            Rejected
           </span>
         );
       case "in_review":
       default:
         return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-[#EEF2F9] dark:bg-[#0D2242]/50 text-[#0D2242] dark:text-[#4DB69D] border border-[#D5DEEC] dark:border-[#1B3A63]/30 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#0D2242]" />
-            <span>In review</span>
-          </span>
-        );
-      case "action_required":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-[#FEF3C7] dark:bg-amber-950/50 text-[#D97706] dark:text-amber-400 border border-amber-100 dark:border-amber-900/30 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#D97706] animate-pulse" />
-            <span>Action required</span>
-          </span>
-        );
-      case "rejected":
-        return (
-          <span className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold bg-[#FEE2E2] dark:bg-red-950/50 text-[#DC2626] dark:text-red-400 border border-red-100 dark:border-red-900/30 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#DC2626]" />
-            <span>Rejected</span>
+          <span className={`${base} bg-[#E2EEFA] text-[#0F56A3]`}>
+            <span className="size-[5px] rounded-full bg-[#0F56A3]" />
+            In review
           </span>
         );
     }
@@ -130,47 +132,46 @@ export function WhatWeAreCheckingCard({
   return (
     <div
       id="what-we-are-checking"
-      className={`w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs flex flex-col justify-between ${className}`}
+      className={`flex w-full flex-col rounded-2xl bg-white shadow-[0_1px_2px_rgba(13,34,66,0.04)] ring-1 ring-[#E6EAF2] dark:bg-slate-900 dark:ring-slate-800 ${className}`}
     >
-      {/* Header */}
-      <div className="flex items-center justify-between px-5 pt-5 sm:px-7 sm:pt-7 pb-3.5 border-b border-slate-100 dark:border-slate-800 min-h-8.75">
-        <h3 className="text-[14px] sm:text-[15px] font-bold text-[#0B1526] dark:text-white font-jakarta">
+      <div className="flex h-[55.6px] shrink-0 items-center justify-between px-[17.6px]">
+        <h3 className="font-grotesk text-[16px] leading-5 font-semibold text-[#0B1526] dark:text-white">
           What we are checking
         </h3>
         <button
           type="button"
           onClick={onDetailsClick}
-          className="text-xs sm:text-sm font-semibold text-[#0D2242] hover:underline flex items-center gap-1 cursor-pointer"
+          className="flex cursor-pointer items-center gap-2 pr-0.5 text-[13px] leading-5 font-medium text-[#0F56A3] hover:underline"
         >
-          <span>Details</span>
-          <span>→</span>
+          Details
+          <svg width="15" height="12" viewBox="0 0 15 12" fill="none" aria-hidden>
+            <path d="M1 6h12M8.5 1.5 13 6l-4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
         </button>
       </div>
 
-      {/* Verification Items List */}
-      <div className="flex-1 flex flex-col justify-between text-sm">
+      <ul className="flex flex-1 flex-col">
         {items.map((item) => (
-          <div
+          <li
             key={item.key}
-            className="px-5 sm:px-7 py-3 sm:py-3.5 flex items-center justify-between gap-3 sm:gap-4 border-t border-[#E2E8F2] dark:border-slate-800/80"
+            className="flex min-h-[57.6px] flex-1 items-center justify-between gap-4 border-t border-[#EEF0F4] px-[17.6px] pr-[19px] dark:border-slate-800"
           >
-            <div className="min-w-0 flex-1 pr-2">
-              <p className="text-xs sm:text-sm font-bold text-[#0B1526] dark:text-white truncate font-mono">
+            <div className="min-w-0 flex-1">
+              <p className="truncate font-mono text-[12px] leading-4 font-semibold text-[#0B121C] dark:text-white">
                 {item.title}
               </p>
               {isLoading ? (
-                <div className="h-3 w-44 max-w-[80%] bg-slate-200/80 dark:bg-slate-800 rounded animate-pulse mt-1" />
+                <div className="mt-1 h-3 w-44 max-w-[80%] animate-pulse rounded bg-slate-200/80 dark:bg-slate-800" />
               ) : (
-                <p className="text-xs text-[#8A96A8] dark:text-slate-400 truncate mt-0.5">
+                <p className="mt-[3px] truncate text-[11px] leading-[14px] text-[#9AA0AB] dark:text-slate-400">
                   {item.subtitle}
                 </p>
               )}
             </div>
-
             <div className="shrink-0">{renderStatusPill(item.status)}</div>
-          </div>
+          </li>
         ))}
-      </div>
+      </ul>
     </div>
   );
 }

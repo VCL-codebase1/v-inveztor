@@ -1,101 +1,95 @@
 "use client";
 
 import React from "react";
-import Image from "next/image";
-
-/**
- * Transparent high-resolution document/slider graphic icon data URI.
- */
-export const USER_SLIDER_ICON_DATA =
-  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABIAAAASCAYAAABWzo5XAAAAvklEQVR4AezT2wnCMBQG4P8En8VN7Ajtu3QDlU5inaTUDSziqxmhIzhCFzDx0NIbyaERfBE85O8F0q+ckCh8qVxoV8RIy9ybuNhI/3UhpWKATt6sVw8ImIJU1YHQx7ySbpqNIGAy1H05v1pbAn7sM4jUluVmwPilH2GQQQMiDWrvNUNPToRJhUH3rMZ1nwwBuMWJwo9hEE9cGn9oaYWAX1qj9GIhpT3U83bd1ozRvGvPYRkxF7plGtUxD8ro4A0AAP//H2+pRgAAAAZJREFUAwCV32AllNC3FQAAAABJRU5ErkJggg==";
+import { cn } from "@/lib/cn";
 
 export interface SliderProgressBarProps {
-  /**
-   * Current active step (1-indexed, e.g. 1 to totalSteps).
-   */
+  /** Current active step (1-indexed). */
   currentStep?: number;
-  /**
-   * Total number of steps in the flow (e.g. 3, 9, etc.). Defaults to 3.
-   */
+  /** Total number of steps in the flow. */
   totalSteps?: number;
-  /**
-   * Direct percentage override (0 to 100).
-   * If provided, overrides currentStep / totalSteps calculation.
-   */
+  /** Direct percentage override (0 to 100). Wins over currentStep / totalSteps. */
   percent?: number;
-  /**
-   * Custom class name applied to the outer wrapper.
-   */
   className?: string;
-  /**
-   * Custom icon src URL or data URI. Defaults to USER_SLIDER_ICON_DATA.
-   */
-  iconSrc?: string;
-  /**
-   * Whether to show the icon marker on the slider. Defaults to true.
-   */
+  /** Show the document marker riding the end of the filled track. */
   showIcon?: boolean;
+  /** `flat` = full-bleed square track (cards), `pill` = rounded track (dialogs). */
+  variant?: "flat" | "pill";
+}
+
+/** Small document marker that rides the end of the filled track. */
+export function SliderDocIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      width="11"
+      height="15"
+      viewBox="0 0 11 15"
+      fill="none"
+      aria-hidden="true"
+      className={className}
+    >
+      <path
+        d="M1.2 1.2h5.4L9.8 4.4v9.4H1.2z"
+        fill="#fff"
+        stroke="#0D2242"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+      <path d="M6.4 1.2v3.4h3.4" stroke="#0D2242" strokeWidth="1.6" strokeLinejoin="round" />
+    </svg>
+  );
 }
 
 /**
- * Reusable animated Slider Progress Bar with custom document icon thumb.
- * Supports any number of steps (e.g. 3, 9, 12) or direct percent values.
+ * Reusable progress track with a document marker.
+ * Supports any number of steps or a direct percent value.
  */
 export function SliderProgressBar({
   currentStep = 1,
   totalSteps = 3,
   percent,
   className = "",
-  iconSrc = USER_SLIDER_ICON_DATA,
   showIcon = true,
+  variant = "flat",
 }: SliderProgressBarProps) {
-  // Compute progress percentage
   const progressPercent = Math.min(
     100,
     Math.max(
       0,
       percent !== undefined
         ? percent
-        : Math.round((currentStep / Math.max(1, totalSteps)) * 100)
-    )
+        : Math.round((currentStep / Math.max(1, totalSteps)) * 100),
+    ),
   );
 
   return (
-    <div className={`relative w-full mb-2 pt-3 pb-2 ${className}`}>
-      <div className="w-full h-1 relative">
-        {/* Progress Bar Track & Active filled line (background layer) */}
-        <div className="w-full h-full bg-[#E3EAF6] dark:bg-slate-750 rounded-full relative z-0">
-          <div
-            className="h-full bg-[linear-gradient(90deg,#0151A5_0%,#04A8F6_100%)] rounded-full transition-all duration-300 ease-out"
-            style={{ width: `${progressPercent}%` }}
-          />
-        </div>
-
-        {/* Slider Icon Marker (foreground layer) */}
-        {showIcon && (
-          <div
-            className="absolute top-1.5 -translate-y-1/2 w-4.5 h-4.5 transition-all duration-300 ease-out flex items-center justify-center pointer-events-none z-20"
-            style={{
-              left: `${progressPercent}%`,
-              transform:
-                progressPercent <= 2
-                  ? "translate(0%, -50%)"
-                  : progressPercent >= 95
-                  ? "translate(-100%, -50%)"
-                  : "translate(-50%, -50%)",
-            }}
-          >
-            <Image
-              src={iconSrc}
-              alt="slider progress icon"
-              width={18}
-              height={18}
-              className="object-contain drop-shadow -rotate-12"
-              unoptimized
-            />
-          </div>
+    <div className={cn("relative h-[6px] w-full", className)}>
+      <div
+        className={cn(
+          "h-full w-full bg-[#E3E7F2] dark:bg-slate-700",
+          variant === "pill" && "rounded-full",
         )}
+      >
+        <div
+          className={cn(
+            "h-full bg-[#0D2242] transition-[width] duration-300 ease-out dark:bg-[#4DB69D]",
+            variant === "pill" && "rounded-full",
+          )}
+          style={{ width: `${progressPercent}%` }}
+        />
       </div>
+
+      {showIcon && (
+        <div
+          className="pointer-events-none absolute bottom-0 z-10 transition-[left] duration-300 ease-out"
+          style={{
+            left: `${progressPercent}%`,
+            transform: progressPercent >= 99 ? "translateX(-100%)" : "translateX(0)",
+          }}
+        >
+          <SliderDocIcon />
+        </div>
+      )}
     </div>
   );
 }

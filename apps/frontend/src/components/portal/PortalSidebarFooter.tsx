@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
-import { LogoutNavIcon } from "./PortalSidebarIcons";
+import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { LogoutNavIcon, ProfileNavIcon } from "./PortalSidebarIcons";
 import { ConfirmDialog } from "./ui/Modal";
 
 export interface PortalSidebarFooterProps {
@@ -9,58 +10,97 @@ export interface PortalSidebarFooterProps {
   name?: string;
   roleLabel?: string;
   isLoading?: boolean;
+  profileHref?: string;
   onLogout: () => void;
+  onNavigate?: () => void;
 }
 
+/** Account card pinned to the bottom of the sidebar; opens a small account menu. */
 export function PortalSidebarFooter({
   initials = "V",
   name = "",
   roleLabel = "Vendor",
   isLoading = false,
+  profileHref,
   onLogout,
+  onNavigate,
 }: PortalSidebarFooterProps) {
+  const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onDown = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    return () => document.removeEventListener("mousedown", onDown);
+  }, [menuOpen]);
 
   return (
-    <div className="p-4 pt-2">
-      <div className="flex items-center justify-between gap-2.5 rounded-2xl bg-[#E1F5EA] p-2.5 shadow-xs dark:bg-slate-800/90">
-        <div className="flex min-w-0 items-center gap-2.5">
-          {isLoading ? (
-            <div className="h-9 w-9 shrink-0 animate-pulse rounded-full bg-slate-300/80 dark:bg-slate-700" />
-          ) : (
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-xs font-bold text-[#0B1526] shadow-xs dark:bg-slate-700 dark:text-white">
-              {initials}
-            </div>
+    <div ref={ref} className="relative px-[15px] pb-9">
+      {menuOpen && (
+        <div className="animate-portal-pop absolute right-[15px] bottom-[calc(100%-28px)] left-[15px] z-10 overflow-hidden rounded-xl bg-white p-1.5 text-[#0B1526] shadow-[0_12px_30px_-8px_rgba(0,0,0,0.45)]">
+          {profileHref && (
+            <Link
+              href={profileHref}
+              onClick={() => {
+                setMenuOpen(false);
+                onNavigate?.();
+              }}
+              className="flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-[13px] font-semibold hover:bg-[#EEF2F9]"
+            >
+              <ProfileNavIcon />
+              Profile
+            </Link>
           )}
-          <div className="min-w-0 flex-1">
-            {isLoading ? (
-              <div className="space-y-1.5">
-                <div className="h-3.5 w-28 animate-pulse rounded bg-slate-300/90 dark:bg-slate-700" />
-                <div className="h-3 w-20 animate-pulse rounded bg-slate-300/70 dark:bg-slate-700/70" />
-              </div>
-            ) : (
-              <>
-                <p className="truncate text-xs font-bold text-[#0B1526] dark:text-white">
-                  {name || roleLabel}
-                </p>
-                <p className="text-[11px] font-medium text-[#475569] dark:text-slate-400">
-                  {roleLabel}
-                </p>
-              </>
-            )}
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setMenuOpen(false);
+              setConfirmOpen(true);
+            }}
+            className="flex h-9 w-full cursor-pointer items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] font-semibold text-[#DC2626] hover:bg-red-50"
+          >
+            <LogoutNavIcon />
+            Log out
+          </button>
         </div>
+      )}
 
-        <button
-          type="button"
-          title="Log out"
-          aria-label="Log out"
-          onClick={() => setConfirmOpen(true)}
-          className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl text-[#475569] transition-colors hover:bg-white/80 hover:text-red-600 dark:text-slate-400 dark:hover:bg-slate-700/80 dark:hover:text-red-400"
-        >
-          <LogoutNavIcon />
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setMenuOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={menuOpen}
+        className="flex h-[62px] w-full cursor-pointer items-center gap-3 rounded-[14px] bg-[#E1F5EA] px-[14px] text-left dark:bg-slate-800/90"
+      >
+        {isLoading ? (
+          <div className="h-[34px] w-[34px] shrink-0 animate-pulse rounded-full bg-slate-300/80 dark:bg-slate-700" />
+        ) : (
+          <span className="flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full bg-white text-[12px] leading-none font-bold text-[#0B1526] dark:bg-slate-700 dark:text-white">
+            {initials}
+          </span>
+        )}
+        <span className="min-w-0 flex-1">
+          {isLoading ? (
+            <span className="block space-y-1.5">
+              <span className="block h-3.5 w-28 animate-pulse rounded bg-slate-300/90 dark:bg-slate-700" />
+              <span className="block h-3 w-20 animate-pulse rounded bg-slate-300/70 dark:bg-slate-700/70" />
+            </span>
+          ) : (
+            <>
+              <span className="block truncate text-[13.5px] leading-[18px] font-bold text-[#0B1526] dark:text-white">
+                {name || roleLabel}
+              </span>
+              <span className="block text-[12px] leading-4 font-medium text-[#475569] dark:text-slate-400">
+                {roleLabel}
+              </span>
+            </>
+          )}
+        </span>
+      </button>
 
       <ConfirmDialog
         open={confirmOpen}

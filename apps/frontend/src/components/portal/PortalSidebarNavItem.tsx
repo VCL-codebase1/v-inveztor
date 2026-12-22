@@ -2,18 +2,23 @@
 
 import React from "react";
 import Link from "next/link";
-import { LockNavIcon } from "./PortalSidebarIcons";
+import { cn } from "@/lib/cn";
 
 export interface PortalSidebarNavItemProps {
   href: string;
   label: string;
   icon: React.ReactNode;
   isActive: boolean;
+  /** Greyed out until the account is approved; click opens `onLockedClick`. */
   isLocked?: boolean;
   isPrimary?: boolean;
   badgeCount?: number;
   onClick?: (e?: React.MouseEvent) => void;
+  onLockedClick?: () => void;
 }
+
+const ROW =
+  "flex h-[38px] w-full items-center justify-between rounded-[10px] pr-3 pl-3 text-[15px] leading-none font-medium transition-colors max-lg:min-h-11";
 
 export function PortalSidebarNavItem({
   href,
@@ -21,25 +26,34 @@ export function PortalSidebarNavItem({
   icon,
   isActive,
   isLocked = false,
-  isPrimary = false,
   badgeCount = 0,
   onClick,
+  onLockedClick,
 }: PortalSidebarNavItemProps) {
-  const paddingClass = isPrimary
-    ? "px-3.5 py-2.5 font-semibold max-lg:min-h-11"
-    : "px-3.5 py-2 font-medium max-lg:min-h-11";
+  const content = (
+    <>
+      <span className="flex items-center gap-3">
+        {icon}
+        <span>{label}</span>
+      </span>
+      {badgeCount > 0 && (
+        <span className="flex h-4 min-w-[19px] items-center justify-center rounded-full bg-[#E0394F] px-1 text-[10px] leading-none font-bold text-white">
+          {badgeCount}
+        </span>
+      )}
+    </>
+  );
 
   if (isLocked) {
     return (
-      <div
-        className={`flex items-center justify-between ${paddingClass} rounded-xl text-xs text-white/40 cursor-not-allowed select-none`}
+      <button
+        type="button"
+        onClick={onLockedClick}
+        aria-label={`${label} (available after verification)`}
+        className={cn(ROW, "cursor-pointer text-left text-white/[0.13] hover:bg-white/5")}
       >
-        <div className="flex items-center gap-3">
-          {icon}
-          <span>{label}</span>
-        </div>
-        <LockNavIcon />
-      </div>
+        {content}
+      </button>
     );
   }
 
@@ -47,21 +61,15 @@ export function PortalSidebarNavItem({
     <Link
       href={href}
       onClick={onClick}
-      className={`flex items-center justify-between ${paddingClass} rounded-xl text-xs transition-colors ${
+      aria-current={isActive ? "page" : undefined}
+      className={cn(
+        ROW,
         isActive
-          ? "bg-white/10 text-white font-semibold shadow-[inset_3px_0_0_#00BE9B]"
-          : "text-white/80 hover:bg-white/10 hover:text-white"
-      }`}
-    >
-      <div className="flex items-center gap-3">
-        {icon}
-        <span>{label}</span>
-      </div>
-      {badgeCount > 0 && (
-        <span className="w-4 h-4 rounded-full bg-[#E0394F] text-[10px] font-bold text-white flex items-center justify-center">
-          {badgeCount}
-        </span>
+          ? "bg-[linear-gradient(90deg,#083A77_0%,#0B4B79_100%)] text-white"
+          : "text-white/90 hover:bg-white/10 hover:text-white",
       )}
+    >
+      {content}
     </Link>
   );
 }

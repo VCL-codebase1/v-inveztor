@@ -1,145 +1,89 @@
 "use client";
 
 import React from "react";
+import { PORTAL_CARD, PORTAL_CARD_TITLE } from "@/components/portal/ui/card";
+import { cn } from "@/lib/cn";
 import { ActiveDashboardMetrics } from "./types";
 
 interface InvoiceMixDonutCardProps {
   metrics: ActiveDashboardMetrics;
+  className?: string;
 }
 
-export function InvoiceMixDonutCard({ metrics }: InvoiceMixDonutCardProps) {
-  const {
-    settledOrApprovedCount,
-    activeAndLiveCount,
-    pendingCount,
-    nqftCount,
-    totalInvoicesCount,
-  } = metrics;
+const RADIUS = 39;
+const STROKE = 12;
+const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
 
-  // Donut geometry: r = 44, circumference = 2 * PI * 44 ≈ 276.46
-  const radius = 44;
-  const circumference = 2 * Math.PI * radius;
+export function InvoiceMixDonutCard({ metrics, className }: InvoiceMixDonutCardProps) {
+  const { settledOrApprovedCount, activeAndLiveCount, pendingCount, nqftCount, totalInvoicesCount } = metrics;
 
-  // Compute segment lengths
   const slices = [
-    {
-      label: "Settled / approved",
-      count: settledOrApprovedCount,
-      color: "#009951", // green
-    },
-    {
-      label: "Active & live",
-      count: activeAndLiveCount,
-      color: "#0D2242", // navy
-    },
-    {
-      label: "Pending",
-      count: pendingCount,
-      color: "#E2B82E", // brand gold
-    },
-    {
-      label: "NQFT",
-      count: nqftCount,
-      color: "#E0394F", // red
-    },
+    { label: "Settled / verified", count: settledOrApprovedCount, color: "#1FA463" },
+    { label: "Listed & funded", count: activeAndLiveCount, color: "#0CAAF3" },
+    { label: "Under review", count: pendingCount, color: "#C67C0F" },
+    { label: "Rejected / overdue", count: nqftCount, color: "#DC344E" },
   ];
 
-  // Calculate SVG stroke offsets
-  let cumulativeRatio = 0;
-  const renderedSlices = slices.map((s) => {
+  let cumulative = 0;
+  const arcs = slices.map((s) => {
     const ratio = totalInvoicesCount > 0 ? s.count / totalInvoicesCount : 0;
-    const strokeDasharray = `${ratio * circumference} ${circumference}`;
-    const strokeDashoffset = -cumulativeRatio * circumference;
-    cumulativeRatio += ratio;
-    return {
+    const arc = {
       ...s,
-      strokeDasharray,
-      strokeDashoffset,
+      dash: `${ratio * CIRCUMFERENCE} ${CIRCUMFERENCE}`,
+      offset: -cumulative * CIRCUMFERENCE,
     };
+    cumulative += ratio;
+    return arc;
   });
 
   return (
-    <div className="w-full h-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
-      {/* Header */}
-      <h3 className="text-sm sm:text-base font-bold text-[#0B1526] dark:text-white pb-2">
-        Invoice mix
-      </h3>
+    <div className={cn(PORTAL_CARD, "relative h-[260px] w-full", className)}>
+      <div className="px-[17.6px] pt-[14px]">
+        <h3 className={PORTAL_CARD_TITLE}>Invoice mix</h3>
+      </div>
 
-      {/* Donut and Legend */}
-      <div className="flex flex-row items-center justify-between sm:justify-around gap-4 py-2">
-        {/* SVG Donut */}
-        <div className="relative w-32 h-32 shrink-0 flex items-center justify-center">
-          <svg className="w-full h-full -rotate-90" viewBox="0 0 120 120">
-            {/* Background Ring */}
-            <circle
-              cx="60"
-              cy="60"
-              r={radius}
-              stroke="currentColor"
-              strokeWidth="14"
-              fill="transparent"
-              className="text-slate-100 dark:text-slate-800"
-            />
-
-            {/* Dynamic Slices */}
-            {totalInvoicesCount > 0 &&
-              renderedSlices.map(
-                (slice, idx) =>
-                  slice.count > 0 && (
-                    <circle
-                      key={idx}
-                      cx="60"
-                      cy="60"
-                      r={radius}
-                      stroke={slice.color}
-                      strokeWidth="14"
-                      strokeDasharray={slice.strokeDasharray}
-                      strokeDashoffset={slice.strokeDashoffset}
-                      strokeLinecap="butt"
-                      fill="transparent"
-                      className="transition-all duration-500 ease-out"
-                    />
-                  ),
-              )}
-          </svg>
-
-          {/* Center Text */}
-          <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
-            <span className="text-2xl font-extrabold text-[#0B1526] dark:text-white font-jakarta leading-none">
-              {totalInvoicesCount}
-            </span>
-            <span className="text-[10px] text-[#64748B] dark:text-slate-400 font-medium mt-0.5">
-              invoices
-            </span>
-          </div>
-        </div>
-
-        {/* Legend */}
-        <div className="flex flex-col gap-2.5 flex-1 max-w-52.5">
-          {slices.map((slice, idx) => (
-            <div
-              key={idx}
-              className="flex items-center justify-between text-xs gap-2"
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <span
-                  className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: slice.color }}
-                />
-                <span className="text-xs text-[#64748B] dark:text-slate-400 truncate">
-                  {slice.label}
-                </span>
-              </div>
-              <span className="text-xs font-semibold text-[#0B1526] dark:text-white font-mono shrink-0">
-                {slice.count}
-              </span>
-            </div>
-          ))}
+      {/* Donut */}
+      <div className="absolute top-[53px] left-[23.8px] size-[90px]">
+        <svg viewBox="0 0 90 90" className="size-full -rotate-90" aria-hidden>
+          <circle cx="45" cy="45" r={RADIUS} fill="none" stroke="#EEF1F6" strokeWidth={STROKE} />
+          {totalInvoicesCount > 0 &&
+            arcs.map(
+              (a) =>
+                a.count > 0 && (
+                  <circle
+                    key={a.label}
+                    cx="45"
+                    cy="45"
+                    r={RADIUS}
+                    fill="none"
+                    stroke={a.color}
+                    strokeWidth={STROKE}
+                    strokeDasharray={a.dash}
+                    strokeDashoffset={a.offset}
+                  />
+                ),
+            )}
+        </svg>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center">
+          <span className="font-grotesk text-[18px] leading-5 font-bold text-[#0B1526]">{totalInvoicesCount}</span>
+          <span className="text-[8px] leading-3 text-[#A0A6B0]">invoices</span>
         </div>
       </div>
+
+      {/* Legend */}
+      <ul className="absolute top-[54px] right-[20px] left-[136px] flex flex-col gap-[7.6px]">
+        {slices.map((s) => (
+          <li key={s.label} className="flex h-4 items-center justify-between">
+            <span className="flex min-w-0 items-center gap-[10px]">
+              <span className="size-[9px] shrink-0 rounded-[2.5px]" style={{ backgroundColor: s.color }} />
+              <span className="truncate text-[11.8px] text-[#767A7D]">{s.label}</span>
+            </span>
+            <span className="shrink-0 text-[11.8px] font-semibold text-[#323338]">{s.count}</span>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
 
 export default InvoiceMixDonutCard;
-

@@ -231,7 +231,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
 
     if (mode === "signin" && signInView === "otp") {
       if (!validateOtp()) return;
-      router.push("/dashboard");
+      router.push("/products");
       return;
     }
 

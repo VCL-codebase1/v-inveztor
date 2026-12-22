@@ -63,6 +63,18 @@ export const VENDOR_NAV: VendorNavGroup[] = [
   },
 ];
 
+export type LockedFeatureKey = "principals" | "invoices" | "bidding" | "financing" | "accounts" | "transactions";
+
+/** Copy shown in the "Available after verification" dialog for each locked feature. */
+export const LOCKED_FEATURES: Record<LockedFeatureKey, string> = {
+  principals: "Add the companies you trade with and invite principals to verify.",
+  invoices: "Submit invoices for principal confirmation and financing.",
+  bidding: "See bids and choose the financier who funds your invoice.",
+  financing: "Track funded invoices, repayments and maturities.",
+  accounts: "See your accounts and withdraw funds to your bank.",
+  transactions: "Review every payment in and out of your accounts.",
+};
+
 /** Page titles for the header, keyed by first path segment after /vendors. */
 export const VENDOR_ROUTE_TITLES: Record<string, string> = {
   profile: "Profile",

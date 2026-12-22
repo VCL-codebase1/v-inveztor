@@ -1,4 +1,4 @@
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
+import type { InvoiceItem, PortfolioSnapshot } from "@/lib/vendor-portal/types";
 
 export interface ActiveDashboardMetrics {
   outstandingFinancing: number;
@@ -11,6 +11,7 @@ export interface ActiveDashboardMetrics {
   pendingCount: number;
   nqftCount: number;
   totalInvoicesCount: number;
+  weeklyChangePercent: number;
 }
 
 export function formatNaira(amount: number): string {
@@ -39,6 +40,7 @@ export function formatCompactNaira(amount: number): string {
 
 export function computeActiveDashboardMetrics(
   invoices: InvoiceItem[],
+  portfolio?: PortfolioSnapshot,
 ): ActiveDashboardMetrics {
   let outstandingFinancing = 0;
   let pendingConfirmationCount = 0;
@@ -99,16 +101,17 @@ export function computeActiveDashboardMetrics(
   }
 
   return {
-    outstandingFinancing,
+    outstandingFinancing: portfolio?.outstandingFinancing ?? outstandingFinancing,
     pendingConfirmationCount,
     liveAuctionsCount,
-    totalFinancedYtd,
-    invoicesFundedCount,
+    totalFinancedYtd: portfolio?.totalFinancedYtd ?? totalFinancedYtd,
+    invoicesFundedCount: portfolio?.invoicesFundedCount ?? invoicesFundedCount,
     settledOrApprovedCount,
     activeAndLiveCount,
     pendingCount,
     nqftCount,
     totalInvoicesCount: invoices.length,
+    weeklyChangePercent: portfolio?.weeklyChangePercent ?? 0,
   };
 }
 

@@ -6,7 +6,7 @@ export default function VendorsLayout({ children }: { children: ReactNode }) {
   return (
     <>
       <VendorShell>{children}</VendorShell>
-      <ZurixChat />
+      <ZurixChat placement="portal" />
     </>
   );
 }

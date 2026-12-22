@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { PortalBrand } from "@/components/portal/PortalBrand";
 import { PortalSidebarFooter } from "@/components/portal/PortalSidebarFooter";
 import { PortalSidebarNavItem } from "@/components/portal/PortalSidebarNavItem";
@@ -13,7 +13,6 @@ import {
   FinancingNavIcon,
   InvoicesNavIcon,
   KycNavIcon,
-  LogoutNavIcon,
   NotificationsNavIcon,
   PrincipalsNavIcon,
   ProfileNavIcon,
@@ -21,9 +20,15 @@ import {
   SupportNavIcon,
   TransactionsNavIcon,
 } from "@/components/portal/PortalSidebarIcons";
-import { ConfirmDialog } from "@/components/portal/ui/Modal";
+import { useVendorUi } from "@/components/vendor/VendorUi";
+import { cn } from "@/lib/cn";
 import { toast } from "@/lib/portal/toast";
-import { isNavActive, VENDOR_NAV, type VendorNavItem } from "@/lib/vendor-portal/nav";
+import {
+  isNavActive,
+  VENDOR_NAV,
+  type LockedFeatureKey,
+  type VendorNavItem,
+} from "@/lib/vendor-portal/nav";
 
 const ICONS: Record<VendorNavItem["icon"], ReactNode> = {
   dashboard: <DashboardNavIcon />,
@@ -58,7 +63,7 @@ export function VendorSidebar({
 }: VendorSidebarProps) {
   const pathname = usePathname() ?? "";
   const router = useRouter();
-  const [logoutOpen, setLogoutOpen] = useState(false);
+  const { openLocked } = useVendorUi();
 
   const handleLogout = () => {
     toast.success("Logged out successfully");
@@ -67,8 +72,8 @@ export function VendorSidebar({
 
   return (
     <aside className="custom-scrollbar flex h-full w-full shrink-0 flex-col justify-between overflow-y-auto bg-portal-navy text-white select-none lg:w-64">
-      <div className="flex flex-col space-y-6 p-4 sm:p-5">
-        <div className="flex items-center justify-between px-2 pt-1">
+      <div className="flex flex-col gap-[6.7px] px-[15px] pt-6">
+        <div className="flex items-center justify-between">
           <PortalBrand />
           {onClose && (
             <button
@@ -88,16 +93,22 @@ export function VendorSidebar({
         {VENDOR_NAV.map((group, gi) => (
           <nav
             key={group.label ?? `group-${gi}`}
-            className="space-y-1"
             aria-label={group.label ?? "Primary"}
+            className="flex flex-col gap-[6.7px]"
           >
             {group.label && (
-              <p className="px-3.5 text-[10px] font-bold tracking-wider text-white/60 uppercase">
+              <p
+                className={cn(
+                  "pt-[11px] pb-[3px] pl-3 text-[11px] leading-4 font-medium tracking-[0.05em] uppercase",
+                  isVerified ? "text-white/60" : "text-white/[0.11]",
+                )}
+              >
                 {group.label}
               </p>
             )}
-            <div className={group.label ? "space-y-0.5" : "space-y-1"}>
-              {group.items.map((item) => (
+            {group.items.map((item) => {
+              const locked = Boolean(item.lockedUntilVerified) && !isVerified;
+              return (
                 <PortalSidebarNavItem
                   key={item.href}
                   href={item.href}
@@ -105,22 +116,16 @@ export function VendorSidebar({
                   icon={ICONS[item.icon]}
                   isActive={isNavActive(pathname, item.href)}
                   isPrimary={item.primary}
-                  isLocked={Boolean(item.lockedUntilVerified) && !isVerified}
+                  isLocked={locked}
                   badgeCount={item.icon === "notifications" ? unreadCount : 0}
                   onClick={onClose}
+                  onLockedClick={() => {
+                    onClose?.();
+                    openLocked(item.icon as LockedFeatureKey);
+                  }}
                 />
-              ))}
-              {group.label === "General" && (
-                <button
-                  type="button"
-                  onClick={() => setLogoutOpen(true)}
-                  className="flex w-full cursor-pointer items-center gap-3 rounded-xl px-3.5 py-2 text-left text-xs font-medium text-white/80 transition-colors hover:bg-white/10 hover:text-white"
-                >
-                  <LogoutNavIcon />
-                  <span>Log out</span>
-                </button>
-              )}
-            </div>
+              );
+            })}
           </nav>
         ))}
       </div>
@@ -129,17 +134,9 @@ export function VendorSidebar({
         initials={vendorInitials}
         name={vendorName}
         roleLabel="Vendor"
+        profileHref="/vendors/profile"
+        onNavigate={onClose}
         onLogout={handleLogout}
-      />
-
-      <ConfirmDialog
-        open={logoutOpen}
-        title="Log out?"
-        description="Are you sure you want to log out?"
-        okText="Log out"
-        danger
-        onConfirm={handleLogout}
-        onClose={() => setLogoutOpen(false)}
       />
     </aside>
   );

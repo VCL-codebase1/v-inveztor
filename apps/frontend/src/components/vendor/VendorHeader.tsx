@@ -41,9 +41,9 @@ export function VendorHeader() {
             onClick={openSubmitInvoice}
             aria-disabled={!canSubmit}
             className={cn(
-              "shadow-btn-glow shrink-0 rounded-xl px-3.5 py-2.5 text-sm font-bold whitespace-nowrap transition-all sm:px-4",
+              "shadow-btn-glow shrink-0 rounded-xl px-3.5 py-2.5 text-sm font-bold whitespace-nowrap transition-all sm:px-[19.3px]",
               canSubmit
-                ? "cursor-pointer bg-portal-navy text-white active:scale-[0.98]"
+                ? "cursor-pointer bg-portal-navy text-white !shadow-[0_6px_16px_rgba(110,180,250,0.45)] active:scale-[0.98]"
                 : "cursor-not-allowed border border-slate-200 bg-white text-[#0D2242] select-none dark:border-slate-800 dark:bg-slate-800 dark:text-slate-500",
             )}
           >

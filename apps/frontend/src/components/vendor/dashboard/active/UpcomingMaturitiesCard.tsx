@@ -2,77 +2,64 @@
 
 import React from "react";
 import Link from "next/link";
+import { PORTAL_CARD, PORTAL_CARD_TITLE } from "@/components/portal/ui/card";
+import { cn } from "@/lib/cn";
 import type { InvoiceItem } from "@/lib/vendor-portal/types";
 import { formatNaira } from "./types";
 
 interface UpcomingMaturitiesCardProps {
   invoices: InvoiceItem[];
+  className?: string;
 }
 
 function formatMaturityDate(dateStr?: string): string {
   if (!dateStr) return "N/A";
-  try {
-    const d = new Date(dateStr);
-    if (isNaN(d.getTime())) return dateStr;
-    const day = String(d.getDate()).padStart(2, "0");
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const year = d.getFullYear();
-    return `${day}/${month}/${year}`;
-  } catch {
-    return dateStr;
-  }
+  const [y, m, d] = dateStr.slice(0, 10).split("-");
+  return y && m && d ? `${d}/${m}/${y}` : dateStr;
 }
 
-export function UpcomingMaturitiesCard({
-  invoices,
-}: UpcomingMaturitiesCardProps) {
-  // Maturing invoices: funded or active invoices that have a due date
-  const maturities = React.useMemo(() => {
-    return invoices
-      .filter((inv) =>
-        ["funded", "active", "settled", "approved_by_principal"].includes(
-          inv.status,
-        ),
-      )
-      .slice(0, 3);
-  }, [invoices]);
+export function UpcomingMaturitiesCard({ invoices, className }: UpcomingMaturitiesCardProps) {
+  // Funded invoices, soonest maturity first.
+  const maturities = React.useMemo(
+    () =>
+      invoices
+        .filter((inv) => inv.status === "funded" || inv.status === "active")
+        .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
+        .slice(0, 3),
+    [invoices],
+  );
 
   return (
-    <div className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs">
-      <h3 className="text-sm sm:text-base font-bold text-[#0B1526] dark:text-white pb-3">
-        Upcoming maturities
-      </h3>
+    <div className={cn(PORTAL_CARD, "w-full overflow-hidden", className)}>
+      <div className="flex h-[45.4px] items-center px-[17.6px]">
+        <h3 className={PORTAL_CARD_TITLE}>Upcoming maturities</h3>
+      </div>
 
       {maturities.length === 0 ? (
-        <div className="py-6 flex flex-col items-center justify-center text-center">
-          <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400">
-            No upcoming maturities yet
-          </p>
-        </div>
+        <p className="border-t border-[#EEF0F4] px-[19px] py-6 text-center text-xs text-[#8A96A8]">
+          No upcoming maturities yet
+        </p>
       ) : (
-        <div className="divide-y divide-slate-100 dark:divide-slate-800">
-          {maturities.map((inv) => {
-            const amount = parseFloat(inv.amountInNaira || "0") || 0;
-            return (
-              <Link
-                key={inv.id}
-                href={`/vendors/invoices/${inv.id}`}
-                className="py-3 flex flex-col hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors first:pt-1 last:pb-1 rounded-lg px-1.5"
-              >
-                <p className="text-xs sm:text-sm font-bold font-mono text-[#0B1526] dark:text-white truncate">
-                  {inv.invoiceNumber} · {formatNaira(amount)}
-                </p>
-                <p className="text-[11px] sm:text-xs text-[#64748B] dark:text-slate-400">
-                  Matures {formatMaturityDate(inv.dueDate)}
-                </p>
-              </Link>
-            );
-          })}
-        </div>
+        maturities.map((inv) => {
+          const amount = parseFloat(inv.amountInNaira || "0") || 0;
+          return (
+            <Link
+              key={inv.id}
+              href={`/vendors/invoices/${inv.id}`}
+              className="flex h-[57px] flex-col justify-center border-t border-[#EEF0F4] px-[19px] transition-colors hover:bg-[#F8FAFD] dark:border-slate-800"
+            >
+              <span className="truncate font-mono text-[12px] leading-4 font-medium text-[#12171B]">
+                {inv.invoiceNumber} · {formatNaira(amount)}
+              </span>
+              <span className="mt-[3px] text-[10.5px] leading-[14px] text-[#AAABAF]">
+                Matures {formatMaturityDate(inv.dueDate)}
+              </span>
+            </Link>
+          );
+        })
       )}
     </div>
   );
 }
 
 export default UpcomingMaturitiesCard;
-

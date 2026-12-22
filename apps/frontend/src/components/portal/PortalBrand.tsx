@@ -11,7 +11,7 @@ export function PortalBrand({ href = "/vendors/dashboard" }: { href?: string }) 
     <Link
       href={href}
       aria-label="IDF dashboard"
-      className="inline-flex items-center justify-center rounded-[0.55rem] bg-white px-2.5 py-1.5 no-underline"
+      className="inline-flex h-[38px] w-[107px] shrink-0 items-center justify-center rounded-[6px] bg-white no-underline"
     >
       <Image
         src="/images/products/idf-logo.png"
@@ -19,7 +19,7 @@ export function PortalBrand({ href = "/vendors/dashboard" }: { href?: string }) 
         width={80}
         height={24}
         priority
-        className="h-6 w-auto"
+        className="h-5 w-[67px] object-contain"
       />
     </Link>
   );

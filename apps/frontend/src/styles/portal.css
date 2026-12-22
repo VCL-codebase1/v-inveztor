@@ -79,6 +79,7 @@
 }
 
 /* Palette: navy-deep is the brand's --color-navy-deep (#0D2242) */
+:root,
 .portal-scope {
   --portal-navy: #0d2242;
   --portal-navy-hover: #16305c;
@@ -92,10 +93,10 @@
   background-color: var(--portal-navy);
 }
 
-/* Hero banners: solid navy with a soft teal-blue glow on the right */
+/* Hero banners: solid navy with a soft teal-blue glow in the top-right corner */
 .bg-portal-hero {
   background:
-    radial-gradient(55% 130% at 94% 60%, rgba(10, 75, 120, 0.95) 0%, rgba(10, 75, 120, 0) 70%),
+    radial-gradient(circle 92px at calc(100% - 46px) 34px, rgba(12, 76, 122, 1) 0%, rgba(12, 76, 122, 0) 100%),
     var(--portal-navy);
 }
 

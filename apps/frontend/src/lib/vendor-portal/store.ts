@@ -9,6 +9,8 @@ import {
   DEFAULT_VENDOR_NAME,
   PRINCIPAL_DIRECTORY,
   SEED_INVOICES,
+  SEED_PORTFOLIO,
+  SEED_PORTFOLIO_OVERDUE,
 } from "./mock-data";
 import type {
   ActionId,
@@ -67,6 +69,7 @@ function stateForStage(stage: PreviewStage): VendorPortalState {
         onboarding: ONBOARDING_VERIFIED,
       };
     case "active":
+    case "active_overdue":
       return {
         ...INITIAL,
         stage,
@@ -74,6 +77,7 @@ function stateForStage(stage: PreviewStage): VendorPortalState {
         onboarding: ONBOARDING_ACTIVE,
         invoices: SEED_INVOICES,
         principals: PRINCIPAL_DIRECTORY,
+        portfolio: stage === "active" ? SEED_PORTFOLIO : SEED_PORTFOLIO_OVERDUE,
       };
   }
 }
@@ -81,7 +85,7 @@ function stateForStage(stage: PreviewStage): VendorPortalState {
 const store = createPersistentStore<VendorPortalState>(
   "vi-vendor-portal",
   INITIAL,
-  2,
+  3,
 );
 
 export const useVendorPortalState = store.useStore;

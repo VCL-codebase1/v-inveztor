@@ -137,7 +137,7 @@ export function FinancierIndividualOnboarding() {
 
   function saveAndLeave() {
     saveIndividualDraft(draft);
-    router.push("/dashboard");
+    router.push("/products");
   }
 
   function validate(): string {
@@ -205,7 +205,7 @@ export function FinancierIndividualOnboarding() {
         title="Thank you"
         copy="One last look, then it's off to our compliance team."
         illustration="/images/onboarding/step-9-review.png"
-        onBackToProducts={() => router.push("/dashboard")}
+        onBackToProducts={() => router.push("/products")}
       >
         <SubmittedView
           copy="We have your personal details, documents and bank account. You can sign in any time to see where your application stands."
@@ -228,7 +228,7 @@ export function FinancierIndividualOnboarding() {
       title={stepMeta.title}
       copy={stepMeta.copy}
       illustration={stepMeta.illustration}
-      onBackToProducts={() => router.push("/dashboard")}
+      onBackToProducts={() => router.push("/products")}
     >
       <StepShell step={draft.step} totalSteps={TOTAL} onSaveLater={saveAndLeave}>
         {draft.step === 1 ? (

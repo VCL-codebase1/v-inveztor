@@ -2,6 +2,7 @@
 
 import React from "react";
 import { useVendorPortal } from "@/lib/vendor-portal/store";
+import { cn } from "@/lib/cn";
 import {
   ActiveDashboardMetrics,
   formatNaira,
@@ -13,15 +14,21 @@ export interface VendorStatsBannerProps {
   isLoading?: boolean;
   canSubmitInvoice?: boolean;
   metrics?: ActiveDashboardMetrics;
+  /** Week-over-week change shown under the outstanding amount. */
+  weeklyChangePercent?: number;
   onViewStatusClick?: () => void;
   onSubmitInvoiceClick?: () => void;
 }
+
+const HERO_BUTTON =
+  "h-[41px] shrink-0 rounded-xl px-5 text-[13px] font-bold whitespace-nowrap transition-all";
 
 export function VendorStatsBanner({
   isVerified = false,
   isLoading = false,
   canSubmitInvoice,
   metrics,
+  weeklyChangePercent = 0,
   onViewStatusClick,
   onSubmitInvoiceClick,
 }: VendorStatsBannerProps) {
@@ -37,121 +44,100 @@ export function VendorStatsBanner({
   const totalFinancedYtd = metrics?.totalFinancedYtd ?? 0;
   const invoicesFundedCount = metrics?.invoicesFundedCount ?? 0;
 
+  const stats = [
+    { value: isVerified ? String(pendingCount) : "-", label: "Pending confirmation" },
+    { value: isVerified ? String(liveAuctionsCount) : "-", label: "Live auctions" },
+    { value: isVerified ? formatCompactNaira(totalFinancedYtd) : "₦-", label: "Total financed YTD" },
+    { value: isVerified ? String(invoicesFundedCount) : "-", label: "Invoices funded" },
+  ];
+
+  const submitBtn = isVerified ? (
+    <button
+      type="button"
+      disabled={!isSubmitInvoiceEnabled}
+      onClick={isSubmitInvoiceEnabled ? onSubmitInvoiceClick : undefined}
+      className={cn(
+        HERO_BUTTON,
+        "w-full sm:w-auto",
+        isSubmitInvoiceEnabled
+          ? "cursor-pointer bg-white text-[#0D2242] shadow-[0_0_22px_rgba(120,190,255,0.35)] hover:bg-slate-50 active:scale-[0.98]"
+          : "cursor-not-allowed bg-[linear-gradient(100deg,#FFFFFF_0%,#DCEBFA_100%)] text-[#A0AFC2] shadow-[0_0_22px_rgba(120,190,255,0.35)] select-none",
+      )}
+    >
+      + Submit invoice
+    </button>
+  ) : (
+    <button
+      type="button"
+      onClick={onViewStatusClick}
+      className={cn(
+        HERO_BUTTON,
+        "w-full cursor-pointer bg-white text-[#0D2242] shadow-[0_0_22px_rgba(120,190,255,0.35)] hover:bg-slate-50 active:scale-[0.98] sm:w-[167px] sm:px-0",
+      )}
+    >
+      View verification status
+    </button>
+  );
+
   return (
-    <div className="w-full font-jakarta rounded-2xl bg-portal-hero text-white p-5 sm:p-7 shadow-sm transition-all duration-300">
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-5">
-        {/* Left Side Content */}
-        <div className="space-y-1 max-w-xl">
-          <p className="text-xs font-semibold text-white/80 tracking-wider">
-            {isLoading && !isVerified
-              ? "Loading..."
-              : isVerified
-                ? "Outstanding financing"
-                : "Verification"}
-          </p>
+    <section
+      aria-label={isVerified ? "Financing summary" : "Verification status"}
+      className="bg-portal-hero relative w-full rounded-2xl px-5 py-5 text-white sm:px-[27px] sm:py-6 lg:h-[184px] lg:py-0"
+    >
+      <div className="min-w-0 lg:absolute lg:top-6 lg:left-[27px]">
+        <p className="text-[11px] leading-4 font-normal text-[#DDEDFF]">
+          {isLoading && !isVerified ? "Loading..." : isVerified ? "Outstanding financing" : "Verification"}
+        </p>
 
-          {isLoading && !isVerified ? (
-            <div className="space-y-2 py-1">
-              <div className="h-8 w-44 rounded-lg bg-white/40 animate-pulse" />
-              <div className="h-3.5 w-64 rounded-md bg-white/30 animate-pulse" />
-            </div>
-          ) : isVerified ? (
-            <div>
-              <h2 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
-                {formatNaira(outstandingFinancing)}
-              </h2>
-              <p className="text-xs text-white/90 font-medium flex items-center gap-1.5 pt-0.5">
-                <span className="font-semibold">+ 4.2%</span>
-                <span className="text-white/80">from last week</span>
-              </p>
-            </div>
-          ) : (
-            <div>
-              <h2 className="text-2xl sm:text-3xl font-bold font-jakarta tracking-wider text-white leading-tight">
-                Your documents are under review
-              </h2>
-              <p className="text-[10px] text-white/90 leading-relaxed pt-1">
-                We will email and SMS you the moment there is an update. Nothing
-                is needed from you right now.
-              </p>
-            </div>
-          )}
-        </div>
-
-        {/* Right Action Button */}
-        <div className="shrink-0 self-start sm:self-center">
-          {isLoading && !isVerified ? (
-            <div className="w-full sm:w-36 h-10 rounded-xl bg-white/30 animate-pulse" />
-          ) : isVerified ? (
-            <button
-              type="button"
-              disabled={!isSubmitInvoiceEnabled}
-              onClick={
-                isSubmitInvoiceEnabled ? onSubmitInvoiceClick : undefined
-              }
-              className={`w-full sm:w-auto px-6 py-2.5 rounded-xl text-xs sm:text-sm font-bold shadow-xs transition-all text-center whitespace-nowrap ${
-                isSubmitInvoiceEnabled
-                  ? "bg-white hover:bg-slate-50 text-[#0D2242] cursor-pointer active:scale-95"
-                  : "bg-white/60 text-[#0D2242]/50 cursor-not-allowed select-none"
-              }`}
-            >
-              + Submit invoice
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onViewStatusClick}
-              className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-white hover:bg-slate-50 text-[#0D2242] text-xs sm:text-sm font-bold shadow-sm transition-all cursor-pointer active:scale-95 text-center"
-            >
-              View verification status
-            </button>
-          )}
-        </div>
+        {isVerified ? (
+          <>
+            <h2 className="font-grotesk mt-[7px] text-[38px] leading-[38px] font-bold tracking-[-0.02em] text-white">
+              {formatNaira(outstandingFinancing)}
+            </h2>
+            <p className="mt-[7px] flex items-center gap-1 text-[11px] leading-4 font-normal text-[#4ADE9E]">
+              <span aria-hidden="true">↑</span>
+              <span>{weeklyChangePercent}% from last week</span>
+            </p>
+          </>
+        ) : (
+          <>
+            <h2 className="font-grotesk mt-[7px] text-[28px] leading-[34px] font-bold tracking-[-0.02em] text-white sm:text-[38px] sm:leading-[38px]">
+              Your documents are under review
+            </h2>
+            <p className="mt-[7px] max-w-[42rem] text-[11px] leading-4 text-white/90">
+              We will email and SMS you the moment there is an update. Nothing is needed from you
+              right now.
+            </p>
+          </>
+        )}
       </div>
 
-      {/* Bottom Metrics Row (4 Columns with vertical dividers) */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 sm:gap-6 pt-6 sm:pt-7 border-t border-white/15 mt-5 sm:mt-6">
-        {/* Metric 1 */}
-        <div className="md:border-r md:border-white/20 md:pr-4">
-          <p className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            {isVerified ? pendingCount : "-"}
-          </p>
-          <p className="text-xs text-white/80 font-medium mt-0.5">
-            Pending confirmation
-          </p>
-        </div>
+      <dl className="mt-5 flex flex-wrap gap-y-4 lg:absolute lg:bottom-6 lg:left-[27px] lg:mt-0 lg:flex-nowrap">
+        {stats.map((stat, i) => (
+          <div
+            key={stat.label}
+            className={cn(
+              "flex w-1/2 flex-col pr-6 sm:w-auto",
+              i > 0 && "sm:border-l sm:border-white/20 sm:pl-6",
+            )}
+          >
+            <dd className="font-mono text-[14.5px] leading-[18px] font-medium text-white">
+              {stat.value}
+            </dd>
+            <dt className="text-[10.5px] leading-[14px] font-normal text-white/85">{stat.label}</dt>
+          </div>
+        ))}
+      </dl>
 
-        {/* Metric 2 */}
-        <div className="md:border-r md:border-white/20 md:pr-4">
-          <p className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            {isVerified ? liveAuctionsCount : "-"}
-          </p>
-          <p className="text-xs text-white/80 font-medium mt-0.5">
-            Live auctions
-          </p>
-        </div>
-
-        {/* Metric 3 */}
-        <div className="md:border-r md:border-white/20 md:pr-4">
-          <p className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            {isVerified ? formatCompactNaira(totalFinancedYtd) : "₦ -"}
-          </p>
-          <p className="text-xs text-white/80 font-medium mt-0.5">
-            Total financed YTD
-          </p>
-        </div>
-
-        {/* Metric 4 */}
-        <div>
-          <p className="text-lg sm:text-xl font-bold text-white tracking-tight">
-            {isVerified ? invoicesFundedCount : "-"}
-          </p>
-          <p className="text-xs text-white/80 font-medium mt-0.5">
-            Invoices funded
-          </p>
-        </div>
+      <div
+        className={cn(
+          "mt-5 lg:absolute lg:bottom-6 lg:mt-0",
+          isVerified ? "lg:right-[43px]" : "lg:right-[26px]",
+        )}
+      >
+        {submitBtn}
       </div>
-    </div>
+    </section>
   );
 }
 

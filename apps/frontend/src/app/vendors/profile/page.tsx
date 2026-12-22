@@ -1,12 +1,7 @@
-import { VendorSectionPlaceholder } from "@/components/vendor/VendorSectionPlaceholder";
+import { VendorProfileView } from "@/components/vendor/profile/VendorProfileView";
 
 export const metadata = { title: "Profile | V-Inveztor Vendor" };
 
 export default function VendorProfilePage() {
-  return (
-    <VendorSectionPlaceholder
-      title="Profile"
-      description="Your company details, directors, shareholders, contacts, guarantors and bank account."
-    />
-  );
+  return <VendorProfileView />;
 }

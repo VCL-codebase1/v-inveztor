@@ -25,38 +25,31 @@ export function VendorGetStartedChecklist({
   onSubmitFirstInvoice,
 }: VendorGetStartedChecklistProps) {
   const isAction2Done =
-    onboarding.action2Completed ||
-    onboarding.completedActions.includes("action_2");
+    onboarding.action2Completed || onboarding.completedActions.includes("action_2");
   const isAction3Done =
-    onboarding.action3Completed ||
-    onboarding.completedActions.includes("action_3");
+    onboarding.action3Completed || onboarding.completedActions.includes("action_3");
   const isAction4Done =
-    onboarding.action4Completed ||
-    onboarding.completedActions.includes("action_4");
+    onboarding.action4Completed || onboarding.completedActions.includes("action_4");
 
   const canSubmitInvoice = isVerified && isAction2Done && isAction3Done;
 
   return (
-    <div className="w-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-xs">
-      {/* Top Header Row */}
-      <div className="flex items-center justify-start gap-5 p-3">
-        <h3 className="text-xs font-bold font-jakarta tracking-wide leading-6 text-[#0B1526] dark:text-white">
+    <section
+      aria-label="Get started"
+      className="w-full rounded-2xl border border-[#EEF1F7] bg-white shadow-[0_1px_3px_rgba(13,34,66,0.05)] dark:border-slate-800 dark:bg-slate-900"
+    >
+      <div className="flex h-12 items-center gap-5 px-[18px]">
+        <h3 className="font-grotesk text-[14px] leading-5 font-bold text-[#0B1526] dark:text-white">
           Get started
         </h3>
-        <span className="text-xs relative -bottom-px font-semibold text-[#64748B] dark:text-slate-400">
+        <span className="text-[11px] leading-4 text-[#A1A5A8] dark:text-slate-400">
           {doneCount} of 4 done
         </span>
       </div>
 
-      {/* Reusable Slider Progress Bar with document icon marker */}
-      <SliderProgressBar
-        currentStep={doneCount}
-        totalSteps={4}
-        className="my-0"
-      />
+      <div className="relative">
+        <SliderProgressBar currentStep={doneCount} totalSteps={4} className="absolute top-0 left-0 z-10" />
 
-      {/* Action Items List */}
-      <div>
         <ChecklistActionItem
           title={isVerified ? "Account verified" : "Account under review"}
           subtitle={
@@ -64,23 +57,17 @@ export function VendorGetStartedChecklist({
               ? "Business, directors, bank and guarantors approved"
               : "Business info , directors, shareholders, bank and guarantors are under review"
           }
-          isDone={isVerified}
-          isUnlocked={true}
+          state={isVerified ? "done" : "in_review"}
           isLoading={isLoading && !isVerified}
-          doneLabel="Approved"
-          hideDoneLabelOnMobile={true}
-          inReviewBadge={!isVerified}
         />
 
         <ChecklistActionItem
           hasTopBorder
-          title="Add your first principal"
+          title={onboarding.action2Completed ? "First principal added" : "Add your first principal"}
           subtitle="Must be an approved, blue-chip buyer you've traded with at least 3 times"
-          isDone={isAction2Done}
-          isUnlocked={isVerified}
-          doneLabel="Added"
-          actionButtonLabel="+ Add principal"
-          actionButtonEnabled={isVerified}
+          state={isAction2Done ? "done" : "pending"}
+          actionLabel={isAction2Done ? undefined : "+ Add principal"}
+          actionVariant={isVerified ? "primary" : "faded"}
           onActionClick={onAddPrincipal}
         />
 
@@ -88,11 +75,9 @@ export function VendorGetStartedChecklist({
           hasTopBorder
           title="Review your accounts & wallet"
           subtitle="Principal, Master and Operational accounts are ready"
-          isDone={isAction3Done}
-          isUnlocked={isVerified}
-          doneLabel="Reviewed"
-          actionButtonLabel="Mark reviewed"
-          actionButtonEnabled={isAction2Done}
+          state={isAction3Done ? "done" : "pending"}
+          actionLabel={isAction3Done ? undefined : isAction2Done ? "Review" : "Mark reviewed"}
+          actionVariant={!isVerified ? "faded" : isAction2Done ? "primary" : "secondary"}
           onActionClick={onMarkAccountsReviewed}
         />
 
@@ -100,15 +85,13 @@ export function VendorGetStartedChecklist({
           hasTopBorder
           title="Submit your first invoice"
           subtitle="Unlocks once a principal is added"
-          isDone={isAction4Done}
-          isUnlocked={canSubmitInvoice}
-          doneLabel="Submitted"
-          actionButtonLabel="Submit invoice"
-          actionButtonEnabled={canSubmitInvoice}
+          state={isAction4Done ? "done" : "pending"}
+          actionLabel={isAction4Done ? undefined : canSubmitInvoice ? "+Submit invoice" : "Submit invoice"}
+          actionVariant={canSubmitInvoice ? "primary" : "faded"}
           onActionClick={onSubmitFirstInvoice}
         />
       </div>
-    </div>
+    </section>
   );
 }
 

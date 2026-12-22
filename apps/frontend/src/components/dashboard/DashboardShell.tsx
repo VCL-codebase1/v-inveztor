@@ -17,8 +17,8 @@ const NAV_ICON = "size-[1.1rem] shrink-0 opacity-90";
 
 const NAV_ITEMS: NavItem[] = [
   {
-    label: "Dashboard",
-    href: "/dashboard",
+    label: "Products",
+    href: "/products",
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <rect x="3" y="3" width="6" height="6" rx="1.2" />
@@ -30,7 +30,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Profile",
-    href: "/dashboard/profile",
+    href: "/products/profile",
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <circle cx="10" cy="6.5" r="3" />
@@ -40,7 +40,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Organisations",
-    href: "/dashboard/organisations",
+    href: "/products/organisations",
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <circle cx="10" cy="10" r="7" />
@@ -50,7 +50,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Sessions",
-    href: "/dashboard/sessions",
+    href: "/products/sessions",
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <circle cx="10" cy="10" r="7" />
@@ -60,7 +60,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Team",
-    href: "/dashboard/team",
+    href: "/products/team",
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <circle cx="10" cy="10" r="7" />
@@ -70,7 +70,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Verification",
-    href: "/dashboard/verification",
+    href: "/products/verification",
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
         <circle cx="10" cy="10" r="7" />
@@ -80,7 +80,7 @@ const NAV_ITEMS: NavItem[] = [
   },
   {
     label: "Notifications",
-    href: "/dashboard/notifications",
+    href: "/products/notifications",
     badge: 5,
     icon: (
       <svg className={NAV_ICON} viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6">
@@ -95,7 +95,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const isHome = pathname === "/dashboard";
+  const isHome = pathname === "/products";
 
   return (
     <div className="relative h-dvh overflow-hidden bg-[#071933] text-white">
@@ -118,11 +118,11 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         <div className="flex flex-col gap-9">
           <Logo />
 
-          <nav className="flex flex-col gap-1.5" aria-label="Dashboard navigation">
+          <nav className="flex flex-col gap-1.5" aria-label="Products navigation">
             {NAV_ITEMS.map((item) => {
               const isActive =
-                item.href === "/dashboard"
-                  ? pathname === "/dashboard"
+                item.href === "/products"
+                  ? pathname === "/products"
                   : pathname.startsWith(item.href);
 
               return (

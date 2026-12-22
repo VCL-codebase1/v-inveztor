@@ -1,118 +1,92 @@
 "use client";
 
-import React, { useMemo } from "react";
+import React from "react";
+import { PORTAL_CARD, PORTAL_CARD_TITLE } from "@/components/portal/ui/card";
 import { useRecentMonths } from "@/lib/portal/clock";
+import { cn } from "@/lib/cn";
 import { formatCompactNaira } from "./types";
 
 interface FinancingLineChartCardProps {
   outstandingAmount: number;
+  className?: string;
 }
 
-export function FinancingLineChartCard({
-  outstandingAmount,
-}: FinancingLineChartCardProps) {
+/** Relative outstanding balance over the last 8 months (0 = floor, 1 = ceiling). */
+const TREND = [0.416, 0.48, 0.455, 0.59, 0.67, 0.64, 0.78, 0.92];
+
+export function FinancingLineChartCard({ outstandingAmount, className }: FinancingLineChartCardProps) {
   // Last 8 months ending on the current month (client-only, prerender safe)
   const months = useRecentMonths(8);
 
-  // Compute SVG chart coordinates (width 540, height 150)
-  // Generating a smooth curve representing the financing trajectory
-  const { pathData, areaData, lastPoint } = useMemo(() => {
-    // 8 points scaled to chart dimensions
-    const points = [
-      { x: 30, y: 120 },
-      { x: 95, y: 114 },
-      { x: 160, y: 118 },
-      { x: 225, y: 104 },
-      { x: 290, y: 98 },
-      { x: 355, y: 92 },
-      { x: 420, y: 78 },
-      { x: 485, y: 45 },
-    ];
-
-    // Build smooth cubic bezier path
-    let p = `M ${points[0].x} ${points[0].y}`;
-    for (let i = 0; i < points.length - 1; i++) {
-      const curr = points[i];
-      const next = points[i + 1];
-      const cp1x = curr.x + (next.x - curr.x) / 2;
-      const cp1y = curr.y;
-      const cp2x = curr.x + (next.x - curr.x) / 2;
-      const cp2y = next.y;
-      p += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${next.x} ${next.y}`;
-    }
-
-    const area = `${p} L ${points[points.length - 1].x} 150 L ${points[0].x} 150 Z`;
-
-    return {
-      pathData: p,
-      areaData: area,
-      lastPoint: points[points.length - 1],
-    };
-  }, []);
+  const coords = TREND.map((v, i) => ({
+    x: (i / (TREND.length - 1)) * 100,
+    y: (1 - v) * 100,
+  }));
+  const line = coords.map((p) => `${p.x},${p.y}`).join(" ");
+  const area = `0,100 ${line} 100,100`;
+  const last = coords[coords.length - 1];
 
   return (
-    <div className="w-full h-full rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 p-5 sm:p-6 shadow-xs flex flex-col justify-between">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3">
-        <h3 className="text-sm sm:text-base font-bold text-[#0B1526] dark:text-white">
-          Outstanding financing
-        </h3>
-        <span className="text-sm sm:text-base font-bold font-mono text-[#0B1526] dark:text-white">
+    <div className={cn(PORTAL_CARD, "relative h-[260px] w-full", className)}>
+      <div className="flex items-start justify-between px-[17.6px] pt-[14px]">
+        <h3 className={PORTAL_CARD_TITLE}>Outstanding financing</h3>
+        <span className="font-mono text-[12px] leading-5 font-bold text-[#15161B]">
           {formatCompactNaira(outstandingAmount)}
         </span>
       </div>
 
-      {/* SVG Chart */}
-      <div className="w-full my-auto pt-2">
+      {/* Plot area */}
+      <div className="absolute top-[74.5px] right-[39px] left-[38.6px] h-[137px]">
+        <div aria-hidden className="absolute inset-x-0 top-0 h-px bg-[#EBF0F7]" />
+        <div aria-hidden className="absolute inset-x-0 top-1/2 h-px bg-[#EBF0F7]" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-px bg-[#EBF0F7]" />
+
         <svg
-          viewBox="0 0 515 160"
-          className="w-full h-36 sm:h-44 overflow-visible"
+          viewBox="0 0 100 100"
           preserveAspectRatio="none"
+          className="absolute inset-0 size-full overflow-visible"
+          role="img"
+          aria-label="Outstanding financing over the last 8 months"
         >
           <defs>
-            <linearGradient id="financingGradient" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#0D2242" stopOpacity="0.28" />
-              <stop offset="70%" stopColor="#0D2242" stopOpacity="0.08" />
-              <stop offset="100%" stopColor="#0D2242" stopOpacity="0.0" />
+            <linearGradient id="financing-area" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#B7E0FA" />
+              <stop offset="100%" stopColor="#F2FAFF" />
             </linearGradient>
           </defs>
-
-          {/* Area Fill */}
-          <path d={areaData} fill="url(#financingGradient)" />
-
-          {/* Stroke Line */}
-          <path
-            d={pathData}
+          <polygon points={area} fill="url(#financing-area)" />
+          <polyline
+            points={line}
             fill="none"
             stroke="#0D2242"
-            strokeWidth="2.5"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
             strokeLinecap="round"
-          />
-
-          {/* Latest Point Indicator */}
-          <circle
-            cx={lastPoint.x}
-            cy={lastPoint.y}
-            r="6"
-            fill="#0D2242"
-            stroke="#FFFFFF"
-            strokeWidth="2.5"
-            className="filter drop-shadow-sm"
+            vectorEffect="non-scaling-stroke"
           />
         </svg>
 
-        {/* Month Labels */}
-        <div className="flex items-center justify-between px-2 pt-2 text-[11px] text-[#94A3B8] font-medium select-none">
-          {months.map((m, idx) => (
-            <span key={idx} className="w-8 text-center">
-              {m}
-            </span>
-          ))}
-        </div>
+        <span
+          aria-hidden
+          className="absolute size-[11px] -translate-x-1/2 -translate-y-1/2 rounded-full border-[2.5px] border-[#0EA5E9] bg-white"
+          style={{ left: `${last.x}%`, top: `${last.y}%` }}
+        />
+      </div>
+
+      {/* Month labels */}
+      <div className="absolute top-[227px] right-[39px] left-[38.6px] h-4 text-[10.5px] text-[#A1A5A8]">
+        {months.map((m, i) => (
+          <span
+            key={`${m}-${i}`}
+            className="absolute -translate-x-1/2 leading-4"
+            style={{ left: `${(i / Math.max(months.length - 1, 1)) * 100}%` }}
+          >
+            {m}
+          </span>
+        ))}
       </div>
     </div>
   );
 }
 
 export default FinancingLineChartCard;
-

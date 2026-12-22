@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { PortalShell } from "@/components/portal/PortalShell";
 import { SubmitInvoiceHost, SubmitInvoiceProvider } from "@/components/vendor/invoices/SubmitInvoiceContext";
 import { PreviewStageSwitcher } from "./PreviewStageSwitcher";
+import { VendorUiDialogs, VendorUiProvider } from "./VendorUi";
 import { VendorHeader } from "./VendorHeader";
 import { VendorSidebar } from "./VendorSidebar";
 import { useHydrated } from "@/lib/portal/persistent-store";
@@ -19,6 +20,7 @@ export function VendorShell({ children }: { children: ReactNode }) {
 
   return (
     <SubmitInvoiceProvider>
+      <VendorUiProvider>
       <PortalShell
         initials={vendorInitials}
         header={<VendorHeader />}
@@ -40,9 +42,11 @@ export function VendorShell({ children }: { children: ReactNode }) {
             <div className="h-72 animate-pulse rounded-2xl bg-slate-200/70 dark:bg-slate-800/70" />
           </div>
         )}
+        <VendorUiDialogs />
         <SubmitInvoiceHost />
         <PreviewStageSwitcher />
       </PortalShell>
+      </VendorUiProvider>
     </SubmitInvoiceProvider>
   );
 }

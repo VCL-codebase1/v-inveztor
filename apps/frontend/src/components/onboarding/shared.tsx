@@ -72,7 +72,7 @@ export function VerifyBanner({
       <p className="text-[0.86rem] font-semibold text-[#0d2242]">{title}</p>
       <p className="mt-1 text-[0.74rem] leading-snug text-[#5c6b7a]">{copy}</p>
       <Link
-        href="/dashboard/verification"
+        href="/products/verification"
         className="mt-2.5 inline-flex min-h-11 items-center rounded-[0.55rem] bg-[#0d2242] px-3.5 text-[0.74rem] font-semibold text-white no-underline"
       >
         Go to verification

@@ -1,5 +1,6 @@
 "use client";
 
+import { cn } from "@/lib/cn";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
@@ -82,7 +83,8 @@ function TypingBubble() {
  * panel. Mounted by the marketplace dashboard, IDF onboarding and every portal
  * layout; intentionally not on the public landing page.
  */
-export function ZurixChat() {
+export function ZurixChat({ placement = "default" }: { placement?: "default" | "portal" }) {
+  const portal = placement === "portal";
   const pathname = usePathname();
   const context = useMemo(() => resolveContext(pathname), [pathname]);
 
@@ -161,14 +163,17 @@ export function ZurixChat() {
           onClick={() => setOpen(true)}
           aria-label="Open ZurixAI assistant"
           aria-haspopup="dialog"
-          className="fixed right-4 bottom-4 z-[55] grid size-[60px] cursor-pointer place-items-center rounded-full bg-[#0D2242] shadow-[0_10px_28px_rgba(13,34,66,0.38),0_0_0_1px_rgba(255,255,255,0.55)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4DB69D] active:scale-95 sm:right-10 sm:bottom-10 sm:size-[76px]"
+          className={cn(
+            "fixed right-4 bottom-4 z-[55] grid size-[60px] cursor-pointer place-items-center rounded-full bg-[#0D2242] shadow-[0_10px_28px_rgba(13,34,66,0.38),0_0_0_1px_rgba(255,255,255,0.55)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4DB69D] active:scale-95",
+            portal ? "sm:right-[68px] sm:bottom-[43px] sm:size-[84px]" : "sm:right-10 sm:bottom-10 sm:size-[76px]",
+          )}
         >
           <Image
             src={LOGO}
             alt=""
             width={67}
             height={59}
-            className="h-auto w-[34px] sm:w-[44px]"
+            className={cn("h-auto w-[34px]", portal ? "sm:w-[64px]" : "sm:w-[44px]")}
             priority
           />
         </button>

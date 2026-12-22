@@ -177,7 +177,7 @@ export function FinancierCorporateOnboarding() {
 
   function saveAndLeave() {
     saveCorporateDraft(draft);
-    router.push("/dashboard");
+    router.push("/products");
   }
 
   function validate(): string {
@@ -296,7 +296,7 @@ export function FinancierCorporateOnboarding() {
         title="Thank you"
         copy="One last look, then it's off to our compliance team."
         illustration="/images/onboarding/step-9-review.png"
-        onBackToProducts={() => router.push("/dashboard")}
+        onBackToProducts={() => router.push("/products")}
       >
         <SubmittedView
           copy="We have your company details, documents and bank account. You can sign in any time to see where your application stands."
@@ -319,7 +319,7 @@ export function FinancierCorporateOnboarding() {
       title={stepMeta.title}
       copy={stepMeta.copy}
       illustration={stepMeta.illustration}
-      onBackToProducts={() => router.push("/dashboard")}
+      onBackToProducts={() => router.push("/products")}
     >
       <StepShell step={draft.step} totalSteps={TOTAL} onSaveLater={saveAndLeave}>
         {draft.step === 1 ? (
@@ -331,7 +331,7 @@ export function FinancierCorporateOnboarding() {
               <p className="mt-1 text-[0.86rem] text-[#5d6b78]">Tell us about your company.</p>
               <p className="mt-1 text-[0.78rem] text-[#6b7785]">
                 These details come from your V-Inveztor organisation and are locked.{" "}
-                <Link href="/dashboard/organisations" className="font-semibold text-[#0d2242] underline">
+                <Link href="/products/organisations" className="font-semibold text-[#0d2242] underline">
                   Request a change
                 </Link>
               </p>

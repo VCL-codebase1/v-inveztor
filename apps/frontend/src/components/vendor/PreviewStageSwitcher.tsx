@@ -10,6 +10,7 @@ const STAGES: { id: PreviewStage; label: string; hint: string }[] = [
   { id: "under_review", label: "Under review", hint: "Documents submitted, compliance in progress" },
   { id: "verified", label: "Verified", hint: "Approved, onboarding checklist visible" },
   { id: "active", label: "Active", hint: "Approved with invoices, auctions and charts" },
+  { id: "active_overdue", label: "Active · overdue", hint: "Active, plus an overdue-collection banner" },
 ];
 
 /**

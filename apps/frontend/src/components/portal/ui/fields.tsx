@@ -41,7 +41,7 @@ export function PrimaryButton({
     <button
       {...props}
       className={cn(
-        "shadow-btn-glow h-11 cursor-pointer rounded-xl bg-portal-navy px-6 text-xs font-bold text-white transition-all hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-10",
+        "shadow-btn-glow h-11 cursor-pointer rounded-xl bg-portal-navy px-6 text-sm font-semibold text-white transition-all hover:opacity-95 active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50 sm:h-[47px]",
         className,
       )}
     />
@@ -56,7 +56,7 @@ export function OutlineButton({
     <button
       {...props}
       className={cn(
-        "shadow-btn-glow h-11 cursor-pointer rounded-xl border border-[#0D2242] bg-white px-5 text-xs font-bold text-[#0D2242] transition-all hover:bg-[#EEF2F9]/60 active:scale-[0.98] sm:h-10 dark:border-[#4DB69D] dark:bg-slate-800 dark:text-[#4DB69D] dark:hover:bg-slate-700",
+        "shadow-btn-glow h-11 cursor-pointer rounded-xl border border-[#0D2242] bg-white px-5 text-sm font-semibold text-[#0D2242] transition-all hover:bg-[#EEF2F9]/60 active:scale-[0.98] sm:h-[47px] dark:border-[#4DB69D] dark:bg-slate-800 dark:text-[#4DB69D] dark:hover:bg-slate-700",
         className,
       )}
     />
