@@ -415,3 +415,16 @@ button {
 .organization-list p {
   margin: 0.25rem 0 0;
 }
+
+.organization-details {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+
+.organization-details dt {
+  font-weight: 650;
+}
+
+.organization-details dd {
+  margin: 0 0 1rem;
+}
