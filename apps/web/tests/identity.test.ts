@@ -11,6 +11,7 @@ vi.mock('next/navigation', () => ({
 import {
   renewSession,
   resendVerification,
+  resetPassword,
   saveProfile,
   signIn,
   signOut,
@@ -300,6 +301,86 @@ test('does not retry an unconfirmed registration', async () => {
   );
   expect(fetch).toHaveBeenCalledOnce();
   expect(jar.set).not.toHaveBeenCalled();
+});
+
+const resetInput = {
+  token: 'opaque+token/value=',
+  newPassword: ' a new password ',
+  confirmPassword: ' a new password ',
+};
+
+test('sends only the reset token and exact new password without a session', async () => {
+  const fetch = vi.fn(async (request: Request) => {
+    expect(request.method).toBe('POST');
+    expect(new URL(request.url).pathname).toBe('/api/v1/auth/reset-password');
+    expect(new URL(request.url).search).toBe('');
+    expect(request.headers.get('Authorization')).toBeNull();
+    expect(await request.json()).toEqual({
+      token: resetInput.token,
+      newPassword: resetInput.newPassword,
+    });
+    return success({ message: 'Password reset successfully.' });
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(
+    resetPassword(payload({ ...resetInput, email: 'ignored@example.test' })),
+  ).resolves.toEqual({ completed: true });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.get).not.toHaveBeenCalled();
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('rejects missing tokens and invalid password confirmation before calling the API', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+
+  for (const invalid of [
+    { token: ' ' },
+    { newPassword: 'short' },
+    { confirmPassword: 'different password' },
+  ]) {
+    await expect(resetPassword(payload({ ...resetInput, ...invalid }))).resolves.toHaveProperty(
+      'error',
+    );
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test.each([
+  [400, 'Check the reset token and new password'],
+  [401, 'invalid, expired, or already used'],
+  [403, 'Password reset is currently unavailable'],
+  [404, 'invalid, expired, or already used'],
+  [409, 'invalid, expired, or already used'],
+  [422, 'Check the reset token and new password'],
+  [429, 'Too many requests'],
+  [500, 'Try signing in with your new password first'],
+] as const)('handles reset HTTP %i without exposing API details', async (status, message) => {
+  const fetch = vi.fn(async () =>
+    Response.json({ error: { message: 'private backend detail' } }, { status }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  const result = await resetPassword(payload(resetInput));
+  expect(result.completed).toBeUndefined();
+  expect(result.error).toContain(message);
+  expect(result.error).not.toContain('private backend detail');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('does not retry a reset when its outcome is uncertain', async () => {
+  const fetch = vi.fn(async () => {
+    throw new Error('request timed out');
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(resetPassword(payload(resetInput))).resolves.toHaveProperty(
+    'error',
+    expect.stringContaining('Try signing in with your new password first'),
+  );
+  expect(fetch).toHaveBeenCalledOnce();
 });
 
 test('verifies the exact opaque token without requiring or issuing a session', async () => {

@@ -160,6 +160,36 @@ export async function signIn(form: FormData): Promise<Feedback> {
   redirect('/profile');
 }
 
+export async function resetPassword(form: FormData): Promise<Feedback & { completed?: boolean }> {
+  const token = form.get('token');
+  const newPassword = form.get('newPassword');
+  if (typeof token !== 'string' || !token.trim()) {
+    return { error: 'Enter your password reset token.' };
+  }
+  if (typeof newPassword !== 'string' || Array.from(newPassword).length < 12) {
+    return { error: 'Use at least 12 characters for your new password.' };
+  }
+  if (newPassword !== form.get('confirmPassword')) return { error: 'Passwords must match.' };
+
+  try {
+    const { data, response } = await identityClient().POST('/auth/reset-password', {
+      body: { token, newPassword },
+    });
+    if (response.status === 200 && data?.success) return { completed: true };
+    if (response.status === 400 || response.status === 422) {
+      return { error: 'Check the reset token and new password.' };
+    }
+    if ([401, 404, 409].includes(response.status)) {
+      return { error: 'This password reset token is invalid, expired, or already used.' };
+    }
+    if (response.status === 403) return { error: 'Password reset is currently unavailable.' };
+    if (response.status === 429) return { error: throttled };
+  } catch {
+    // The reset might have succeeded before its single-use response was lost.
+  }
+  return { error: 'We could not confirm the reset. Try signing in with your new password first.' };
+}
+
 export async function renewSession(): Promise<Feedback> {
   const { access, refresh } = await readSession();
   if (access) {

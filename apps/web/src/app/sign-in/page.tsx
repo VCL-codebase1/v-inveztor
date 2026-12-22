@@ -41,6 +41,9 @@ export default async function SignIn({
         <SignInForm />
         {refresh && <RenewSessionForm />}
         <p>
+          Have a password reset token? <Link href="/reset-password">Set a new password</Link>
+        </p>
+        <p>
           New to V-Inveztor? <Link href="/sign-up">Create an account</Link>
         </p>
       </section>
