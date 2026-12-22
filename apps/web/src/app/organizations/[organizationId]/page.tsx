@@ -63,9 +63,14 @@ async function OrganizationDetails({ params }: { params: Params }) {
           </>
         )}
       </dl>
-      <Link href={`/organizations/${result.id}/edit`} prefetch={false}>
-        Edit organization
-      </Link>
+      <nav className="organization-pagination" aria-label="Organization">
+        <Link href={`/organizations/${result.id}/edit`} prefetch={false}>
+          Edit organization
+        </Link>
+        <Link href={`/organizations/${result.id}/members`} prefetch={false}>
+          View team
+        </Link>
+      </nav>
     </section>
   );
 }
