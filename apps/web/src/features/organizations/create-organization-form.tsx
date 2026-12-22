@@ -28,7 +28,9 @@ export function CreateOrganizationForm({ profileId }: { profileId: string }) {
           <dt>Status</dt>
           <dd>{organizationStatusLabels[state.organization.status]}</dd>
         </dl>
-        <Link href="/profile">Back to profile</Link>
+        <Link href="/organizations" prefetch={false}>
+          Back to organizations
+        </Link>
       </>
     );
   }
