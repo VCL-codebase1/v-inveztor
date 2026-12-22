@@ -302,6 +302,18 @@ button {
   margin: clamp(1.5rem, 5vw, 5rem);
 }
 
+.verification-resend {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #33586a;
+}
+
+.verification-resend summary {
+  width: fit-content;
+  color: #a8e9da;
+  cursor: pointer;
+}
+
 .identity-hint {
   margin-top: -0.65rem;
   color: #c4d0e5;
