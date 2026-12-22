@@ -6,6 +6,8 @@ import { Suspense } from 'react';
 import { z } from 'zod';
 import { AccountShell } from '../../../../features/identity/account-shell';
 import { listOrganizationMembers } from '../../../../features/organizations/queries';
+import { UpdateMemberRoleForm } from '../../../../features/organizations/update-member-role-form';
+import { getProfile } from '../../../../lib/identity';
 import { readSession } from '../../../../lib/session';
 
 type Member = components['schemas']['OrganizationMember'];
@@ -43,8 +45,11 @@ async function Members({ params, searchParams }: Props) {
   const { cursor } = await searchParams;
   if (cursor !== undefined && (typeof cursor !== 'string' || cursor.length === 0)) redirect(path);
 
-  const { result, status } = await listOrganizationMembers(access, organizationId, cursor);
-  if (status === 401) redirect('/sign-in?expired=1');
+  const [{ result, status }, account] = await Promise.all([
+    listOrganizationMembers(access, organizationId, cursor),
+    getProfile(access),
+  ]);
+  if (status === 401 || account.status === 401) redirect('/sign-in?expired=1');
   if (status === 404) return <p role="alert">Organization unavailable.</p>;
   if (status === 403) return <p role="alert">You do not have permission to view this team.</p>;
 
@@ -75,6 +80,9 @@ async function Members({ params, searchParams }: Props) {
           Back to organization details
         </Link>
       </nav>
+      {!account.profile && members.some((member) => member.role !== 'owner') && (
+        <p role="status">Role editing is unavailable. Reload Team to try again.</p>
+      )}
       {members.length === 0 ? (
         <p>{cursor ? 'No members on this page.' : 'No team members to display.'}</p>
       ) : (
@@ -85,6 +93,15 @@ async function Members({ params, searchParams }: Props) {
               <p>
                 {roles[member.role]} · {statuses[member.status]}
               </p>
+              {account.profile && member.role !== 'owner' && (
+                <UpdateMemberRoleForm
+                  key={account.profile.id}
+                  organizationId={organizationId}
+                  memberId={member.id}
+                  profileId={account.profile.id}
+                  currentRole={member.role}
+                />
+              )}
             </li>
           ))}
         </ul>
