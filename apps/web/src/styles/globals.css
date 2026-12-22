@@ -318,3 +318,12 @@ button {
   margin-top: -0.65rem;
   color: #c4d0e5;
 }
+
+.reset-password-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+.reset-password-layout > .identity-brand {
+  margin: clamp(1.5rem, 5vw, 5rem);
+}
