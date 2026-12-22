@@ -7,7 +7,7 @@ export function AccountShell({
   title,
   children,
 }: {
-  currentPage: 'profile' | 'sessions' | 'create-organization';
+  currentPage: 'profile' | 'sessions' | 'organizations' | 'create-organization';
   title: string;
   children: ReactNode;
 }) {
@@ -32,11 +32,17 @@ export function AccountShell({
             Active sessions
           </Link>
           <Link
-            href="/organizations/new"
+            href="/organizations"
             prefetch={false}
-            aria-current={currentPage === 'create-organization' ? 'page' : undefined}
+            aria-current={
+              currentPage === 'organizations'
+                ? 'page'
+                : currentPage === 'create-organization'
+                  ? 'location'
+                  : undefined
+            }
           >
-            Create organization
+            Organizations
           </Link>
         </nav>
       </aside>
