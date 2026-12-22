@@ -218,3 +218,64 @@ export async function inviteOrganizationMember(
   if (responseStatus === 429) return { error: throttled };
   return { error: unknownOutcome };
 }
+
+const memberRole = z.enum([
+  'admin',
+  'finance',
+  'member',
+  'viewer',
+] satisfies components['schemas']['UpdateMemberRoleRequest']['role'][]);
+
+export async function updateOrganizationMember(
+  organizationId: string,
+  memberId: string,
+  profileId: string,
+  form: FormData,
+): Promise<{ error?: string; saved?: boolean }> {
+  const { access } = await readSession();
+  if (!access) redirect('/sign-in?expired=1');
+  if (!z.uuid().safeParse(organizationId).success || !z.uuid().safeParse(memberId).success) {
+    return { error: 'Team member unavailable.' };
+  }
+
+  const role = memberRole.safeParse(form.get('role'));
+  if (!role.success) return { error: 'Select a valid role.' };
+
+  const forbidden = 'Only organization owners and admins can change member roles.';
+  const { profile, status } = await getProfile(access);
+  if (status === 401) redirect('/sign-in?expired=1');
+  if (status === 403) return { error: forbidden };
+  if (status === 429) return { error: throttled };
+  if (!profile) return { error: 'Could not load your account. Try again.' };
+  if (profile.id !== profileId) {
+    return { error: 'The signed-in account has changed. Reload the page and try again.' };
+  }
+
+  const unknownOutcome = 'We could not confirm the role change. Reload Team before trying again.';
+  let responseStatus: number;
+  try {
+    const { data, response } = await identityClient().PATCH(
+      '/organizations/{organizationId}/members/{memberId}',
+      {
+        headers: bearer(access),
+        params: { path: { organizationId, memberId } },
+        body: { role: role.data },
+      },
+    );
+    responseStatus = response.status;
+    if (responseStatus === 200 && data?.success) {
+      revalidatePath(`/organizations/${organizationId}/members`);
+      return { saved: true };
+    }
+  } catch {
+    return { error: unknownOutcome };
+  }
+
+  if (responseStatus === 401) redirect('/sign-in?expired=1');
+  if (responseStatus === 403) return { error: forbidden };
+  if (responseStatus === 404) return { error: 'Team member unavailable.' };
+  if (responseStatus === 409) return { error: 'An owner’s role cannot be changed.' };
+  if (responseStatus === 400 || responseStatus === 422) return { error: 'Select a valid role.' };
+  if (responseStatus === 429) return { error: throttled };
+  return { error: unknownOutcome };
+}
