@@ -38,7 +38,11 @@ async function AuthenticatedProfile() {
         </header>
         {profile ? (
           <>
-            {profile.emailVerified === false && <p>Email verification pending.</p>}
+            {profile.emailVerified === false && (
+              <p>
+                Email verification pending. <Link href="/verify-email">Verify email</Link>
+              </p>
+            )}
             <ProfileForm
               key={profile.id}
               profile={{

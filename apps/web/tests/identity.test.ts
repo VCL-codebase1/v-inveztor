@@ -14,6 +14,7 @@ import {
   signIn,
   signOut,
   signUp,
+  verifyEmail,
 } from '../src/features/identity/actions';
 
 const user = {
@@ -298,4 +299,71 @@ test('does not retry an unconfirmed registration', async () => {
   );
   expect(fetch).toHaveBeenCalledOnce();
   expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('verifies the exact opaque token without requiring or issuing a session', async () => {
+  const fetch = vi.fn(async (request: Request) => {
+    expect(request.method).toBe('POST');
+    expect(new URL(request.url).pathname).toBe('/api/v1/auth/verify-email');
+    expect(new URL(request.url).search).toBe('');
+    expect(request.headers.get('Authorization')).toBeNull();
+    expect(await request.json()).toEqual({ token: 'opaque+test/token=' });
+    return success({ message: 'Email verified successfully.' });
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(
+    verifyEmail(payload({ token: 'opaque+test/token=', email: 'ignored@example.test' })),
+  ).resolves.toEqual({ verified: true });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.get).not.toHaveBeenCalled();
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('rejects missing, blank and non-text verification tokens locally', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  const file = new FormData();
+  file.set('token', new Blob(['example']), 'token.txt');
+
+  for (const form of [new FormData(), payload({ token: ' ' }), file]) {
+    await expect(verifyEmail(form)).resolves.toHaveProperty('error');
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+test.each([
+  [400, 'invalid, expired, or already used'],
+  [401, 'invalid, expired, or already used'],
+  [403, 'Email verification is currently unavailable'],
+  [404, 'invalid, expired, or already used'],
+  [409, 'invalid, expired, or already used'],
+  [422, 'invalid, expired, or already used'],
+  [429, 'Too many requests'],
+  [500, 'Check your profile before trying again'],
+] as const)('handles verification HTTP %i with safe feedback', async (status, message) => {
+  const fetch = vi.fn(async () =>
+    Response.json({ error: { message: 'private backend detail' } }, { status }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  const result = await verifyEmail(payload({ token: 'opaque-test' }));
+  expect(result.verified).toBeUndefined();
+  expect(result.error).toContain(message);
+  expect(result.error).not.toContain('private backend detail');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('does not retry a timed-out single-use verification request', async () => {
+  const fetch = vi.fn(async () => {
+    throw new Error('request timed out');
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(verifyEmail(payload({ token: 'opaque-test' }))).resolves.toHaveProperty(
+    'error',
+    expect.stringContaining('Check your profile before trying again'),
+  );
+  expect(fetch).toHaveBeenCalledOnce();
 });
