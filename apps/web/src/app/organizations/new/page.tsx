@@ -24,7 +24,11 @@ async function OrganizationCreation() {
             ? 'Too many requests. Wait a moment and try again.'
             : 'Your account could not be loaded.'}
         </p>
-        <a href="/organizations/new">Try again</a>
+        <form action="/organizations/new" method="get">
+          <button type="submit" className="identity-secondary">
+            Try again
+          </button>
+        </form>
       </>
     );
   }

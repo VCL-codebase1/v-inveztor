@@ -56,7 +56,11 @@ async function OrganizationDirectory({ searchParams }: { searchParams: SearchPar
         <ul className="organization-list">
           {organizations.map((organization) => (
             <li key={organization.id}>
-              <h2>{organization.legalName}</h2>
+              <h2>
+                <Link href={`/organizations/${organization.id}`} prefetch={false}>
+                  {organization.legalName}
+                </Link>
+              </h2>
               <p>
                 {organizationTypeLabels[organization.type]} ·{' '}
                 {organizationStatusLabels[organization.status]}

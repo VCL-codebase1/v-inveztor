@@ -11,3 +11,15 @@ export async function listOrganizations(token: string, cursor?: string) {
     return { status: 503 };
   }
 }
+
+export async function getOrganization(token: string, organizationId: string) {
+  try {
+    const { data, response } = await identityClient().GET('/organizations/{organizationId}', {
+      headers: bearer(token),
+      params: { path: { organizationId } },
+    });
+    return { result: data?.success ? data.data : undefined, status: response.status };
+  } catch {
+    return { status: 503 };
+  }
+}

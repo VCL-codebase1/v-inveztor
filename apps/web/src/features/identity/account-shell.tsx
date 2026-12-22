@@ -7,7 +7,8 @@ export function AccountShell({
   title,
   children,
 }: {
-  currentPage: 'profile' | 'sessions' | 'organizations' | 'create-organization';
+  currentPage:
+    'profile' | 'sessions' | 'organizations' | 'create-organization' | 'organization-details';
   title: string;
   children: ReactNode;
 }) {
@@ -37,7 +38,7 @@ export function AccountShell({
             aria-current={
               currentPage === 'organizations'
                 ? 'page'
-                : currentPage === 'create-organization'
+                : currentPage === 'create-organization' || currentPage === 'organization-details'
                   ? 'location'
                   : undefined
             }
