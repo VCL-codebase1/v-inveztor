@@ -8,7 +8,13 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-import { renewSession, saveProfile, signIn, signOut } from '../src/features/identity/actions';
+import {
+  renewSession,
+  saveProfile,
+  signIn,
+  signOut,
+  signUp,
+} from '../src/features/identity/actions';
 
 const user = {
   id: '10000000-0000-4000-8000-000000000001',
@@ -189,4 +195,107 @@ test('blocks a stale profile form when another account is signed in', async () =
     saveProfile(payload({ profileId: 'another-account', firstName: 'Updated' })),
   ).resolves.toHaveProperty('error');
   expect(fetch).toHaveBeenCalledOnce();
+});
+
+const registration = {
+  firstName: ' Example ',
+  lastName: 'Account',
+  email: 'person@example.test',
+  password: 'example password',
+  confirmPassword: 'example password',
+};
+
+test.each([
+  { phone: ' ', expected: {} },
+  { phone: '+2348012345678', expected: { phoneNumber: '+2348012345678' } },
+])(
+  'registers with the approved payload and starts an HttpOnly session',
+  async ({ phone, expected }) => {
+    const fetch = vi.fn(async (request: Request) => {
+      expect(request.method).toBe('POST');
+      expect(new URL(request.url).pathname).toBe('/api/v1/auth/register');
+      expect(await request.json()).toEqual({
+        firstName: 'Example',
+        lastName: 'Account',
+        email: 'person@example.test',
+        password: 'example password',
+        ...expected,
+      });
+      return Response.json({ success: true, data: session }, { status: 201 });
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(
+      signUp(payload({ ...registration, phoneNumber: phone, terms: 'checked' })),
+    ).rejects.toThrow('/profile');
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(jar.set).toHaveBeenCalledWith(
+      'inveztor-access',
+      'fake-access',
+      expect.objectContaining({ httpOnly: true }),
+    );
+    expect(jar.set).toHaveBeenCalledWith(
+      'inveztor-refresh',
+      'fake-refresh',
+      expect.objectContaining({ httpOnly: true }),
+    );
+  },
+);
+
+test('rejects incomplete or invalid registration before sending a request', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+
+  const invalidValues = [
+    ['firstName', ' '],
+    ['lastName', 'a'.repeat(101)],
+    ['email', 'bad email'],
+    ['phoneNumber', '08012345678'],
+    ['password', 'short'],
+    ['confirmPassword', 'different password'],
+  ] as const;
+  for (const [field, value] of invalidValues) {
+    await expect(signUp(payload({ ...registration, [field]: value }))).resolves.toHaveProperty(
+      'error',
+    );
+  }
+  expect(fetch).not.toHaveBeenCalled();
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test.each([
+  [400, 'Check your account details'],
+  [403, 'Account creation is currently unavailable'],
+  [409, 'If you already have an account, try signing in'],
+  [422, 'Check your account details'],
+  [429, 'Too many requests'],
+  [500, 'Try signing in before submitting again'],
+] as const)(
+  'handles registration HTTP %i without leaking backend details or issuing cookies',
+  async (status, message) => {
+    const fetch = vi.fn(async () =>
+      Response.json({ error: { message: 'private backend detail' } }, { status }),
+    );
+    vi.stubGlobal('fetch', fetch);
+
+    const result = await signUp(payload(registration));
+    expect(result.error).toContain(message);
+    expect(result.error).not.toContain('private backend detail');
+    expect(fetch).toHaveBeenCalledOnce();
+    expect(jar.set).not.toHaveBeenCalled();
+  },
+);
+
+test('does not retry an unconfirmed registration', async () => {
+  const fetch = vi.fn(async () => {
+    throw new Error('request timed out');
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(signUp(payload(registration))).resolves.toHaveProperty(
+    'error',
+    expect.stringContaining('Try signing in'),
+  );
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(jar.set).not.toHaveBeenCalled();
 });

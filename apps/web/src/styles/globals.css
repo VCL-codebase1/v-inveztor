@@ -288,3 +288,12 @@ button {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.sign-in-panel a {
+  color: #a8e9da;
+}
+
+.identity-hint {
+  margin-top: -0.65rem;
+  color: #c4d0e5;
+}

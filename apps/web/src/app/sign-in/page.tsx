@@ -40,6 +40,9 @@ export default async function SignIn({
         )}
         <SignInForm />
         {refresh && <RenewSessionForm />}
+        <p>
+          New to V-Inveztor? <Link href="/sign-up">Create an account</Link>
+        </p>
       </section>
     </main>
   );
