@@ -279,3 +279,55 @@ export async function updateOrganizationMember(
   if (responseStatus === 429) return { error: throttled };
   return { error: unknownOutcome };
 }
+
+export async function removeOrganizationMember(
+  organizationId: string,
+  memberId: string,
+  profileId: string,
+): Promise<{ error?: string }> {
+  const { access } = await readSession();
+  if (!access) redirect('/sign-in?expired=1');
+
+  const unavailable = 'Team member unavailable.';
+  if (!z.uuid().safeParse(organizationId).success || !z.uuid().safeParse(memberId).success) {
+    return { error: unavailable };
+  }
+
+  const forbidden = 'Only organization owners and admins can remove members.';
+  const { profile, status } = await getProfile(access);
+  if (status === 401) redirect('/sign-in?expired=1');
+  if (status === 403) return { error: forbidden };
+  if (status === 429) return { error: throttled };
+  if (!profile) return { error: 'Could not load your account. Try again.' };
+  if (profile.id !== profileId) {
+    return { error: 'The signed-in account has changed. Reload the page and try again.' };
+  }
+
+  const unknownOutcome = 'We could not confirm removal. Reload Team before trying again.';
+  let responseStatus: number;
+  try {
+    const { response } = await identityClient().DELETE(
+      '/organizations/{organizationId}/members/{memberId}',
+      {
+        headers: bearer(access),
+        params: { path: { organizationId, memberId } },
+      },
+    );
+    responseStatus = response.status;
+  } catch {
+    return { error: unknownOutcome };
+  }
+
+  if (responseStatus === 204) {
+    revalidatePath(`/organizations/${organizationId}/members`);
+    return {};
+  }
+  if (responseStatus === 401) redirect('/sign-in?expired=1');
+  if (responseStatus === 403) return { error: forbidden };
+  if (responseStatus === 400 || responseStatus === 404 || responseStatus === 422) {
+    return { error: unavailable };
+  }
+  if (responseStatus === 409) return { error: 'An owner cannot be removed.' };
+  if (responseStatus === 429) return { error: throttled };
+  return { error: unknownOutcome };
+}
