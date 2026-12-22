@@ -146,3 +146,75 @@ export async function updateOrganization(
   if (responseStatus === 429) return { error: throttled };
   return { error: unknownOutcome };
 }
+
+const inviteInput = z.object({
+  email: z.email().max(320),
+  role: z.enum([
+    'admin',
+    'finance',
+    'member',
+    'viewer',
+  ] satisfies components['schemas']['InviteMemberRequest']['role'][]),
+});
+
+export async function inviteOrganizationMember(
+  organizationId: string,
+  profileId: string,
+  form: FormData,
+): Promise<{
+  error?: string;
+  invitation?: Pick<components['schemas']['Invitation'], 'email' | 'status' | 'expiresAt'>;
+}> {
+  const { access } = await readSession();
+  if (!access) redirect('/sign-in?expired=1');
+  if (!z.uuid().safeParse(organizationId).success) return { error: 'Organization unavailable.' };
+
+  const email = form.get('email');
+  const input = inviteInput.safeParse({
+    email: typeof email === 'string' ? email.trim() : email,
+    role: form.get('role'),
+  });
+  if (!input.success) return { error: 'Enter a valid email address and select a role.' };
+
+  const { profile, status } = await getProfile(access);
+  if (status === 401) redirect('/sign-in?expired=1');
+  if (status === 403) return { error: 'You do not have permission to invite members.' };
+  if (status === 429) return { error: throttled };
+  if (!profile) return { error: 'Could not load your account. Try again.' };
+  if (profile.id !== profileId) {
+    return { error: 'The signed-in account has changed. Reload the page and try again.' };
+  }
+
+  const unknownOutcome = 'We could not confirm the invitation. Wait a moment before trying again.';
+  let responseStatus: number;
+  try {
+    const { data, response } = await identityClient().POST(
+      '/organizations/{organizationId}/members/invitations',
+      {
+        headers: bearer(access),
+        params: { path: { organizationId } },
+        body: input.data,
+      },
+    );
+    responseStatus = response.status;
+    if (responseStatus === 201 && data?.success) {
+      const { email, status, expiresAt } = data.data;
+      return { invitation: { email, status, expiresAt } };
+    }
+  } catch {
+    return { error: unknownOutcome };
+  }
+
+  if (responseStatus === 401) redirect('/sign-in?expired=1');
+  if (responseStatus === 403) return { error: 'Only owners and admins can invite members.' };
+  if (responseStatus === 404) return { error: 'Organization unavailable.' };
+  if (responseStatus === 409)
+    return {
+      error: 'This address already has a membership or a pending invitation for this organization.',
+    };
+  if (responseStatus === 400 || responseStatus === 422) {
+    return { error: 'Check the email address and role, then try again.' };
+  }
+  if (responseStatus === 429) return { error: throttled };
+  return { error: unknownOutcome };
+}

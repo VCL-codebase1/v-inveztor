@@ -428,3 +428,8 @@ button {
 .organization-details dd {
   margin: 0 0 1rem;
 }
+
+.invite-role-field {
+  display: grid;
+  gap: 0.4rem;
+}

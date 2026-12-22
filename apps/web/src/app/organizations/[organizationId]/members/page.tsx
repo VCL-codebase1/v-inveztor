@@ -67,9 +67,14 @@ async function Members({ params, searchParams }: Props) {
   const { members, page } = result;
   return (
     <>
-      <Link href={detailsPath} prefetch={false}>
-        Back to organization details
-      </Link>
+      <nav className="organization-pagination" aria-label="Team actions">
+        <Link href={`${path}/invite`} prefetch={false}>
+          Invite member
+        </Link>
+        <Link href={detailsPath} prefetch={false}>
+          Back to organization details
+        </Link>
+      </nav>
       {members.length === 0 ? (
         <p>{cursor ? 'No members on this page.' : 'No team members to display.'}</p>
       ) : (
