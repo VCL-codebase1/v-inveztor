@@ -1,4 +1,3 @@
-import type { components } from '@v-inveztor/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -6,23 +5,9 @@ import { Suspense } from 'react';
 import { z } from 'zod';
 import { AccountShell } from '../../../../features/identity/account-shell';
 import { listOrganizationMembers } from '../../../../features/organizations/queries';
-import { UpdateMemberRoleForm } from '../../../../features/organizations/update-member-role-form';
+import { TeamMemberList } from '../../../../features/organizations/team-member-list';
 import { getProfile } from '../../../../lib/identity';
 import { readSession } from '../../../../lib/session';
-
-type Member = components['schemas']['OrganizationMember'];
-const roles = {
-  owner: 'Owner',
-  admin: 'Admin',
-  finance: 'Finance',
-  member: 'Member',
-  viewer: 'Viewer',
-} satisfies Record<Member['role'], string>;
-const statuses = {
-  invited: 'Invited',
-  active: 'Active',
-  suspended: 'Suspended',
-} satisfies Record<Member['status'], string>;
 
 export const metadata: Metadata = { title: 'Team | V-Inveztor' };
 
@@ -81,31 +66,15 @@ async function Members({ params, searchParams }: Props) {
         </Link>
       </nav>
       {!account.profile && members.some((member) => member.role !== 'owner') && (
-        <p role="status">Role editing is unavailable. Reload Team to try again.</p>
+        <p role="status">Member management is unavailable. Reload Team to try again.</p>
       )}
-      {members.length === 0 ? (
-        <p>{cursor ? 'No members on this page.' : 'No team members to display.'}</p>
-      ) : (
-        <ul className="organization-list">
-          {members.map((member) => (
-            <li key={member.id}>
-              <h2>{member.email ?? 'Email unavailable'}</h2>
-              <p>
-                {roles[member.role]} · {statuses[member.status]}
-              </p>
-              {account.profile && member.role !== 'owner' && (
-                <UpdateMemberRoleForm
-                  key={account.profile.id}
-                  organizationId={organizationId}
-                  memberId={member.id}
-                  profileId={account.profile.id}
-                  currentRole={member.role}
-                />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      <TeamMemberList
+        key={account.profile?.id}
+        organizationId={organizationId}
+        profileId={account.profile?.id}
+        members={members.map(({ id, email, role, status }) => ({ id, email, role, status }))}
+        paginated={Boolean(cursor)}
+      />
       {(cursor || (page.hasMore && page.nextCursor)) && (
         <nav className="organization-pagination" aria-label="Team pages">
           {cursor && (
