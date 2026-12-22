@@ -1,13 +1,14 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
-import { ResendVerificationForm } from '../../features/identity/resend-verification-form';
+import { resendVerification } from '../../features/identity/actions';
+import { EmailRequestForm } from '../../features/identity/email-request-form';
 import { VerifyEmailForm } from '../../features/identity/verify-email-form';
 
 export const metadata: Metadata = { title: 'Verify email | V-Inveztor' };
 
 export default function VerifyEmail() {
   return (
-    <main className="identity-layout verification-layout" aria-labelledby="verify-email-title">
+    <main className="identity-layout identity-single-column" aria-labelledby="verify-email-title">
       <Link href="/" className="identity-brand">
         V-Inveztor
       </Link>
@@ -16,7 +17,10 @@ export default function VerifyEmail() {
         <VerifyEmailForm />
         <details className="verification-resend">
           <summary>Request a new verification email</summary>
-          <ResendVerificationForm />
+          <EmailRequestForm
+            requestAction={resendVerification}
+            submitLabel="Request verification email"
+          />
         </details>
       </section>
     </main>
