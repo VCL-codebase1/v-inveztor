@@ -21,3 +21,15 @@ export async function getProfile(token: string) {
     return { status: 503 };
   }
 }
+
+export async function listMySessions(token: string, cursor?: string) {
+  try {
+    const { data, response } = await identityClient().GET('/users/me/sessions', {
+      headers: bearer(token),
+      params: { query: { cursor } },
+    });
+    return { result: data?.success ? data.data : undefined, status: response.status };
+  } catch {
+    return { status: 503 };
+  }
+}

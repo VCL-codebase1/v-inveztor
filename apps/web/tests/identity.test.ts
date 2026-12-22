@@ -19,6 +19,7 @@ import {
   signUp,
   verifyEmail,
 } from '../src/features/identity/actions';
+import { listMySessions } from '../src/lib/identity';
 
 const user = {
   id: '10000000-0000-4000-8000-000000000001',
@@ -530,3 +531,49 @@ describe.each([
     expect(fetch).toHaveBeenCalledOnce();
   });
 });
+
+test.each([undefined, 'opaque+cursor/value='])(
+  'lists the caller’s sessions with cursor %s',
+  async (cursor) => {
+    const page = {
+      sessions: [
+        {
+          id: user.id,
+          current: true,
+          createdAt: '2026-12-01T10:00:00Z',
+          lastSeenAt: '2026-12-01T10:00:00Z',
+        },
+      ],
+      page: { hasMore: true, nextCursor: 'next' },
+    };
+    const fetch = vi.fn(async (request: Request) => {
+      const url = new URL(request.url);
+      expect(request.method).toBe('GET');
+      expect(url.pathname).toBe('/api/v1/users/me/sessions');
+      expect([...url.searchParams]).toEqual(cursor ? [['cursor', cursor]] : []);
+      expect(request.headers.get('authorization')).toBe('Bearer test-access');
+      expect(await request.text()).toBe('');
+      return success(page);
+    });
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(listMySessions('test-access', cursor)).resolves.toEqual({
+      result: page,
+      status: 200,
+    });
+    expect(fetch).toHaveBeenCalledOnce();
+  },
+);
+
+test.each([400, 401, 403, 429, 500])(
+  'preserves session list HTTP %i for safe screen feedback',
+  async (status) => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () =>
+        Response.json({ error: { message: 'private backend detail' } }, { status }),
+      ),
+    );
+    await expect(listMySessions('test-access')).resolves.toEqual({ result: undefined, status });
+  },
+);
