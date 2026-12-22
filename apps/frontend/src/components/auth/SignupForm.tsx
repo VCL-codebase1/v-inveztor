@@ -14,18 +14,20 @@ import { Button } from "@/components/ui/Button";
 import { Field, FieldError, Input, Select } from "@/components/ui/Field";
 import { AUTH_COPY } from "@/lib/auth-copy";
 import { cn } from "@/lib/cn";
+import { ApiError } from "@/lib/api/client";
+import { authService } from "@/lib/api/services/auth";
 
 type Mode = "signup" | "signin";
-type SignInView = "credentials" | "otp";
 type ResetView = "request" | "confirm";
 type IdType = "bvn" | "nin";
 type Errors = Partial<Record<string, string>>;
 
 const OTP_LENGTH = 6;
 
+/** Contract: password minLength 12 (RegisterRequest / PasswordResetConfirmRequest). */
 function isStrongPassword(value: string) {
   return (
-    value.length >= 10 &&
+    value.length >= 12 &&
     /[A-Z]/.test(value) &&
     /[a-z]/.test(value) &&
     /\d/.test(value)
@@ -38,6 +40,44 @@ function isEmail(value: string) {
 
 function isPhone(value: string) {
   return value.replace(/\D/g, "").length >= 10;
+}
+
+/** Contract: phoneNumber is E.164. Local Nigerian numbers (0803...) default to +234. */
+function toE164(value: string) {
+  const trimmed = value.trim();
+  if (trimmed.startsWith("+")) return `+${trimmed.replace(/\D/g, "")}`;
+  const digits = trimmed.replace(/\D/g, "");
+  if (digits.startsWith("234")) return `+${digits}`;
+  return `+234${digits.replace(/^0/, "")}`;
+}
+
+/** Contract `details[].field` -> form field key. */
+const FIELD_MAP: Record<string, string> = {
+  phoneNumber: "phone",
+  token: "otp",
+  newPassword: "newPassword",
+  identifier: "email",
+};
+
+function describeError(error: unknown) {
+  if (error instanceof ApiError) {
+    const fields: Errors = {};
+    for (const [field, message] of Object.entries(error.fieldErrors)) {
+      fields[FIELD_MAP[field] ?? field] = message;
+    }
+    const form =
+      error.status === 409
+        ? "An account with these details already exists. Try signing in."
+        : error.status === 429
+          ? "Too many attempts. Please wait a moment and try again."
+          : error.isRetryable
+            ? error.message
+            : Object.keys(fields).length
+              ? undefined
+              : error.message;
+    return { ...fields, form } as Errors;
+  }
+  return { form: "Something went wrong. Please try again." } as Errors;
 }
 
 const authLink =
@@ -93,10 +133,11 @@ function OtpBoxes({
 export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   const router = useRouter();
   const [mode] = useState<Mode>(initialMode);
-  const [signInView, setSignInView] = useState<SignInView>("credentials");
   const [resetView, setResetView] = useState<ResetView | null>(null);
   const [step, setStep] = useState(1);
   const [errors, setErrors] = useState<Errors>({});
+  const [submitting, setSubmitting] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const [idType, setIdType] = useState<IdType>("bvn");
   const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
@@ -131,7 +172,6 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
 
   function goToSignIn() {
     setResetView(null);
-    setSignInView("credentials");
     setErrors({});
     resetOtp();
     if (mode !== "signin") router.push("/login");
@@ -149,7 +189,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
     }
     if (!isStrongPassword(form.password)) {
       next.password =
-        "Use at least 10 characters, with upper case, lower case and a number.";
+        "Use at least 12 characters, with upper case, lower case and a number.";
     }
     if (form.confirm !== form.password) next.confirm = "Passwords do not match.";
     if (!form.terms) {
@@ -185,17 +225,40 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
     return Object.keys(next).length === 0;
   }
 
-  function onSubmit(event: FormEvent<HTMLFormElement>) {
+  async function run(action: () => Promise<void>) {
+    setSubmitting(true);
+    setNotice(null);
+    try {
+      await action();
+    } catch (error) {
+      setErrors(describeError(error));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function resendCode() {
+    if (!isEmail(form.email)) return;
+    await run(async () => {
+      await authService.resendVerification(form.email.trim());
+      setNotice("We sent you a new code.");
+    });
+  }
+
+  async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting) return;
 
     if (resetView === "request") {
       const next: Errors = {};
       if (!isEmail(form.email)) next.email = "Enter a valid email.";
       setErrors(next);
-      if (Object.keys(next).length === 0) {
+      if (Object.keys(next).length) return;
+      await run(async () => {
+        await authService.requestPasswordReset(form.email.trim());
         resetOtp();
         setResetView("confirm");
-      }
+      });
       return;
     }
 
@@ -205,14 +268,18 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
       if (!form.newPassword) next.newPassword = "Enter your new password.";
       else if (!isStrongPassword(form.newPassword)) {
         next.newPassword =
-          "Use at least 10 characters, with upper case, lower case and a number.";
+          "Use at least 12 characters, with upper case, lower case and a number.";
       }
       setErrors(next);
-      if (Object.keys(next).length === 0) goToSignIn();
+      if (Object.keys(next).length) return;
+      await run(async () => {
+        await authService.resetPassword(otpValue, form.newPassword);
+        goToSignIn();
+      });
       return;
     }
 
-    if (mode === "signin" && signInView === "credentials") {
+    if (mode === "signin") {
       const next: Errors = {};
       if (!isEmail(identifier) && !isPhone(identifier)) {
         next.email = "Enter a valid email or phone number.";
@@ -222,29 +289,51 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
         next.terms = "Agree to the Terms of Service and Privacy Policy.";
       }
       setErrors(next);
-      if (Object.keys(next).length === 0) {
+      if (Object.keys(next).length) return;
+      // The contract has no sign-in OTP/MFA step: login returns the session directly.
+      await run(async () => {
+        await authService.login(
+          isEmail(identifier) ? identifier : toE164(identifier),
+          form.password,
+        );
+        router.push("/products");
+      });
+      return;
+    }
+
+    if (step === 1) {
+      if (!validateStepOne()) return;
+      await run(async () => {
+        await authService.register({
+          email: form.email.trim(),
+          password: form.password,
+          firstName: form.firstName.trim(),
+          lastName: form.lastName.trim(),
+          ...(form.phone.trim() ? { phoneNumber: toE164(form.phone) } : {}),
+        });
         resetOtp();
-        setSignInView("otp");
-      }
+        setErrors({});
+        setStep(2);
+      });
       return;
     }
 
-    if (mode === "signin" && signInView === "otp") {
+    if (step === 2) {
       if (!validateOtp()) return;
-      router.push("/products");
+      await run(async () => {
+        await authService.verifyEmail(otpValue);
+        setErrors({});
+        setStep(3);
+      });
       return;
     }
 
-    if (step === 1 && !validateStepOne()) return;
-    if (step === 2 && !validateOtp()) return;
     if (step === 3) {
       if (!validateIdentity()) return;
+      // TODO(contract): BVN/NIN capture has no endpoint. Identity verification is
+      // submitVerification with uploaded documentIds; blocked on a product decision.
       router.push("/login");
-      return;
     }
-
-    setErrors({});
-    setStep((value) => value + 1);
   }
 
   function handleOtpChange(index: number, value: string) {
@@ -294,13 +383,6 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   let subtitle = mode === "signin" ? AUTH_COPY.signInSubtitle : signupSub;
   let cta: string = mode === "signin" ? AUTH_COPY.signInCta : step === 1 ? "Create account" : step === 2 ? "Verify email" : "Verify identity";
   let ctaDisabled = false;
-
-  if (mode === "signin" && signInView === "otp" && !resetView) {
-    title = AUTH_COPY.securityTitle;
-    subtitle = `${AUTH_COPY.securitySubtitle} ${identifier || "your email"}`;
-    cta = AUTH_COPY.verifySignIn;
-    ctaDisabled = !otpComplete;
-  }
 
   if (resetView === "request") {
     title = AUTH_COPY.resetTitle;
@@ -446,7 +528,12 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
             {errors.otp ? <FieldError>{errors.otp}</FieldError> : null}
             <p className="text-sm text-white/82">
               Didn&apos;t get it?{" "}
-              <button type="button" className={authLink}>
+              <button
+                type="button"
+                className={authLink}
+                disabled={submitting}
+                onClick={resendCode}
+              >
                 Resend code
               </button>
             </p>
@@ -528,7 +615,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           </>
         ) : null}
 
-        {mode === "signin" && signInView === "credentials" && !resetView ? (
+        {mode === "signin" && !resetView ? (
           <>
             <Field label={AUTH_COPY.identifierLabel} error={errors.email}>
               <Input
@@ -583,19 +670,6 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           </>
         ) : null}
 
-        {mode === "signin" && signInView === "otp" && !resetView ? (
-          <>
-            <OtpBoxes
-              otp={otp}
-              otpRefs={otpRefs}
-              onChange={handleOtpChange}
-              onKeyDown={handleOtpKeyDown}
-              onPaste={handleOtpPaste}
-            />
-            {errors.otp ? <FieldError>{errors.otp}</FieldError> : null}
-          </>
-        ) : null}
-
         {resetView === "request" ? (
           <Field label={AUTH_COPY.emailLabel} error={errors.email}>
             <Input
@@ -630,13 +704,24 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           </>
         ) : null}
 
+        {errors.form ? (
+          <p role="alert" className="text-sm text-[#ffb4b4]">
+            {errors.form}
+          </p>
+        ) : null}
+        {notice ? (
+          <p role="status" className="text-sm text-white/82">
+            {notice}
+          </p>
+        ) : null}
+
         <Button
           type="submit"
           variant="accent"
           size="lg"
           rounded="cta"
           block
-          disabled={ctaDisabled}
+          disabled={ctaDisabled || submitting}
         >
           {cta}
         </Button>
@@ -651,7 +736,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
         </p>
       ) : null}
 
-      {mode === "signin" && signInView === "credentials" && !resetView ? (
+      {mode === "signin" && !resetView ? (
         <p className="mt-4 text-center text-sm text-white/84">
           {AUTH_COPY.noAccount}{" "}
           <Link href="/signup" className={authLink}>
