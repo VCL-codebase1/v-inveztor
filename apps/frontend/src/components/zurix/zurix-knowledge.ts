@@ -131,7 +131,7 @@ const FINANCIER_CORPORATE_ONBOARDING: ZurixContext = {
 };
 
 const MARKETPLACE_DASHBOARD: ZurixContext = {
-  label: "the V-Inveztor dashboard",
+  label: "the V-Inveztor products page",
   suggestions: [
     "What is IDF?",
     "How do I get started?",
@@ -146,7 +146,7 @@ const MARKETPLACE_DASHBOARD: ZurixContext = {
     {
       match: /\b(start|started|begin|onboard)/i,
       answer:
-        "Pick a product on your dashboard, choose how you want to use it (vendor or financier), and complete the onboarding steps. You can save and continue later at any time.",
+        "Pick a product on the Products page, choose how you want to use it (vendor or financier), and complete the onboarding steps. You can save and continue later at any time.",
     },
   ],
 };

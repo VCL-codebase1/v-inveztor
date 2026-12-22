@@ -1,5 +1,6 @@
 import type {
   InvoiceItem,
+  PlatformCompany,
   PortfolioSnapshot,
   PrincipalItem,
   VerificationChecksState,
@@ -128,6 +129,46 @@ export const PRINCIPAL_DIRECTORY: PrincipalItem[] = [
     status: "approved",
     addedAt: "2026-06-12",
   },
+];
+
+/** Principals in the middle of onboarding (shown on the active vendor's list). */
+export const PRINCIPALS_IN_PROGRESS: PrincipalItem[] = [
+  {
+    id: "prn-greenfield-review",
+    name: "Greenfield Brewers Plc",
+    rcNumber: "RC 1730218",
+    email: "ap@greenfieldbrewers.ng",
+    sector: "Manufacturing",
+    tradesCount: 0,
+    status: "under_review",
+    relationship: "KYC submitted · compliance reviewing",
+    addedAt: "2026-12-12",
+  },
+  {
+    id: "prn-greenfield-invited",
+    name: "Greenfield Brewers Plc",
+    rcNumber: "RC 1730218",
+    email: "procurement@apexoil.com",
+    sector: "Manufacturing",
+    tradesCount: 0,
+    status: "invited",
+    addedAt: "2026-12-21",
+  },
+];
+
+/**
+ * Companies the "check platform" lookup can find. Approved ones can be linked
+ * straight away; the rest are known to compliance but not eligible.
+ */
+export const PLATFORM_COMPANIES: PlatformCompany[] = [
+  ...PRINCIPAL_DIRECTORY.map((p) => ({
+    name: p.name,
+    rcNumber: p.rcNumber ?? "",
+    sector: p.sector ?? "",
+    approved: true,
+  })),
+  { name: "Apex Oil & Gas Ltd", rcNumber: "RC 100006", sector: "Energy", approved: true },
+  { name: "Northern Mills Ltd", rcNumber: "RC 100004", sector: "Food processing", approved: false },
 ];
 
 function inv(

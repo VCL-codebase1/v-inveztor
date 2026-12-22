@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "@/lib/portal/toast";
+import { UNLOCK_ALL_NAV_FOR_UI_REVIEW } from "@/lib/vendor-portal/nav";
 import { useVendorPortal, vendorPortalActions } from "@/lib/vendor-portal/store";
 import { AddPrincipalModal } from "./AddPrincipalModal";
 import { PrincipalsEmptyState } from "./PrincipalsEmptyState";
@@ -36,7 +37,7 @@ export function VendorPrincipalsView() {
   const approvedCount = principals.filter((p) => p.status === "approved").length;
 
   const handleAdd = () => {
-    if (!isVerified) {
+    if (!isVerified && !UNLOCK_ALL_NAV_FOR_UI_REVIEW) {
       toast.info("Your account review must be approved by compliance before adding principals.");
       return;
     }
@@ -48,14 +49,14 @@ export function VendorPrincipalsView() {
       <PrincipalsHeroBanner totalCount={principals.length} approvedCount={approvedCount} />
 
       {principals.length === 0 ? (
-        <PrincipalsEmptyState onAddPrincipal={handleAdd} isVerified={isVerified} />
+        <PrincipalsEmptyState onAddPrincipal={handleAdd} isVerified={isVerified || UNLOCK_ALL_NAV_FOR_UI_REVIEW} />
       ) : (
         <PrincipalsListTable
           principals={enriched}
           onAddPrincipalClick={handleAdd}
           onResendInvite={(item) => {
             vendorPortalActions.resendPrincipalInvite(item.id);
-            toast.success(`Invite resent${item.email ? ` to ${item.email}` : ""}`);
+            toast.success("Invite sent successfully");
           }}
         />
       )}

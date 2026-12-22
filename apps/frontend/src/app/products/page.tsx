@@ -13,7 +13,7 @@ import { cn } from "@/lib/cn";
 import { loadDraft } from "@/lib/idf-vendor-onboarding";
 
 const productCardClass =
-  "relative flex min-h-[9.25rem] cursor-pointer flex-col justify-between overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.34)] bg-[rgba(10,30,62,0.78)] px-4 py-4 text-left text-inherit no-underline transition hover:-translate-y-0.5 hover:border-[rgba(0,190,155,0.65)] hover:bg-[rgba(14,41,82,0.92)] sm:min-h-[9.75rem] sm:px-5 sm:py-[1.15rem]";
+  "relative flex h-full min-h-[10rem] w-full min-w-0 cursor-pointer flex-col justify-between gap-4 overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.34)] bg-[rgba(10,30,62,0.78)] p-4 text-left text-inherit no-underline transition hover:-translate-y-0.5 hover:border-[rgba(0,190,155,0.65)] hover:bg-[rgba(14,41,82,0.92)] sm:p-5";
 
 const IDF_ROLES = [
   {
@@ -69,8 +69,8 @@ export default function DashboardHomePage() {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <div className="shrink-0">
+    <div className="flex flex-col">
+      <div>
         <div className="mb-4 sm:mb-6">
           <h1 className="text-[clamp(1.7rem,7vw,2.85rem)] leading-[1.1] font-medium tracking-[-0.04em] text-white">
             Hello Victor
@@ -81,7 +81,10 @@ export default function DashboardHomePage() {
           </p>
         </div>
 
-        <DashCard className="mb-4 flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-start sm:mb-6">
+        <DashCard
+          glow
+          className="mb-5 flex items-center justify-between gap-3 sm:mb-7 sm:gap-4"
+        >
           <div>
             <h2 className="text-[1.15rem] font-semibold text-white">Identity verified</h2>
             <p className="mt-1 text-[0.825rem] text-[#c5d0d8]/85">
@@ -92,11 +95,8 @@ export default function DashboardHomePage() {
         </DashCard>
       </div>
 
-      <section
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-8"
-        aria-label="Financing products"
-      >
-        <div className="grid grid-cols-4 gap-3 sm:gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
+      <section aria-label="Financing products">
+        <div className="grid grid-cols-1 gap-3 min-[34rem]:grid-cols-2 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           {DASHBOARD_PRODUCTS.map((product) => (
             <button
               key={product.id}
@@ -105,7 +105,7 @@ export default function DashboardHomePage() {
               onClick={() => handleProductClick(product)}
             >
               <div>
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-2">
                   <div className="inline-flex h-[1.85rem] items-center justify-center rounded-[0.45rem] bg-white px-2.5 py-1.5">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img

@@ -1,5 +1,12 @@
 export const VENDOR_BASE = "/vendors";
 
+/**
+ * TEMPORARY (UI review): keeps every sidebar page reachable before compliance
+ * approval so the screens can be reviewed. Items marked `lockedUntilVerified`
+ * are only locked for unverified vendors once this is switched back to `false`.
+ */
+export const UNLOCK_ALL_NAV_FOR_UI_REVIEW = true;
+
 export interface VendorNavItem {
   href: string;
   label: string;

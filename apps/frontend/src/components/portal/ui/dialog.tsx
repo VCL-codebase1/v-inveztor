@@ -29,7 +29,7 @@ export function DialogField({
   htmlFor,
   children,
 }: {
-  label: string;
+  label: ReactNode;
   htmlFor?: string;
   children: ReactNode;
 }) {
@@ -56,8 +56,9 @@ export function DialogTextField({
   inputMode,
   maxLength,
   inputClassName,
+  readOnly,
 }: {
-  label: string;
+  label: ReactNode;
   value: string;
   onChange: (v: string) => void;
   placeholder: string;
@@ -66,6 +67,7 @@ export function DialogTextField({
   inputMode?: "text" | "numeric" | "tel" | "email";
   maxLength?: number;
   inputClassName?: string;
+  readOnly?: boolean;
 }) {
   const id = useId();
   return (
@@ -77,6 +79,7 @@ export function DialogTextField({
         autoFocus={autoFocus}
         inputMode={inputMode}
         maxLength={maxLength}
+        readOnly={readOnly}
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
         className={cn(DIALOG_INPUT, inputClassName)}

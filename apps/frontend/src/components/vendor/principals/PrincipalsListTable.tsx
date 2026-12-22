@@ -64,8 +64,8 @@ export function PrincipalsListTable({
       {/* Sub-header row with description + Add Principal button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-[#64748B] dark:text-slate-400">
-          Add a principal to invite them for verification, then raise invoices
-          against them.
+          Blue-chip buyers you can raise invoices against, each approved by
+          compliance.
         </p>
 
         <button
@@ -109,7 +109,6 @@ export function PrincipalsListTable({
                 const isInvited = item.status === "invited";
                 const isActionReq = item.status === "action_required";
                 const isRejected = item.status === "rejected";
-                const hasRaisedInvoices = (item.invoicesCount ?? 0) > 0;
                 const relationshipText = resolveRelationshipText(item);
 
                 return (
@@ -152,8 +151,8 @@ export function PrincipalsListTable({
                           <span>Rejected</span>
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#F1D6C1] text-[#B06000]">
-                          <span className="w-1.5 h-1.5 rounded-full bg-[#B06000]" />
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#E3EAF6] dark:bg-[#0D2242]/50 text-[#0D2242] dark:text-[#4DB69D]">
+                          <span className="w-1.5 h-1.5 rounded-full bg-[#0D2242]" />
                           <span>Under review</span>
                         </span>
                       )}
@@ -169,24 +168,18 @@ export function PrincipalsListTable({
                     {/* Action Button */}
                     <td className="py-3.5 px-5 text-right whitespace-nowrap">
                       {isApproved ? (
-                        hasRaisedInvoices ? (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              const targetId = item.principalId || item.id;
-                              router.push(
-                                `/vendors/invoices?principal=${encodeURIComponent(item.name)}${targetId ? `&principalId=${encodeURIComponent(targetId)}` : ""}`,
-                              );
-                            }}
-                            className="px-4 py-2 rounded-xl bg-portal-navy text-white text-xs font-bold shadow-btn-glow cursor-pointer transition-all active:scale-[0.98]"
-                          >
-                            View invoices
-                          </button>
-                        ) : (
-                          <span className="inline-block px-4 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-[#64748B] dark:text-slate-400 text-xs font-semibold">
-                            No invoices raised yet
-                          </span>
-                        )
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const targetId = item.principalId || item.id;
+                            router.push(
+                              `/vendors/invoices?principal=${encodeURIComponent(item.name)}${targetId ? `&principalId=${encodeURIComponent(targetId)}` : ""}`,
+                            );
+                          }}
+                          className="px-4 py-2 rounded-xl bg-portal-navy text-white text-xs font-bold shadow-btn-glow cursor-pointer transition-all active:scale-[0.98]"
+                        >
+                          View invoices
+                        </button>
                       ) : isInvited ? (
                         (item.remindersSentCount ?? 0) >= 2 ? (
                           <span
@@ -215,7 +208,13 @@ export function PrincipalsListTable({
                           Update documents
                         </button>
                       ) : (
-                        <span className="inline-block px-4 py-2 rounded-xl bg-[#F1D6C1] text-[#B06000] text-xs font-bold">
+                        <span
+                          className={
+                            isRejected
+                              ? "inline-block px-4 py-2 rounded-xl bg-red-100 text-red-600 text-xs font-bold"
+                              : "inline-block px-4 py-2 rounded-xl bg-[#E3EAF6] text-[#0D2242] text-xs font-bold shadow-[0_0_16px_rgba(120,190,255,0.35)]"
+                          }
+                        >
                           {isRejected ? "Declined" : "Under review"}
                         </span>
                       )}

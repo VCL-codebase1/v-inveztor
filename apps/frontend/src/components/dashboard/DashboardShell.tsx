@@ -13,6 +13,9 @@ type NavItem = {
   icon: ReactNode;
 };
 
+/** Shared by the header and the page body so their edges always line up. */
+const PAGE_PADDING = "mx-auto w-full px-[clamp(1rem,3vw,2.5rem)]";
+
 const NAV_ICON = "size-[1.1rem] shrink-0 opacity-90";
 
 const NAV_ITEMS: NavItem[] = [
@@ -96,6 +99,8 @@ export function DashboardShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const isHome = pathname === "/products";
+  // Product grid gets room to breathe; forms stay at a readable width.
+  const pageWidth = cn(PAGE_PADDING, isHome ? "max-w-[80rem]" : "max-w-[66rem]");
 
   return (
     <div className="relative h-dvh overflow-hidden bg-[#071933] text-white">
@@ -167,7 +172,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
         </div>
       </aside>
 
-      <div className="relative isolate flex h-dvh min-w-0 flex-col lg:ml-[16.25rem]">
+      <div className="relative isolate h-dvh min-w-0 lg:ml-[16.25rem]">
         {isHome ? (
           <div
             className="pointer-events-none absolute right-0 bottom-0 left-0 z-0 flex justify-center overflow-hidden"
@@ -178,44 +183,45 @@ export function DashboardShell({ children }: { children: ReactNode }) {
           </div>
         ) : null}
 
-        <header className="relative z-2 flex shrink-0 items-center justify-between gap-3 px-[clamp(0.9rem,3.5vw,3rem)] pt-[max(1rem,env(safe-area-inset-top))] pb-3 sm:gap-4 sm:pt-6 sm:pb-4">
-          <button
-            type="button"
-            className="hidden size-11 items-center justify-center rounded-[0.6rem] border border-white/20 bg-white/5 text-white max-lg:inline-flex"
-            aria-label="Toggle navigation"
-            onClick={() => setSidebarOpen((v) => !v)}
-          >
-            ☰
-          </button>
+        {/* One scroll container for header + page so both share the same
+            horizontal padding / max width at every screen size. */}
+        <div className="relative z-2 flex h-full flex-col overflow-y-auto overscroll-contain">
+          <header className="sticky top-0 z-10 shrink-0 bg-[#071933]/80 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3 backdrop-blur-md sm:pt-5 sm:pb-4">
+            <div className={cn(pageWidth, "flex items-center justify-between gap-3 sm:gap-4")}>
+              <button
+                type="button"
+                className="hidden size-11 shrink-0 items-center justify-center rounded-[0.6rem] border border-white/20 bg-white/5 text-white max-lg:inline-flex"
+                aria-label="Toggle navigation"
+                onClick={() => setSidebarOpen((v) => !v)}
+              >
+                ☰
+              </button>
 
-          <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
-            <span className="max-w-[9.5rem] truncate text-[0.9rem] font-medium text-white/92 max-sm:hidden">
-              Victor Simon Murana
-            </span>
-            <div
-              className="grid size-[2.15rem] shrink-0 place-items-center rounded-full bg-brand text-[0.85rem] font-bold text-[#04131a] sm:size-[2.35rem] sm:text-[0.9rem]"
-              aria-hidden="true"
-            >
-              V
+              <div className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+                <span className="max-w-[9.5rem] truncate text-[0.9rem] font-medium text-white/92 max-sm:hidden sm:max-w-[14rem]">
+                  Victor Simon Murana
+                </span>
+                <div
+                  className="grid size-[2.15rem] shrink-0 place-items-center rounded-full bg-brand text-[0.85rem] font-bold text-[#04131a] sm:size-[2.35rem] sm:text-[0.9rem]"
+                  aria-hidden="true"
+                >
+                  V
+                </div>
+                <button
+                  type="button"
+                  className="min-h-11 cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-2 text-[0.85rem] font-medium text-white hover:text-brand sm:px-2 sm:text-[0.9rem]"
+                  onClick={() => router.push("/login")}
+                >
+                  Sign out
+                </button>
+              </div>
             </div>
-            <button
-              type="button"
-              className="min-h-11 cursor-pointer rounded-md border-0 bg-transparent px-1.5 py-2 text-[0.85rem] font-medium text-white hover:text-brand sm:px-2 sm:text-[0.9rem]"
-              onClick={() => router.push("/login")}
-            >
-              Sign out
-            </button>
-          </div>
-        </header>
+          </header>
 
-        <main
-          className={cn(
-            "relative z-2 mx-auto flex min-h-0 w-full max-w-[66rem] flex-1 flex-col px-[clamp(0.9rem,3.5vw,3rem)]",
-            isHome ? "overflow-hidden pb-3" : "overflow-y-auto pb-16",
-          )}
-        >
-          {children}
-        </main>
+          <main className={cn(pageWidth, "flex flex-1 flex-col pt-2 pb-28 sm:pt-4 sm:pb-32")}>
+            {children}
+          </main>
+        </div>
       </div>
     </div>
   );

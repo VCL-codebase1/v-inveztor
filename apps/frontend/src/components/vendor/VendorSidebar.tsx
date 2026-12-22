@@ -25,6 +25,7 @@ import { cn } from "@/lib/cn";
 import { toast } from "@/lib/portal/toast";
 import {
   isNavActive,
+  UNLOCK_ALL_NAV_FOR_UI_REVIEW,
   VENDOR_NAV,
   type LockedFeatureKey,
   type VendorNavItem,
@@ -64,6 +65,7 @@ export function VendorSidebar({
   const pathname = usePathname() ?? "";
   const router = useRouter();
   const { openLocked } = useVendorUi();
+  const navUnlocked = isVerified || UNLOCK_ALL_NAV_FOR_UI_REVIEW;
 
   const handleLogout = () => {
     toast.success("Logged out successfully");
@@ -100,14 +102,14 @@ export function VendorSidebar({
               <p
                 className={cn(
                   "pt-[11px] pb-[3px] pl-3 text-[11px] leading-4 font-medium tracking-[0.05em] uppercase",
-                  isVerified ? "text-white/60" : "text-white/[0.11]",
+                  navUnlocked ? "text-white/60" : "text-white/[0.11]",
                 )}
               >
                 {group.label}
               </p>
             )}
             {group.items.map((item) => {
-              const locked = Boolean(item.lockedUntilVerified) && !isVerified;
+              const locked = Boolean(item.lockedUntilVerified) && !navUnlocked;
               return (
                 <PortalSidebarNavItem
                   key={item.href}

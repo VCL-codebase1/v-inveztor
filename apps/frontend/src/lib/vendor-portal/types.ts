@@ -102,6 +102,23 @@ export type PrincipalStatus =
   | "rejected"
   | "in_review";
 
+/** A person at the principal's company who we email an invite to. */
+export interface PrincipalContact {
+  role: string;
+  name: string;
+  email: string;
+  phone?: string;
+}
+
+/** A company already on the platform, as returned by the "check platform" lookup. */
+export interface PlatformCompany {
+  name: string;
+  rcNumber: string;
+  sector: string;
+  /** Approved companies can be linked as principals; others cannot. */
+  approved: boolean;
+}
+
 export interface PrincipalItem {
   id: string;
   principalId?: string;
@@ -111,6 +128,7 @@ export interface PrincipalItem {
   email?: string;
   sector?: string;
   usualPaymentTerms?: string;
+  contacts?: PrincipalContact[];
   tradesCount?: number;
   invoicesCount?: number;
   status: PrincipalStatus;

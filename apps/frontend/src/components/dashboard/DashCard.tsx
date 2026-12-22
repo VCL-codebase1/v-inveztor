@@ -17,27 +17,44 @@ function splitCardClasses(className?: string) {
   };
 }
 
+/**
+ * Thick slanted accent line (3.83px, #4DB69D fading to transparent by 40% of
+ * its length). It starts on the card's top edge, right of centre, and leans
+ * down-left across the card; the card's `overflow-hidden` trims the rest.
+ */
+function SlantedBeam() {
+  return (
+    <span
+      aria-hidden="true"
+      className="pointer-events-none absolute top-0 left-[62%] z-0 h-[150%] w-[3.83px] origin-top rotate-[24deg] bg-[linear-gradient(180deg,#4DB69D_0%,rgba(77,182,157,0)_40%)]"
+    />
+  );
+}
+
 export function DashCard({
   children,
   className,
   beam = true,
+  glow = false,
   ...props
 }: HTMLAttributes<HTMLDivElement> & {
   children: ReactNode;
   beam?: boolean;
+  /** Soft blue halo under the card (used by the first card below the greeting). */
+  glow?: boolean;
 }) {
   const { outer, inner } = splitCardClasses(className);
 
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.38)] bg-[linear-gradient(180deg,rgba(13,38,74,0.86)_0%,rgba(9,27,56,0.92)_100%)] px-[1.4rem] py-5 backdrop-blur-[12px]",
-        beam &&
-          "before:pointer-events-none before:absolute before:inset-[-40%_25%_-40%_15%] before:bg-[linear-gradient(125deg,transparent_44%,rgba(0,190,155,0.38)_49.5%,rgba(77,182,157,0.14)_51%,transparent_56%)] before:content-['']",
+        "relative overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.38)] bg-[linear-gradient(180deg,rgba(13,38,74,0.86)_0%,rgba(9,27,56,0.92)_100%)] px-4 py-4 backdrop-blur-[12px] sm:px-[1.4rem] sm:py-5",
+        glow && "shadow-[0px_3px_24px_0px_#05ACFA6B]",
         outer,
       )}
       {...props}
     >
+      {beam ? <SlantedBeam /> : null}
       <div className={cn("relative z-1", inner)}>{children}</div>
     </div>
   );

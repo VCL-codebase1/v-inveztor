@@ -8,6 +8,7 @@ import {
   CHECKS_VERIFIED,
   DEFAULT_VENDOR_NAME,
   PRINCIPAL_DIRECTORY,
+  PRINCIPALS_IN_PROGRESS,
   SEED_INVOICES,
   SEED_PORTFOLIO,
   SEED_PORTFOLIO_OVERDUE,
@@ -76,7 +77,7 @@ function stateForStage(stage: PreviewStage): VendorPortalState {
         checks: CHECKS_VERIFIED,
         onboarding: ONBOARDING_ACTIVE,
         invoices: SEED_INVOICES,
-        principals: PRINCIPAL_DIRECTORY,
+        principals: [...PRINCIPAL_DIRECTORY, ...PRINCIPALS_IN_PROGRESS],
         portfolio: stage === "active" ? SEED_PORTFOLIO : SEED_PORTFOLIO_OVERDUE,
       };
   }

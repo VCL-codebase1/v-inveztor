@@ -164,7 +164,7 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
           aria-label="Open ZurixAI assistant"
           aria-haspopup="dialog"
           className={cn(
-            "fixed right-4 bottom-4 z-[55] grid size-[60px] cursor-pointer place-items-center rounded-full bg-[#0D2242] shadow-[0_10px_28px_rgba(13,34,66,0.38),0_0_0_1px_rgba(255,255,255,0.55)] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4DB69D] active:scale-95",
+            "fixed right-4 bottom-4 z-[55] grid size-[60px] cursor-pointer place-items-center rounded-full bg-[#0D2242] shadow-[0px_1.65px_11.8px_0px_#00000040] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4DB69D] active:scale-95",
             portal ? "sm:right-[68px] sm:bottom-[43px] sm:size-[84px]" : "sm:right-10 sm:bottom-10 sm:size-[76px]",
           )}
         >
@@ -173,7 +173,7 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
             alt=""
             width={67}
             height={59}
-            className={cn("h-auto w-[34px]", portal ? "sm:w-[64px]" : "sm:w-[44px]")}
+            className={cn("h-auto w-[46px]", portal ? "sm:w-[72px]" : "sm:w-[64px]")}
             priority
           />
         </button>
