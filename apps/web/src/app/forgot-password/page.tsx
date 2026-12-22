@@ -21,6 +21,9 @@ export default function ForgotPassword() {
           submitLabel="Request password reset"
         />
         <p>
+          Already have a reset token? <Link href="/reset-password">Set a new password</Link>
+        </p>
+        <p>
           <Link href="/sign-in">Back to sign in</Link>
         </p>
       </section>
