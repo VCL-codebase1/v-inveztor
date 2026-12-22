@@ -1,6 +1,7 @@
 'use server';
 
 import type { components } from '@v-inveztor/contracts';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { bearer, getProfile, identityClient } from '../../lib/identity';
@@ -74,4 +75,74 @@ export async function createOrganization(form: FormData): Promise<Feedback> {
   }
   if (responseStatus === 429) return { error: throttled };
   return { error: unconfirmed };
+}
+
+const organizationUpdate = z.object({
+  legalName: textField.min(2).max(200).optional(),
+  tradingName: textField.transform((value) => value || null).optional(),
+  registrationNumber: textField.transform((value) => value || null).optional(),
+}) satisfies z.ZodType<components['schemas']['UpdateOrganizationRequest']>;
+
+export async function updateOrganization(
+  organizationId: string,
+  profileId: string,
+  form: FormData,
+): Promise<{ error?: string; saved?: boolean }> {
+  const { access } = await readSession();
+  if (!access) redirect('/sign-in?expired=1');
+  if (!z.uuid().safeParse(organizationId).success) return { error: 'Organization unavailable.' };
+
+  const input = organizationUpdate.safeParse({
+    legalName: form.get('legalName') ?? undefined,
+    tradingName: form.get('tradingName') ?? undefined,
+    registrationNumber: form.get('registrationNumber') ?? undefined,
+  });
+  if (!input.success) return { error: 'Check your organization details and try again.' };
+  const { legalName, tradingName, registrationNumber } = input.data;
+  const patch: components['schemas']['UpdateOrganizationRequest'] = {
+    ...(legalName === undefined ? {} : { legalName }),
+    ...(tradingName === undefined ? {} : { tradingName }),
+    ...(registrationNumber === undefined ? {} : { registrationNumber }),
+  };
+  if (Object.keys(patch).length === 0) return { error: 'Change at least one field before saving.' };
+
+  const { profile, status } = await getProfile(access);
+  if (status === 401) redirect('/sign-in?expired=1');
+  if (status === 403) return { error: 'You do not have permission to edit this organization.' };
+  if (status === 429) return { error: throttled };
+  if (!profile) return { error: 'Could not load your account. Try again.' };
+  if (profile.id !== profileId) {
+    return { error: 'The signed-in account has changed. Reload the page and try again.' };
+  }
+
+  const unknownOutcome =
+    'We could not confirm the update. Check organization details before trying again.';
+  let responseStatus: number;
+  try {
+    const { data, response } = await identityClient().PATCH('/organizations/{organizationId}', {
+      headers: bearer(access),
+      params: { path: { organizationId } },
+      body: patch,
+    });
+    responseStatus = response.status;
+    if (responseStatus === 200 && data?.success) {
+      revalidatePath('/organizations');
+      revalidatePath(`/organizations/${organizationId}`);
+      return { saved: true };
+    }
+  } catch {
+    return { error: unknownOutcome };
+  }
+
+  if (responseStatus === 401) redirect('/sign-in?expired=1');
+  if (responseStatus === 403)
+    return { error: 'Only owners and admins can edit this organization.' };
+  if (responseStatus === 404) return { error: 'Organization unavailable.' };
+  if (responseStatus === 409)
+    return { error: 'You already belong to another organization with this legal name.' };
+  if (responseStatus === 400 || responseStatus === 422) {
+    return { error: 'Check your organization details and try again.' };
+  }
+  if (responseStatus === 429) return { error: throttled };
+  return { error: unknownOutcome };
 }
