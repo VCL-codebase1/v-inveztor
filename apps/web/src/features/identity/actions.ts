@@ -1,6 +1,7 @@
 'use server';
 
 import type { components } from '@v-inveztor/contracts';
+import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
 import { bearer, getProfile, identityClient } from '../../lib/identity';
@@ -251,6 +252,38 @@ export async function signOut(): Promise<Feedback> {
   }
   await clearSession();
   redirect('/sign-in');
+}
+
+export async function revokeMySession(sessionId: string): Promise<Feedback> {
+  const { access } = await readSession();
+  if (!access) redirect('/sign-in?expired=1');
+  if (!z.uuid().safeParse(sessionId).success) return { error: 'This session is invalid.' };
+
+  const unconfirmed = 'We could not confirm revocation. Refresh the list before trying again.';
+  let status: number;
+  try {
+    const { response } = await identityClient().DELETE('/users/me/sessions/{sessionId}', {
+      headers: bearer(access),
+      params: { path: { sessionId } },
+    });
+    status = response.status;
+  } catch {
+    return { error: unconfirmed };
+  }
+
+  if (status === 204) {
+    revalidatePath('/profile/sessions');
+    return {};
+  }
+  if (status === 401) redirect('/sign-in?expired=1');
+  if (status === 403) return { error: 'You do not have permission to revoke this session.' };
+  if (status === 404 || status === 409) {
+    revalidatePath('/profile/sessions');
+    return { error: 'This session is no longer active.' };
+  }
+  if (status === 400 || status === 422) return { error: 'This session is invalid.' };
+  if (status === 429) return { error: throttled };
+  return { error: unconfirmed };
 }
 
 export async function saveProfile(form: FormData): Promise<ProfileFeedback> {

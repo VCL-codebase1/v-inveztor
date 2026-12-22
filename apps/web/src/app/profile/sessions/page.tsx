@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { AccountShell } from '../../../features/identity/account-shell';
+import { SessionList } from '../../../features/identity/session-list';
 import { listMySessions } from '../../../lib/identity';
 import { readSession } from '../../../lib/session';
 
@@ -70,24 +71,15 @@ async function Sessions({ searchParams }: { searchParams: SearchParams }) {
   const { page, sessions } = result;
   return (
     <>
-      {sessions.length === 0 ? (
-        <p>No sessions on this page.</p>
-      ) : (
-        <ul className="session-list">
-          {sessions.map((session) => (
-            <li key={session.id}>
-              <strong>{sessionLabel(session.userAgent)}</strong>
-              {session.current && <span className="session-current">Current session</span>}
-              <div>
-                Last active{' '}
-                <time dateTime={session.lastSeenAt}>
-                  {lastActive.format(new Date(session.lastSeenAt))} UTC
-                </time>
-              </div>
-            </li>
-          ))}
-        </ul>
-      )}
+      <SessionList
+        sessions={sessions.map(({ id, current, userAgent, lastSeenAt }) => ({
+          id,
+          current,
+          label: sessionLabel(userAgent),
+          lastSeenAt,
+          lastActive: lastActive.format(new Date(lastSeenAt)) + ' UTC',
+        }))}
+      />
       {(cursor || (page.hasMore && page.nextCursor)) && (
         <nav className="session-pagination" aria-label="Session pages">
           {cursor && (

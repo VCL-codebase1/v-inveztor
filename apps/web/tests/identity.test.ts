@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
-const { jar } = vi.hoisted(() => ({ jar: { get: vi.fn(), set: vi.fn() } }));
+const { jar, revalidatePath } = vi.hoisted(() => ({
+  jar: { get: vi.fn(), set: vi.fn() },
+  revalidatePath: vi.fn(),
+}));
+vi.mock('next/cache', () => ({ revalidatePath }));
 vi.mock('next/headers', () => ({ cookies: async () => jar }));
 vi.mock('next/navigation', () => ({
   redirect: (path: string) => {
@@ -13,6 +17,7 @@ import {
   requestPasswordReset,
   resendVerification,
   resetPassword,
+  revokeMySession,
   saveProfile,
   signIn,
   signOut,
@@ -55,6 +60,7 @@ beforeEach(() => {
   vi.stubEnv('API_BASE_URL', 'http://127.0.0.1:3001/api/v1');
   jar.get.mockReset();
   jar.set.mockReset();
+  revalidatePath.mockReset();
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -577,3 +583,80 @@ test.each([400, 401, 403, 429, 500])(
     await expect(listMySessions('test-access')).resolves.toEqual({ result: undefined, status });
   },
 );
+
+test('revokes one session with the current bearer credential and refreshes the list on HTTP 204', async () => {
+  accessCookie('fake-access');
+  const fetch = vi.fn(async (request: Request) => {
+    expect(request.method).toBe('DELETE');
+    expect(new URL(request.url).pathname).toBe('/api/v1/users/me/sessions/' + user.id);
+    expect(request.headers.get('authorization')).toBe('Bearer fake-access');
+    expect(await request.text()).toBe('');
+    return new Response(null, { status: 204 });
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(revokeMySession(user.id)).resolves.toEqual({});
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/profile/sessions');
+  expect(jar.set).not.toHaveBeenCalled();
+});
+
+test('requires an access cookie and a valid session UUID before making a revocation request', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(revokeMySession(user.id)).rejects.toThrow('/sign-in?expired=1');
+  accessCookie('fake-access');
+  await expect(revokeMySession('../invalid')).resolves.toHaveProperty(
+    'error',
+    'This session is invalid.',
+  );
+  expect(fetch).not.toHaveBeenCalled();
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+test.each([
+  [400, 'session is invalid', false],
+  [403, 'do not have permission', false],
+  [404, 'no longer active', true],
+  [409, 'no longer active', true],
+  [429, 'Too many requests', false],
+  [500, 'could not confirm', false],
+] as const)('handles revoke HTTP %i with safe feedback', async (status, message, refresh) => {
+  accessCookie('fake-access');
+  const fetch = vi.fn(async () =>
+    Response.json({ error: { message: 'internal only' } }, { status }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  const result = await revokeMySession(user.id);
+  expect(result.error).toContain(message);
+  expect(result.error).not.toContain('internal only');
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(revalidatePath).toHaveBeenCalledTimes(refresh ? 1 : 0);
+});
+
+test('redirects if the API reports an expired session during revocation', async () => {
+  accessCookie('fake-access');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => new Response(null, { status: 401 })),
+  );
+  await expect(revokeMySession(user.id)).rejects.toThrow('/sign-in?expired=1');
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
+
+test('does not retry an unconfirmed revocation', async () => {
+  accessCookie('fake-access');
+  const fetch = vi.fn(async () => {
+    throw new Error('network error');
+  });
+  vi.stubGlobal('fetch', fetch);
+
+  await expect(revokeMySession(user.id)).resolves.toHaveProperty(
+    'error',
+    expect.stringContaining('could not confirm'),
+  );
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(revalidatePath).not.toHaveBeenCalled();
+});
