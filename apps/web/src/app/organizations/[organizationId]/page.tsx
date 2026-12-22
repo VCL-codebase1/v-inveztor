@@ -63,6 +63,9 @@ async function OrganizationDetails({ params }: { params: Params }) {
           </>
         )}
       </dl>
+      <Link href={`/organizations/${result.id}/edit`} prefetch={false}>
+        Edit organization
+      </Link>
     </section>
   );
 }
