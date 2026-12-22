@@ -1,0 +1,45 @@
+import Link from 'next/link';
+import type { ReactNode } from 'react';
+import { SignOutForm } from './session-forms';
+
+export function AccountShell({
+  currentPage,
+  title,
+  children,
+}: {
+  currentPage: 'profile' | 'sessions';
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="account-shell">
+      <a className="skip-link" href="#account-content">
+        Skip to content
+      </a>
+      <aside className="account-sidebar">
+        <Link href="/" className="identity-brand">
+          V-Inveztor
+        </Link>
+        <nav aria-label="Account">
+          <Link href="/profile" aria-current={currentPage === 'profile' ? 'page' : undefined}>
+            Profile
+          </Link>
+          <Link
+            href="/profile/sessions"
+            prefetch={false}
+            aria-current={currentPage === 'sessions' ? 'page' : undefined}
+          >
+            Active sessions
+          </Link>
+        </nav>
+      </aside>
+      <main id="account-content" className="account-main" tabIndex={-1}>
+        <header className="account-header">
+          <h1>{title}</h1>
+          <SignOutForm />
+        </header>
+        {children}
+      </main>
+    </div>
+  );
+}
