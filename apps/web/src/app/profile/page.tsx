@@ -25,6 +25,11 @@ async function AuthenticatedProfile() {
               Email verification pending. <Link href="/verify-email">Verify email</Link>
             </p>
           )}
+          <p>
+            <Link href="/verification/new" prefetch={false}>
+              Submit document verification
+            </Link>
+          </p>
           <ProfileForm
             key={profile.id}
             profile={{
