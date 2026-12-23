@@ -14,7 +14,6 @@ function verification(token: string) {
 
 beforeEach(() => {
   vi.stubEnv('API_BASE_URL', 'http://127.0.0.1:3001/api/v1');
-  vi.stubEnv('ACCOUNT_WEB_ORIGIN', 'http://127.0.0.1:3000');
 });
 
 afterEach(() => {
@@ -40,7 +39,7 @@ test('submits only the unchanged opaque token and returns a safe profile link', 
   form.set('email', 'ignored@example.test');
   await expect(verifyEmail({}, form)).resolves.toEqual({
     verified: true,
-    profileHref: 'http://127.0.0.1:3000/profile',
+    profileHref: '/profile',
   });
   expect(fetch).toHaveBeenCalledOnce();
 });

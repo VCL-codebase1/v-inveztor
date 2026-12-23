@@ -26,7 +26,6 @@ function registration(phoneNumber = '') {
 
 beforeEach(() => {
   vi.stubEnv('API_BASE_URL', 'http://127.0.0.1:3001/api/v1');
-  vi.stubEnv('ACCOUNT_WEB_ORIGIN', 'http://127.0.0.1:3000');
   setCookie.mockReset();
 });
 
@@ -56,7 +55,7 @@ test('registers through OpenAPI, omits blank optional fields and opens the exist
     );
   });
   vi.stubGlobal('fetch', fetch);
-  await expect(signUp({}, registration())).rejects.toThrow('http://127.0.0.1:3000/profile');
+  await expect(signUp({}, registration())).rejects.toThrow('/profile');
   const options = { path: '/', httpOnly: true, sameSite: 'lax', secure: true };
   expect(setCookie).toHaveBeenNthCalledWith(1, '__Host-inveztor-access', 'fixture-access', {
     ...options,

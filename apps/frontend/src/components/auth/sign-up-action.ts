@@ -10,11 +10,10 @@ export async function signUp(
 ): Promise<{ error?: string }> {
   const result = await registerAccount(form, identityClient);
   if ('error' in result) return result;
-  let destination: string;
   try {
-    destination = await storeAccountSession(result.session);
+    await storeAccountSession(result.session);
   } catch {
     return { error: registrationUnconfirmed };
   }
-  redirect(destination);
+  redirect('/profile');
 }

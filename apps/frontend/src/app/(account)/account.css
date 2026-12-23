@@ -1,0 +1,41 @@
+@import '@v-inveztor/account/styles.css';
+
+.account-workspace {
+  .account-shell {
+    min-height: 100dvh;
+    background-color: var(--color-navy);
+  }
+
+  .account-sidebar {
+    background-color: var(--color-navy-panel);
+  }
+
+  .account-header h1 {
+    font-weight: 650;
+  }
+
+  .account-main h2 {
+    font-size: 1.25rem;
+    font-weight: 650;
+  }
+
+  .account-main a {
+    text-decoration: underline;
+  }
+
+  .account-main p,
+  .account-main dl,
+  .account-main section + section {
+    margin-block: 1rem;
+  }
+
+  .account-main button,
+  .account-main fieldset {
+    padding: 0.75rem;
+  }
+
+  .account-main fieldset {
+    border: 1px solid #8294b4;
+    border-radius: 0.5rem;
+  }
+}

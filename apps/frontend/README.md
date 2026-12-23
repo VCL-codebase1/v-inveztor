@@ -12,9 +12,9 @@ cp apps/frontend/.env.example apps/frontend/.env.local
 pnpm dev:frontend
 ```
 
-Open [the public frontend on port 3002](http://127.0.0.1:3002). Start `pnpm dev:web` in a separate terminal for profile and recovery. Start the NestJS API with `pnpm dev:api` and point the server-only `API_BASE_URL` in both apps to its `/api/v1` base. Use the same loopback hostname for both web apps so the host-only session cookies work across ports.
+Open [the public frontend on port 3002](http://127.0.0.1:3002). Start the NestJS API with `pnpm dev:api` and set the frontend’s server-only `API_BASE_URL` to the API’s `/api/v1` base.
 
-The frontend submits sign-up and email sign-in to the API on the server and sends successful users to the existing profile. When the apps are deployed, the ingress must serve the existing profile and recovery routes on the same public hostname as sign-in. A different hostname cannot read those session cookies.
+The frontend serves account access, recovery, profile, sessions, organizations, verification and credit assessments on the same origin. The account routes share the tested implementation in `packages/account` with `apps/web`.
 
 Open `/verify-email` to paste an existing single-use verification token. The page submits the token from the server without adding it to the URL or changing the current session. Use **Request a new verification email** to submit a resend request. Accepted requests show the same **Request received.** message for every account state. Local fixtures can supply tokens for verification tests.
 
