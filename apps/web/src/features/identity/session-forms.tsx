@@ -17,11 +17,23 @@ export function SignInForm() {
     <form action={action} className="identity-form">
       <label>
         Email
-        <input name="email" type="email" autoComplete="username" required />
+        <input
+          name="email"
+          placeholder="Enter your email"
+          type="email"
+          autoComplete="username"
+          required
+        />
       </label>
       <label>
         Password
-        <input name="password" type="password" autoComplete="current-password" required />
+        <input
+          name="password"
+          placeholder="Enter your password"
+          type="password"
+          autoComplete="current-password"
+          required
+        />
       </label>
       {state.error && (
         <p className="identity-error" role="alert">
@@ -59,6 +71,7 @@ export function SignUpForm() {
           First name
           <input
             name="firstName"
+            placeholder="First name"
             value={details.firstName}
             onChange={(event) => setDetails({ ...details, firstName: event.target.value })}
             autoComplete="given-name"
@@ -69,6 +82,7 @@ export function SignUpForm() {
           Last name
           <input
             name="lastName"
+            placeholder="Last name"
             value={details.lastName}
             onChange={(event) => setDetails({ ...details, lastName: event.target.value })}
             autoComplete="family-name"
@@ -80,6 +94,7 @@ export function SignUpForm() {
         Email
         <input
           name="email"
+          placeholder="Enter your email"
           value={details.email}
           onChange={(event) => setDetails({ ...details, email: event.target.value })}
           type="email"
@@ -91,6 +106,7 @@ export function SignUpForm() {
         Phone number (optional)
         <input
           name="phoneNumber"
+          placeholder="+2348012345678"
           value={details.phoneNumber}
           onChange={(event) => setDetails({ ...details, phoneNumber: event.target.value })}
           type="tel"
@@ -105,6 +121,7 @@ export function SignUpForm() {
         Password
         <input
           name="password"
+          placeholder="At least 12 characters"
           type="password"
           autoComplete="new-password"
           required
@@ -117,7 +134,13 @@ export function SignUpForm() {
       </small>
       <label>
         Confirm password
-        <input name="confirmPassword" type="password" autoComplete="new-password" required />
+        <input
+          name="confirmPassword"
+          placeholder="Re-enter your password"
+          type="password"
+          autoComplete="new-password"
+          required
+        />
       </label>
       {state.error && (
         <p className="identity-error" role="alert">
