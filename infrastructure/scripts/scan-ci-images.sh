@@ -5,7 +5,7 @@ report_dir="${1:?Usage: bash infrastructure/scripts/scan-ci-images.sh REPORT_DIR
 mkdir -p "$report_dir"
 compose=(docker compose -f docker-compose.yml -f infrastructure/docker/compose.apps.yml)
 status=0
-for service in api web; do
+for service in api web frontend; do
   container="$("${compose[@]}" ps -q "$service")"
   test -n "$container"
   image="$(docker inspect --format '{{.Image}}' "$container")"

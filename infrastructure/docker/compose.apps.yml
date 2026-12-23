@@ -23,3 +23,15 @@ services:
     depends_on:
       api:
         condition: service_healthy
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/frontend/Dockerfile
+    environment:
+      API_BASE_URL: http://api:3001/api/v1
+    ports:
+      - '127.0.0.1:3002:3000'
+    depends_on:
+      api:
+        condition: service_healthy
