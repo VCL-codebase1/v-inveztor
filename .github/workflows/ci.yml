@@ -71,6 +71,8 @@ jobs:
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      deploy_staging: ${{ steps.compatibility.outputs.deploy_staging }}
     permissions:
       contents: read
       deployments: read
@@ -84,6 +86,7 @@ jobs:
       - run: pnpm openapi:check
       - run: pnpm openapi:mock:check
       - name: Produce API change report and enforce compatibility
+        id: compatibility
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -160,7 +163,9 @@ jobs:
         run: docker compose -f docker-compose.yml -f infrastructure/docker/compose.apps.yml down
 
   deploy-staging:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/staging'
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/staging' &&
+      needs.contract.outputs.deploy_staging == 'true'
     needs: [quality, contract, dependency-audit, integration-and-containers]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
