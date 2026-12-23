@@ -1,5 +1,9 @@
 'use server';
 
+import {
+  requestPasswordResetEmail,
+  requestVerificationEmail,
+} from '@v-inveztor/api-client/email-request';
 import { verifyEmailToken } from '@v-inveztor/api-client/email-verification';
 import { registerAccount, registrationUnconfirmed } from '@v-inveztor/api-client/registration';
 import { authenticateAccount } from '@v-inveztor/api-client/sign-in';
@@ -36,45 +40,11 @@ export async function verifyEmail(form: FormData) {
 }
 
 export async function resendVerification(form: FormData) {
-  return requestEmail(
-    form,
-    '/auth/resend-verification',
-    'Verification requests are currently unavailable.',
-  );
+  return requestVerificationEmail(form, identityClient);
 }
 
 export async function requestPasswordReset(form: FormData) {
-  return requestEmail(
-    form,
-    '/auth/forgot-password',
-    'Password reset requests are currently unavailable.',
-  );
-}
-
-async function requestEmail(
-  form: FormData,
-  endpoint: '/auth/resend-verification' | '/auth/forgot-password',
-  disabledMessage: string,
-): Promise<Feedback & { received?: boolean }> {
-  const email = form.get('email');
-  if (typeof email !== 'string' || !z.email().safeParse(email.trim()).success) {
-    return { error: 'Enter a valid email address.' };
-  }
-
-  try {
-    const { data, response } = await identityClient().POST(endpoint, {
-      body: { email: email.trim() },
-    });
-    if (response.status === 202 && data?.success) return { received: true };
-    if (response.status === 400 || response.status === 422) {
-      return { error: 'Check your email address and try again.' };
-    }
-    if (response.status === 403) return { error: disabledMessage };
-    if (response.status === 429) return { error: throttled };
-  } catch {
-    // Intake might have accepted the request before the response was lost.
-  }
-  return { error: 'We could not confirm your request. Wait a moment before trying again.' };
+  return requestPasswordResetEmail(form, identityClient);
 }
 
 export async function signIn(form: FormData): Promise<Feedback> {
