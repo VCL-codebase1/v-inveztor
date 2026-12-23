@@ -1,6 +1,6 @@
 import { api, call, callVoid } from "../client";
 import { session } from "../session";
-import type { components } from "../schema";
+import type { components } from "@v-inveztor/contracts";
 
 export type User = components["schemas"]["User"];
 export type RegisterInput = components["schemas"]["RegisterRequest"];

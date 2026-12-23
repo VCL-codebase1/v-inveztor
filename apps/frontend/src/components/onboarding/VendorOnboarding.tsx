@@ -98,11 +98,12 @@ export function VendorOnboarding() {
 
   useEffect(() => {
     const saved = loadDraft();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- the draft is in localStorage, which is only readable after hydration
     if (saved) setDraft(saved);
     setReady(true);
   }, []);
 
-  const stepMeta = STEPS[Math.min(draft.step, 9) - 1];
+  const stepMeta = STEPS[Math.min(draft.step, 9) - 1]!;
   const totalShareholding = shareholdingTotal(draft.shareholders);
   const namedDirectors = draft.directors.filter((director) => director.fullName.trim());
 

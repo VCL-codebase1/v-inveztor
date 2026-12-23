@@ -1,4 +1,4 @@
-import type { components } from "./schema";
+import type { components } from "@v-inveztor/contracts";
 
 type ErrorBody = components["schemas"]["ErrorResponse"];
 

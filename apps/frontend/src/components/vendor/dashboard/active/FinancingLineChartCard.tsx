@@ -24,7 +24,7 @@ export function FinancingLineChartCard({ outstandingAmount, className }: Financi
   }));
   const line = coords.map((p) => `${p.x},${p.y}`).join(" ");
   const area = `0,100 ${line} 100,100`;
-  const last = coords[coords.length - 1];
+  const last = coords[coords.length - 1]!;
 
   return (
     <div className={cn(PORTAL_CARD, "relative h-[260px] w-full", className)}>

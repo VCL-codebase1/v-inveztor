@@ -86,7 +86,7 @@ export function SettingsView() {
                 <p className="text-xs font-bold text-[#0B1526] dark:text-white">{p.label}</p>
                 <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">{p.hint}</p>
               </div>
-              <Toggle on={prefs[p.id]} label={p.label} onChange={(v) => setPrefs((prev) => ({ ...prev, [p.id]: v }))} />
+              <Toggle on={prefs[p.id] ?? false} label={p.label} onChange={(v) => setPrefs((prev) => ({ ...prev, [p.id]: v }))} />
             </li>
           ))}
         </ul>

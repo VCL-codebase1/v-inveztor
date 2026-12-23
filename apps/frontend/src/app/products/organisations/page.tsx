@@ -44,7 +44,7 @@ export default function DashboardOrganisationsPage() {
         {
           id: `org-${prev.length + 1}`,
           legalName: form.legalName.trim(),
-          type: ORG_TYPE_LABEL[form.orgType],
+          type: ORG_TYPE_LABEL[form.orgType] ?? form.orgType,
           rcNumber: form.rcNumber.trim() || "—",
           role: "Owner",
           status: "In review",

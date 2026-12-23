@@ -11,7 +11,7 @@ import { TransactionsView } from "./TransactionsView";
 const KIND_LABEL = { wallet: "Available to withdraw", escrow: "Held until principal pays", settlement: "Repayments received" };
 
 export function AccountsView() {
-  const wallet = DEMO_ACCOUNTS[0];
+  const wallet = DEMO_ACCOUNTS[0]!;
 
   return (
     <div className="flex flex-col gap-6">

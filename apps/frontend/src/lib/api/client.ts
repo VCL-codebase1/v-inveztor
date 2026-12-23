@@ -1,9 +1,9 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import { ApiError } from "./errors";
 import { session } from "./session";
-import type { components, paths } from "./schema";
+import type { components, paths } from "@v-inveztor/contracts";
 
-const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:4010";
+const baseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://127.0.0.1:3001/api/v1";
 
 /** Routes the contract marks `security: []`; never send a bearer token to them. */
 const PUBLIC_PATHS = [

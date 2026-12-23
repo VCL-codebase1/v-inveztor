@@ -183,10 +183,10 @@ export function isWeakPin(pin: string) {
   if (/^(\d)\1{3}$/.test(pin)) return true;
   const digits = pin.split("").map(Number);
   const ascending = digits.every((digit, index) =>
-    index === 0 ? true : digit === digits[index - 1] + 1,
+    index === 0 ? true : digit === digits[index - 1]! + 1,
   );
   const descending = digits.every((digit, index) =>
-    index === 0 ? true : digit === digits[index - 1] - 1,
+    index === 0 ? true : digit === digits[index - 1]! - 1,
   );
   return ascending || descending;
 }

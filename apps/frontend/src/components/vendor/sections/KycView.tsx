@@ -50,7 +50,7 @@ export function KycView() {
                 <p className="text-xs font-bold text-[#0B1526] dark:text-white">{r.label}</p>
                 <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">{r.sub}</p>
               </div>
-              <StatusPill tone={STATUS[statuses[i]].tone}>{STATUS[statuses[i]].label}</StatusPill>
+              <StatusPill tone={STATUS[statuses[i]!].tone}>{STATUS[statuses[i]!].label}</StatusPill>
             </li>
           ))}
         </ul>

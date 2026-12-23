@@ -22,14 +22,14 @@ const AVATAR_PALETTE = [
 function avatarClass(name: string): string {
   let hash = 0;
   for (let i = 0; i < name.length; i++) hash = (hash * 31 + name.charCodeAt(i)) >>> 0;
-  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length];
+  return AVATAR_PALETTE[hash % AVATAR_PALETTE.length]!;
 }
 
 function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return "PR";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+  const [first, second] = name.trim().split(/\s+/).filter(Boolean);
+  if (!first) return "PR";
+  if (!second) return first.slice(0, 2).toUpperCase();
+  return (first.charAt(0) + second.charAt(0)).toUpperCase();
 }
 
 const PILL = "inline-flex h-5 items-center gap-[5px] rounded-full px-[6px] text-[10.5px] leading-none font-semibold whitespace-nowrap";
@@ -47,7 +47,7 @@ function StatusPill({ status }: { status: InvoiceItem["status"] }) {
     overdue: { label: "Overdue", pill: "bg-[#FDE3E4] text-[#C63C5D]", dot: "bg-[#DC344E]" },
     withdrawn: { label: "Withdrawn", pill: "bg-[#F1F3F7] text-[#6B7280]", dot: "bg-[#9AA3B2]" },
   };
-  const v = map[status] ?? map.active;
+  const v = map[status] ?? map.active!;
   return (
     <span className={cn(PILL, v.pill)}>
       <span className={cn("size-[5px] rounded-full", v.dot)} />

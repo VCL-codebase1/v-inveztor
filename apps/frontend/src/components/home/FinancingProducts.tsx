@@ -66,7 +66,7 @@ export function FinancingProducts() {
 
           <div className="relative z-1 mt-[clamp(2.5rem,5vw,4rem)] grid gap-3.5 max-md:mt-9 max-md:gap-3">
             {productRows.map((row) => (
-              <div className="flex flex-wrap justify-center gap-3.5 max-md:gap-3" key={row[0].title}>
+              <div className="flex flex-wrap justify-center gap-3.5 max-md:gap-3" key={row[0]!.title}>
                 {row.map((product) => (
                   <Link
                     key={product.title}
