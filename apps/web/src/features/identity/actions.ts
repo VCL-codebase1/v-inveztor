@@ -1,5 +1,6 @@
 'use server';
 
+import { authenticateAccount } from '@v-inveztor/api-client/sign-in';
 import type { components } from '@v-inveztor/contracts';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
@@ -148,30 +149,10 @@ async function requestEmail(
 }
 
 export async function signIn(form: FormData): Promise<Feedback> {
-  const email = form.get('email');
-  const password = form.get('password');
-  if (
-    typeof email !== 'string' ||
-    !z.email().safeParse(email.trim()).success ||
-    typeof password !== 'string' ||
-    !password
-  ) {
-    return { error: 'Enter your email address and password.' };
-  }
-
+  const result = await authenticateAccount(form, identityClient);
+  if ('error' in result) return result;
   try {
-    const { data, response } = await identityClient().POST('/auth/login', {
-      body: { identifier: email.trim(), password },
-    });
-    if (!data?.success) {
-      if (response.status === 401) return { error: 'The email address or password is incorrect.' };
-      if (response.status === 403) return { error: 'Sign-in is currently unavailable.' };
-      if (response.status === 429) return { error: throttled };
-      if (response.status === 400 || response.status === 422)
-        return { error: 'Check your email address and password.' };
-      return { error: unavailable };
-    }
-    await storeSession(data.data);
+    await storeSession(result.session);
   } catch {
     return { error: unavailable };
   }
