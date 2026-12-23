@@ -1,7 +1,8 @@
+import type { components } from '@v-inveztor/contracts';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { z } from 'zod';
 import { AccountShell } from '../../../features/identity/account-shell';
 import { invoiceStatusLabels } from '../../../features/invoices/labels';
@@ -9,9 +10,12 @@ import { getInvoice } from '../../../features/invoices/queries';
 import { readSession } from '../../../lib/session';
 
 export const metadata: Metadata = { title: 'Invoice details | V-Inveztor' };
-type Props = { params: Promise<{ invoiceId: string }> };
+type Props = {
+  params: Promise<{ invoiceId: string }>;
+  renderDraftActions?: (invoice: components['schemas']['Invoice']) => ReactNode;
+};
 
-async function InvoiceDetails({ params }: Props) {
+async function InvoiceDetails({ params, renderDraftActions }: Props) {
   const { access, refresh } = await readSession();
   if (!access) redirect(refresh ? '/sign-in?expired=1' : '/sign-in');
 
@@ -63,6 +67,7 @@ async function InvoiceDetails({ params }: Props) {
           </>
         )}
       </dl>
+      {invoice.status === 'draft' && renderDraftActions?.(invoice)}
     </section>
   );
 }

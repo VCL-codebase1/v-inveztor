@@ -124,9 +124,14 @@ async function InvoiceList({ searchParams }: Props) {
   );
 }
 
-export default function InvoicesPage(props: Props) {
+export default function InvoicesPage({ createHref, ...props }: Props & { createHref?: string }) {
   return (
     <AccountShell currentPage="invoices" title="Invoices">
+      {createHref && (
+        <Link href={createHref} prefetch={false}>
+          Create draft invoice
+        </Link>
+      )}
       <Suspense fallback={<p role="status">Loading invoices…</p>}>
         <InvoiceList {...props} />
       </Suspense>
