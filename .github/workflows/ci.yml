@@ -138,6 +138,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/performance"
           "$RUNNER_TEMP/inveztor-bin/k6" run \
             --summary-export="$RUNNER_TEMP/performance/k6.json" infrastructure/performance/smoke.js
+      - name: Prepare authenticated business-load fixture
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        env:
+          K6_FIXTURE_PATH: ${{ runner.temp }}/k6-fixture.json
+        run: node infrastructure/performance/prepare-business-fixture.mjs
+      - name: Enforce authenticated business performance thresholds
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        env:
+          K6_FIXTURE_PATH: ${{ runner.temp }}/k6-fixture.json
+        run: |
+          "$RUNNER_TEMP/inveztor-bin/k6" run \
+            --summary-export="$RUNNER_TEMP/performance/k6-business.json" \
+            infrastructure/performance/business.js
       - name: Enforce the homepage asset budget
         if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
         shell: bash

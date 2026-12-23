@@ -6761,6 +6761,9 @@
       "CreateBidRequest": {
         "type": "object",
         "properties": {
+          "organizationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
           "offeredAmount": {
             "$ref": "#/components/schemas/Money"
           },
@@ -6781,6 +6784,7 @@
         },
         "additionalProperties": false,
         "required": [
+          "organizationId",
           "offeredAmount",
           "currency",
           "discountRate"
@@ -6914,6 +6918,9 @@
       "CreateInvestmentCommitmentRequest": {
         "type": "object",
         "properties": {
+          "investorOrganizationId": {
+            "$ref": "#/components/schemas/UUID"
+          },
           "amount": {
             "$ref": "#/components/schemas/Money"
           },
@@ -6926,6 +6933,7 @@
         },
         "additionalProperties": false,
         "required": [
+          "investorOrganizationId",
           "amount",
           "currency",
           "acknowledgedDisclosureVersion"

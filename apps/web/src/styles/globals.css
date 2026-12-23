@@ -62,3 +62,375 @@ button {
   outline: 3px solid #1b6a84;
   outline-offset: 3px;
 }
+
+.identity-layout,
+.account-shell {
+  grid-row: 1 / -1;
+  min-height: 100dvh;
+  display: grid;
+  background: #12213d;
+  color: #f5f8ff;
+}
+
+.identity-layout {
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+}
+
+.identity-intro {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 2rem;
+  padding: clamp(1.5rem, 5vw, 5rem);
+  background: #101e36;
+  border-inline-end: 1px solid #33586a;
+}
+
+.identity-headline {
+  margin-block: auto;
+  max-width: 12ch;
+  font-size: clamp(2.65rem, 5vw, 5.3rem);
+  line-height: 1.02;
+  letter-spacing: -0.045em;
+  font-weight: 650;
+}
+
+.identity-headline span {
+  color: #74d1b6;
+}
+
+.identity-brand {
+  width: fit-content;
+  color: #f5f8ff;
+  font-weight: 750;
+  font-size: 1.36rem;
+  text-decoration: none;
+}
+
+.sign-in-panel {
+  align-self: center;
+  justify-self: center;
+  width: min(100%, 31rem);
+  padding: clamp(1.5rem, 4vw, 3rem);
+}
+
+.sign-in-panel h1,
+.account-header h1 {
+  margin: 0;
+  font-size: clamp(1.65rem, 3vw, 2.25rem);
+}
+
+.identity-form {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.5rem;
+}
+
+.identity-form label {
+  display: grid;
+  gap: 0.4rem;
+  font-weight: 600;
+}
+
+.identity-form input:not([type='hidden']),
+.identity-form textarea,
+.organization-form select {
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.6rem 0.8rem;
+  border: 1px solid #8294b4;
+  border-radius: 0.5rem;
+  background: #202f4c;
+  color: #fff;
+  font: inherit;
+}
+
+.identity-form input[readonly] {
+  background: #192641;
+  color: #c4d0e5;
+}
+
+.identity-layout button,
+.account-shell button {
+  border: 1px solid #74d1b6;
+  border-radius: 0.55rem;
+  background: #74d1b6;
+  color: #102322;
+  font-weight: 700;
+}
+
+.identity-layout button:disabled,
+.account-shell button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.identity-layout .identity-secondary,
+.account-shell .identity-secondary {
+  background: transparent;
+  color: #d6faed;
+}
+
+.identity-layout :focus-visible,
+.account-shell :focus-visible {
+  outline-color: #8fe7d1;
+}
+
+.identity-error {
+  margin: 0;
+  color: #ffd2ce;
+}
+
+.account-shell {
+  grid-template-columns: minmax(12rem, 17rem) minmax(0, 1fr);
+}
+
+.account-shell .skip-link:focus {
+  color: #132829;
+}
+
+.account-sidebar {
+  padding: 2rem 1.5rem;
+  background: #1b3158;
+}
+
+.account-sidebar nav {
+  margin-top: 2.5rem;
+}
+
+.account-sidebar nav a {
+  display: block;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.5rem;
+  background: #294a7c;
+  color: #fff;
+  text-decoration: none;
+}
+
+.account-main {
+  padding: clamp(1.5rem, 6vw, 5rem);
+}
+
+.account-main a {
+  color: #a8e9da;
+}
+
+.account-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-bottom: 1.75rem;
+}
+
+.sign-out-form {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.profile-form,
+.organization-form {
+  max-width: 48rem;
+}
+
+.profile-form fieldset,
+.organization-form fieldset {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.profile-names {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.profile-form button,
+.organization-form button {
+  justify-self: start;
+}
+
+.account-loading {
+  padding: 2rem;
+}
+
+@media (max-width: 45rem) {
+  .identity-layout,
+  .account-shell {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+
+  .identity-intro {
+    border-inline-end: 0;
+    border-bottom: 1px solid #33586a;
+  }
+
+  .identity-headline {
+    font-size: clamp(2rem, 9vw, 3rem);
+  }
+
+  .account-sidebar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 1rem 1.5rem;
+  }
+
+  .account-sidebar nav {
+    margin-top: 0;
+  }
+}
+
+@media (max-width: 28rem) {
+  .profile-names {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.sign-in-panel a {
+  color: #a8e9da;
+}
+
+.identity-single-column {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+.identity-single-column > .identity-brand {
+  margin: clamp(1.5rem, 5vw, 5rem);
+}
+
+.verification-resend {
+  margin-top: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid #33586a;
+}
+
+.verification-resend summary {
+  width: fit-content;
+  color: #a8e9da;
+  cursor: pointer;
+}
+
+.identity-hint {
+  margin-top: -0.65rem;
+  color: #c4d0e5;
+}
+
+.reset-password-layout {
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+}
+
+.reset-password-layout > .identity-brand {
+  margin: clamp(1.5rem, 5vw, 5rem);
+}
+
+.account-sidebar nav {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.account-sidebar nav a[aria-current] {
+  box-shadow: inset 0 0 0 1px #8fe7d1;
+}
+
+.session-list,
+.organization-list {
+  display: grid;
+  gap: 0.75rem;
+  max-width: 42rem;
+  padding: 0;
+  list-style: none;
+}
+
+.session-list li,
+.organization-list li {
+  padding: 1rem;
+  border: 1px solid #8294b4;
+  border-radius: 0.5rem;
+  line-height: 1.65;
+}
+
+.session-current {
+  margin-inline-start: 0.65rem;
+  color: #a8e9da;
+  font-size: 0.875rem;
+}
+
+.session-pagination,
+.organization-pagination {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.session-notice:empty {
+  margin: 0;
+}
+
+.session-revoke {
+  margin-top: 0.5rem;
+}
+
+.session-confirm {
+  width: min(calc(100% - 2rem), 30rem);
+  padding: 1.5rem;
+  border: 1px solid #8294b4;
+  border-radius: 0.75rem;
+  background: #202f4c;
+  color: #f5f8ff;
+}
+
+.session-confirm::backdrop {
+  background: rgb(0 0 0 / 65%);
+}
+
+.session-confirm h2 {
+  margin-block-start: 0;
+}
+
+.session-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0.75rem;
+}
+
+.organization-list li {
+  overflow-wrap: anywhere;
+}
+
+.organization-list h2 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.organization-list p {
+  margin: 0.25rem 0 0;
+}
+
+.organization-details {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+
+.organization-details dt {
+  font-weight: 650;
+}
+
+.organization-details dd {
+  margin: 0 0 1rem;
+}
+
+.invite-role-field {
+  display: grid;
+  gap: 0.4rem;
+}

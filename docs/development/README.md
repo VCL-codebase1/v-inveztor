@@ -12,18 +12,19 @@ The entry point is `apps/api/src/main.ts`. Register cross-cutting HTTP controls 
 
 ## Variables
 
-| Scope and file               | Variable                                                           | Default or example                                                           |
-| ---------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------- |
-| API `apps/api/.env`          | `HOST`                                                             | `127.0.0.1`; use `0.0.0.0` inside its container                              |
-| API                          | `PORT`                                                             | `3001`                                                                       |
-| API                          | `DATABASE_URL`                                                     | Required PostgreSQL URL, e.g. the included development URL on host port 5433 |
-| API                          | `CORS_ORIGINS`                                                     | Comma-separated exact HTTP(S) origins; empty disables cross-origin access    |
-| API                          | `NODE_ENV`                                                         | `development`, `test`, or `production`                                       |
-| Web `apps/web/.env.local`    | `API_BASE_URL`                                                     | Required server-side URL ending in `/api/v1`, evaluated at request time      |
-| Web development/CI           | `NEXT_TELEMETRY_DISABLED`                                          | `1` disables Next.js telemetry                                               |
-| API E2E `apps/api/.env.test` | `TEST_DATABASE_URL`                                                | Isolated PostgreSQL URL on port 5434, database name ending in `_test`        |
-| Local Compose root `.env`    | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`                | Development instance bootstrap values                                        |
-| Local Compose root `.env`    | `POSTGRES_TEST_DB`, `POSTGRES_TEST_USER`, `POSTGRES_TEST_PASSWORD` | Test instance bootstrap values                                               |
-| Compose app overlay          | `DOCKER_DATABASE_URL`                                              | Internal PostgreSQL URL using `postgres:5432`                                |
+| Scope and file               | Variable                                                           | Default or example                                                                                 |
+| ---------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| API `apps/api/.env`          | `HOST`                                                             | `127.0.0.1`; use `0.0.0.0` inside its container                                                    |
+| API                          | `PORT`                                                             | `3001`                                                                                             |
+| API                          | `DATABASE_URL`                                                     | Required PostgreSQL URL, e.g. the included development URL on host port 5433                       |
+| API                          | `CORS_ORIGINS`                                                     | Comma-separated exact HTTP(S) origins; empty disables cross-origin access                          |
+| API                          | `DOCUMENT_UPLOAD_BASE_URL`                                         | Exact upload origin; defaults to `https://uploads.v-inveztor.invalid`; configure before deployment |
+| API                          | `NODE_ENV`                                                         | `development`, `test`, or `production`                                                             |
+| Web `apps/web/.env.local`    | `API_BASE_URL`                                                     | Required server-side URL ending in `/api/v1`, evaluated at request time                            |
+| Web development/CI           | `NEXT_TELEMETRY_DISABLED`                                          | `1` disables Next.js telemetry                                                                     |
+| API E2E `apps/api/.env.test` | `TEST_DATABASE_URL`                                                | Isolated PostgreSQL URL on port 5434, database name ending in `_test`                              |
+| Local Compose root `.env`    | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`                | Development instance bootstrap values                                                              |
+| Local Compose root `.env`    | `POSTGRES_TEST_DB`, `POSTGRES_TEST_USER`, `POSTGRES_TEST_PASSWORD` | Test instance bootstrap values                                                                     |
+| Compose app overlay          | `DOCKER_DATABASE_URL`                                              | Internal PostgreSQL URL using `postgres:5432`                                                      |
 
 Shell-supplied variables take precedence over the application templates. Update corresponding URLs when changing local Compose credentials. Database initialization variables only apply to a new PostgreSQL data directory. Use the secret store and injected environment for deployed instances.
