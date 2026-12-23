@@ -55,7 +55,15 @@ async function AssessmentHistory({ searchParams }: Props) {
         <ul className="organization-list">
           {assessments.map((assessment) => (
             <li key={assessment.id}>
-              <h2>{creditAssessmentPurposeLabels[assessment.purpose]}</h2>
+              <h2>
+                <Link
+                  href={`/credit-assessments/${assessment.id}`}
+                  prefetch={false}
+                  aria-describedby={`assessment-${assessment.id}`}
+                >
+                  {creditAssessmentPurposeLabels[assessment.purpose]}
+                </Link>
+              </h2>
               <p>
                 {assessment.subjectType === 'user' ? 'Personal' : 'Organization'} ·{' '}
                 {creditAssessmentStatusLabels[assessment.status]}
@@ -66,7 +74,7 @@ async function AssessmentHistory({ searchParams }: Props) {
                   {assessmentDate.format(new Date(assessment.createdAt))}
                 </time>
               </p>
-              <p>Assessment reference: {assessment.id}</p>
+              <p id={`assessment-${assessment.id}`}>Assessment reference: {assessment.id}</p>
               {assessment.subjectType === 'organization' && (
                 <p>Organization reference: {assessment.subjectId}</p>
               )}

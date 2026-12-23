@@ -1,22 +1,10 @@
 'use client';
 
-import type { components } from '@v-inveztor/contracts';
+import Link from 'next/link';
 import { useState, useTransition, type SubmitEvent } from 'react';
 import { createCreditAssessment } from './actions';
 
-const purposes = {
-  invoice_financing: 'Invoice financing',
-  purchase_order_financing: 'Purchase order financing',
-  rent_financing: 'Rent financing',
-  salary_financing: 'Salary financing',
-} satisfies Record<components['schemas']['CreditAssessmentRequest']['purpose'], string>;
-
-const statuses = {
-  queued: 'Queued',
-  in_progress: 'In progress',
-  completed: 'Completed',
-  failed: 'Failed',
-} satisfies Record<components['schemas']['CreditAssessment']['status'], string>;
+import { creditAssessmentPurposeLabels, creditAssessmentStatusLabels } from './labels';
 
 export function CreditAssessmentRequestForm({
   profileId,
@@ -42,13 +30,16 @@ export function CreditAssessmentRequestForm({
     const { id, purpose, status } = state.assessment;
     return (
       <section className="organization-details" aria-label="Credit assessment receipt">
-        <p role="status">Assessment status: {statuses[status]}.</p>
+        <p role="status">Assessment status: {creditAssessmentStatusLabels[status]}.</p>
         <dl>
           <dt>Financing purpose</dt>
-          <dd>{purposes[purpose]}</dd>
+          <dd>{creditAssessmentPurposeLabels[purpose]}</dd>
           <dt>Assessment reference</dt>
           <dd>{id}</dd>
         </dl>
+        <Link href={`/credit-assessments/${id}`} prefetch={false}>
+          View assessment details
+        </Link>
       </section>
     );
   }
@@ -61,7 +52,7 @@ export function CreditAssessmentRequestForm({
           <label htmlFor="assessment-purpose">Financing purpose</label>
           <select id="assessment-purpose" name="purpose" defaultValue="" required>
             <option value="">Select a purpose</option>
-            {Object.entries(purposes).map(([value, label]) => (
+            {Object.entries(creditAssessmentPurposeLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
