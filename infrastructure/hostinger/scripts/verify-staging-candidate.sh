@@ -20,9 +20,11 @@ if [[ -z "$run_id" ]]; then
 fi
 
 gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run_id/jobs" | jq -e '
-  [.jobs[] | select(.conclusion == "success") | .name] as $jobs
+  any(.jobs[]; .name == "deploy-staging" and .conclusion != "skipped") as $deployable
+  | [.jobs[] | select(.conclusion == "success") | .name] as $jobs
   | ["contract", "dependency-audit", "integration-and-containers", "quality"]
   | all(. as $name | $jobs | index($name) != null)
+    and $deployable
 ' >/dev/null
 
 printf 'Verified staging CI run %s for %s.\n' "$run_id" "$candidate"

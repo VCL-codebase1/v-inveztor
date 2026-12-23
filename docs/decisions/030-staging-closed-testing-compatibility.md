@@ -19,6 +19,12 @@ The staging baseline is `c68b28e49ce34edccb725ee732f54c2475da828a`. Its OpenAPI 
 
 The detailed business rules are in [Decision 007](007-s4-bid-organization-selection.md) and [Decision 026](026-s6-create-investment-commitment-rules.md).
 
+## Staging runtime security baseline
+
+The protected staging base `c68b28e49ce34edccb725ee732f54c2475da828a` builds production images with `passwd` and `login.defs` `1:4.17.4-2`, which Trivy reports as HIGH `CVE-2026-150246` (fixed in `1:4.17.5-0+deb13u1`). That vulnerability makes the policy install PR fail the required image scan.
+
+The CTO-approved baseline bump applies the exact `infrastructure/docker/prepare-node-runtime.sh` fix already merged on `dev` at `8a4f55e3c249eeeb380fb8b356b8a6a2819b775a` (refreshed `trixie`/`trixie-updates`/`trixie-security` sources and pinned `login.defs=1:4.17.5-0+deb13u1`, `passwd=1:4.17.5-0+deb13u1`). The contract gate's one-time allowlist includes that single file and verifies it byte-for-byte against the approved dev revision. The OpenAPI bundle remains byte-for-byte identical to the staging base (`c4d1ba473b85e9d22a45acfe5fe4fe2ea0201fded760ff0d7b90a1f7be9946e9`), so the compatibility approval above is unchanged.
+
 ## Promotion and recovery
 
 Land the compatibility record and this plan on the protected staging base while leaving its bundled contract unchanged. Then bring that staging history into dev through an approved PR so the promotion satisfies the up-to-date requirement. Verify PR #108’s checks and obtain code-owner approval. After merge, confirm the staging deployment’s migration job, database readiness, frontend HTTPS, and protected API routing before running the test requests.
