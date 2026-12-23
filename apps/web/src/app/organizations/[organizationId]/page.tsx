@@ -70,6 +70,12 @@ async function OrganizationDetails({ params }: { params: Params }) {
         <Link href={`/organizations/${result.id}/members`} prefetch={false}>
           View team
         </Link>
+        <Link
+          href={{ pathname: '/verification/new', query: { organizationId: result.id } }}
+          prefetch={false}
+        >
+          Submit organization verification
+        </Link>
       </nav>
     </section>
   );

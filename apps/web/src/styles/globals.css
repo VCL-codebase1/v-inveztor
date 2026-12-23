@@ -133,6 +133,7 @@ button {
 }
 
 .identity-form input:not([type='hidden']),
+.identity-form textarea,
 .organization-form select {
   width: 100%;
   min-height: 3rem;

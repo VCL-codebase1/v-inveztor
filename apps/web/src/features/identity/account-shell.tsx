@@ -8,7 +8,12 @@ export function AccountShell({
   children,
 }: {
   currentPage:
-    'profile' | 'sessions' | 'organizations' | 'create-organization' | 'organization-details';
+    | 'profile'
+    | 'sessions'
+    | 'organizations'
+    | 'create-organization'
+    | 'organization-details'
+    | 'verification';
   title: string;
   children: ReactNode;
 }) {
