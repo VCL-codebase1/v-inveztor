@@ -7,10 +7,10 @@ import { Field, Input } from "@/components/ui/Field";
 export default function DashboardProfilePage() {
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
+    firstName: "Victor",
+    lastName: "Murana",
+    email: "victor.murana@nkiruretail.com",
+    phone: "+234 803 412 7781",
   });
 
   function onSubmit(e: FormEvent) {

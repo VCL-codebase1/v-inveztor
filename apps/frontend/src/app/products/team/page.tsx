@@ -14,7 +14,10 @@ type Member = {
 
 export default function DashboardTeamPage() {
   const [members, setMembers] = useState<Member[]>([
-    { email: "you@gmail.com", role: "Admin", status: "Active" },
+    { email: "victor.murana@nkiruretail.com", role: "Admin", status: "Active" },
+    { email: "amaka.okoye@nkiruretail.com", role: "Finance/Account manager", status: "Active" },
+    { email: "chidi.eze@nkiruretail.com", role: "Procurement manager", status: "Active" },
+    { email: "tunde.bello@nkiruretail.com", role: "Store manager", status: "Invited" },
   ]);
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("Admin");

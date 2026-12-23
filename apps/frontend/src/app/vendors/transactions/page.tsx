@@ -1,12 +1,7 @@
-import { VendorSectionPlaceholder } from "@/components/vendor/VendorSectionPlaceholder";
+import { TransactionsView } from "@/components/vendor/sections/TransactionsView";
 
 export const metadata = { title: "Transactions | V-Inveztor Vendor" };
 
 export default function VendorTransactionsPage() {
-  return (
-    <VendorSectionPlaceholder
-      title="Transactions"
-      description="Every payment, disbursement and repayment across your accounts."
-    />
-  );
+  return <TransactionsView />;
 }

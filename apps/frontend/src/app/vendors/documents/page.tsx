@@ -1,12 +1,7 @@
-import { VendorSectionPlaceholder } from "@/components/vendor/VendorSectionPlaceholder";
+import { DocumentsView } from "@/components/vendor/sections/DocumentsView";
 
 export const metadata = { title: "Documents | V-Inveztor Vendor" };
 
 export default function VendorDocumentsPage() {
-  return (
-    <VendorSectionPlaceholder
-      title="Documents"
-      description="Agreements, statements and the documents on file for your account."
-    />
-  );
+  return <DocumentsView />;
 }

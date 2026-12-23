@@ -1,12 +1,7 @@
-import { VendorSectionPlaceholder } from "@/components/vendor/VendorSectionPlaceholder";
+import { FinancingView } from "@/components/vendor/sections/FinancingView";
 
 export const metadata = { title: "Financing | V-Inveztor Vendor" };
 
 export default function VendorFinancingPage() {
-  return (
-    <VendorSectionPlaceholder
-      title="Financing"
-      description="Funded invoices, repayment schedule and settlement status."
-    />
-  );
+  return <FinancingView />;
 }

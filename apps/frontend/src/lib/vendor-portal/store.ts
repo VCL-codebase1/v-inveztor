@@ -83,10 +83,13 @@ function stateForStage(stage: PreviewStage): VendorPortalState {
   }
 }
 
+/** Demo default: the populated Active account so every screen has data. */
+const DEMO_DEFAULT = stateForStage("active");
+
 const store = createPersistentStore<VendorPortalState>(
   "vi-vendor-portal",
-  INITIAL,
-  3,
+  DEMO_DEFAULT,
+  4,
 );
 
 export const useVendorPortalState = store.useStore;

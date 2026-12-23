@@ -1,12 +1,7 @@
-import { VendorSectionPlaceholder } from "@/components/vendor/VendorSectionPlaceholder";
+import { SupportView } from "@/components/vendor/sections/SupportView";
 
 export const metadata = { title: "Support | V-Inveztor Vendor" };
 
 export default function VendorSupportPage() {
-  return (
-    <VendorSectionPlaceholder
-      title="Support"
-      description="Open a ticket and follow up with the V-Inveztor support team."
-    />
-  );
+  return <SupportView />;
 }

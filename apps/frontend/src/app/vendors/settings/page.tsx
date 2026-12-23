@@ -1,12 +1,7 @@
-import { VendorSectionPlaceholder } from "@/components/vendor/VendorSectionPlaceholder";
+import { SettingsView } from "@/components/vendor/sections/SettingsView";
 
 export const metadata = { title: "Settings | V-Inveztor Vendor" };
 
 export default function VendorSettingsPage() {
-  return (
-    <VendorSectionPlaceholder
-      title="Settings"
-      description="Security, sign-in credentials, sessions and notification preferences."
-    />
-  );
+  return <SettingsView />;
 }
