@@ -8,6 +8,7 @@ export function AccountShell({
   children,
 }: {
   currentPage:
+    | 'credit-assessments'
     | 'profile'
     | 'sessions'
     | 'organizations'
@@ -67,6 +68,13 @@ export function AccountShell({
             }
           >
             Verification
+          </Link>
+          <Link
+            href="/credit-assessments"
+            prefetch={false}
+            aria-current={currentPage === 'credit-assessments' ? 'page' : undefined}
+          >
+            Credit assessments
           </Link>
         </nav>
       </aside>
