@@ -64,7 +64,7 @@ async function SubmissionPage({ searchParams }: Props) {
 
 export default function NewVerification(props: Props) {
   return (
-    <AccountShell currentPage="verification" title="Submit verification">
+    <AccountShell currentPage="submit-verification" title="Submit verification">
       <Suspense fallback={<p role="status">Loading verification…</p>}>
         <SubmissionPage {...props} />
       </Suspense>
