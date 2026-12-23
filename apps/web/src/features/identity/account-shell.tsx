@@ -18,7 +18,8 @@ export function AccountShell({
     | 'submit-verification'
     | 'verification-details'
     | 'verification-upload-intent'
-    | 'credit-assessment-request';
+    | 'credit-assessment-request'
+    | 'credit-assessment-details';
   title: string;
   children: ReactNode;
 }) {
@@ -73,7 +74,14 @@ export function AccountShell({
           <Link
             href="/credit-assessments"
             prefetch={false}
-            aria-current={currentPage === 'credit-assessments' ? 'page' : undefined}
+            aria-current={
+              currentPage === 'credit-assessments'
+                ? 'page'
+                : currentPage === 'credit-assessment-details' ||
+                    currentPage === 'credit-assessment-request'
+                  ? 'location'
+                  : undefined
+            }
           >
             Credit assessments
           </Link>
