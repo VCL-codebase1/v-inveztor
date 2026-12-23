@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./sign-in": "./src/sign-in.ts",
-    "./registration": "./src/registration.ts"
+    "./registration": "./src/registration.ts",
+    "./email-verification": "./src/email-verification.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

@@ -114,6 +114,12 @@ export function SignUpForm() {
         </Button>
       </form>
       <p className="mt-4 text-center text-sm text-white/86">
+        Have a verification token?{' '}
+        <Link href="/verify-email" className="text-brand underline">
+          Verify your email
+        </Link>
+      </p>
+      <p className="mt-4 text-center text-sm text-white/86">
         Already have an account?{' '}
         <Link href="/login" className="text-brand underline">
           {AUTH_COPY.signInTab}

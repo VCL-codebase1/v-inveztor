@@ -16,6 +16,8 @@ Open [the public frontend on port 3002](http://127.0.0.1:3002). Start `pnpm dev:
 
 The frontend submits sign-up and email sign-in to the API on the server and sends successful users to the existing profile. When the apps are deployed, the ingress must serve the existing profile and recovery routes on the same public hostname as sign-in. A different hostname cannot read those session cookies.
 
+Open `/verify-email` to paste an existing single-use verification token. The page submits the token from the server without adding it to the URL or changing the current session. Local fixtures can supply tokens for verification tests.
+
 The imported portal and onboarding screens are local design previews. To review them, set `FRONTEND_DESIGN_PREVIEW=1` in the frontend's local environment and use synthetic data. These routes return 404 in production builds. The frontend auth forms and the existing account app use the same HttpOnly session cookie format.
 
 ## Contract and checks
