@@ -1,0 +1,62 @@
+/* ZurixAI chat widget */
+
+@keyframes zurixPanelIn {
+  0% {
+    opacity: 0;
+    transform: translateY(14px) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.zurix-panel-in {
+  animation: zurixPanelIn 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: bottom right;
+}
+
+@keyframes zurixMessageIn {
+  0% {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.zurix-message-in {
+  animation: zurixMessageIn 220ms ease-out both;
+}
+
+@keyframes zurixDot {
+  0%,
+  80%,
+  100% {
+    opacity: 0.35;
+    transform: translateY(0);
+  }
+  40% {
+    opacity: 1;
+    transform: translateY(-2px);
+  }
+}
+
+.zurix-dot {
+  animation: zurixDot 1.2s ease-in-out infinite;
+}
+
+.zurix-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(172, 189, 200, 0.35) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .zurix-panel-in,
+  .zurix-message-in,
+  .zurix-dot {
+    animation: none;
+  }
+}
