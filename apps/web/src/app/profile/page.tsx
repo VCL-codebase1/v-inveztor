@@ -30,6 +30,11 @@ async function AuthenticatedProfile() {
               Submit document verification
             </Link>
           </p>
+          <p>
+            <Link href="/credit-assessments/new" prefetch={false}>
+              Request credit assessment
+            </Link>
+          </p>
           <ProfileForm
             key={profile.id}
             profile={{

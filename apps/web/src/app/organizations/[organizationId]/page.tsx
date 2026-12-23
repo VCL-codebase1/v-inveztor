@@ -76,6 +76,12 @@ async function OrganizationDetails({ params }: { params: Params }) {
         >
           Submit organization verification
         </Link>
+        <Link
+          href={{ pathname: '/credit-assessments/new', query: { organizationId: result.id } }}
+          prefetch={false}
+        >
+          Request organization credit assessment
+        </Link>
       </nav>
     </section>
   );
