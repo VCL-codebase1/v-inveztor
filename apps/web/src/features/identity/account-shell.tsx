@@ -17,7 +17,8 @@ export function AccountShell({
     | 'verification'
     | 'submit-verification'
     | 'verification-details'
-    | 'verification-upload-intent';
+    | 'verification-upload-intent'
+    | 'credit-assessment-request';
   title: string;
   children: ReactNode;
 }) {
