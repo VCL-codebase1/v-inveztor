@@ -60,7 +60,15 @@ async function Submissions({ searchParams }: Props) {
         <ul className="organization-list">
           {submissions.map((submission) => (
             <li key={submission.id}>
-              <h2>{verificationTypeLabels[submission.verificationType]} verification</h2>
+              <h2>
+                <Link
+                  href={`/verification/${submission.id}`}
+                  prefetch={false}
+                  aria-describedby={`submission-${submission.id}`}
+                >
+                  {verificationTypeLabels[submission.verificationType]} verification
+                </Link>
+              </h2>
               <p>
                 {submission.subjectType === 'user' ? 'Personal' : 'Organization'} ·{' '}
                 {verificationStatusLabels[submission.status]}
@@ -71,7 +79,7 @@ async function Submissions({ searchParams }: Props) {
                   {submissionDate.format(new Date(submission.createdAt))}
                 </time>
               </p>
-              <p>Submission reference: {submission.id}</p>
+              <p id={`submission-${submission.id}`}>Submission reference: {submission.id}</p>
               {submission.subjectType === 'organization' && (
                 <p>Organization reference: {submission.subjectId}</p>
               )}

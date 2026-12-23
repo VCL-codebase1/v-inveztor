@@ -32,9 +32,14 @@ export function VerificationSubmissionForm({
           <dt>Submission reference</dt>
           <dd>{state.submission.id}</dd>
         </dl>
-        <Link href="/verification" prefetch={false}>
-          View verification submissions
-        </Link>
+        <nav className="organization-pagination" aria-label="Verification receipt links">
+          <Link href={`/verification/${state.submission.id}`} prefetch={false}>
+            View submission details
+          </Link>
+          <Link href="/verification" prefetch={false}>
+            View verification submissions
+          </Link>
+        </nav>
       </section>
     );
   }
