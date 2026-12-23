@@ -10,9 +10,14 @@ const approvalPath = 'contracts/governance/compatibility-approvals.json';
 const stagingPolicyBase = 'c68b28e49ce34edccb725ee732f54c2475da828a';
 const stagingPolicyBranch = 'release/staging-policy-baseline';
 const stagingPolicyPlan = 'docs/decisions/030-staging-closed-testing-compatibility.md';
+// Approved one-time security baseline bump: patch CVE-2026-150246 in the staging
+// runtime images using the exact fix already reviewed and merged on dev.
+const stagingSecurityPatch = 'infrastructure/docker/prepare-node-runtime.sh';
+const stagingSecurityRevision = '8a4f55e3c249eeeb380fb8b356b8a6a2819b775a';
 const stagingPolicyPaths = new Set([
   approvalPath,
   stagingPolicyPlan,
+  stagingSecurityPatch,
   '.github/workflows/ci.yml',
   'scripts/contract-gate.mjs',
   'infrastructure/hostinger/scripts/verify-staging-candidate.sh',
@@ -39,8 +44,14 @@ function verifyStagingPolicyChange(base, candidate) {
   assert.ok(
     paths.includes(approvalPath) &&
       paths.includes(stagingPolicyPlan) &&
+      paths.includes(stagingSecurityPatch) &&
       paths.every((path) => stagingPolicyPaths.has(path)),
-    'Staging policy changes may only install the approved record, plan, and workflow wiring',
+    'Staging policy changes may only install the approved record, plan, runtime security patch, and workflow wiring',
+  );
+  assert.deepEqual(
+    readFileSync(stagingSecurityPatch),
+    readGitFile(stagingSecurityRevision, stagingSecurityPatch),
+    'Staging policy runtime security patch must match the approved dev fix byte-for-byte',
   );
   const baselineBundle = readGitFile(base, bundlePath);
   assert.deepEqual(
