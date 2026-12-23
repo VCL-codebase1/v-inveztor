@@ -13,7 +13,8 @@ export function AccountShell({
     | 'organizations'
     | 'create-organization'
     | 'organization-details'
-    | 'verification';
+    | 'verification'
+    | 'submit-verification';
   title: string;
   children: ReactNode;
 }) {
@@ -49,6 +50,19 @@ export function AccountShell({
             }
           >
             Organizations
+          </Link>
+          <Link
+            href="/verification"
+            prefetch={false}
+            aria-current={
+              currentPage === 'verification'
+                ? 'page'
+                : currentPage === 'submit-verification'
+                  ? 'location'
+                  : undefined
+            }
+          >
+            Verification
           </Link>
         </nav>
       </aside>

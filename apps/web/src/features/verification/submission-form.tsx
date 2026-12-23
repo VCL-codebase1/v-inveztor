@@ -1,26 +1,10 @@
 'use client';
 
-import type { components } from '@v-inveztor/contracts';
+import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import { submitVerification } from './actions';
 
-const verificationTypes = {
-  identity: 'Identity',
-  business: 'Business',
-  address: 'Address',
-  bank_account: 'Bank account',
-} satisfies Record<
-  components['schemas']['VerificationSubmissionRequest']['verificationType'],
-  string
->;
-
-const statuses = {
-  submitted: 'Submitted',
-  under_review: 'Under review',
-  approved: 'Approved',
-  rejected: 'Rejected',
-  more_information_required: 'More information required',
-} satisfies Record<components['schemas']['VerificationSubmission']['status'], string>;
+import { verificationStatusLabels, verificationTypeLabels } from './verification-labels';
 
 export function VerificationSubmissionForm({
   profileId,
@@ -41,11 +25,16 @@ export function VerificationSubmissionForm({
   if (state.submission) {
     return (
       <section className="organization-details" aria-label="Verification receipt">
-        <p role="status">Verification status: {statuses[state.submission.status]}.</p>
+        <p role="status">
+          Verification status: {verificationStatusLabels[state.submission.status]}.
+        </p>
         <dl>
           <dt>Submission reference</dt>
           <dd>{state.submission.id}</dd>
         </dl>
+        <Link href="/verification" prefetch={false}>
+          View verification submissions
+        </Link>
       </section>
     );
   }
@@ -63,7 +52,7 @@ export function VerificationSubmissionForm({
             required
           >
             <option value="">Select a verification type</option>
-            {Object.entries(verificationTypes).map(([value, label]) => (
+            {Object.entries(verificationTypeLabels).map(([value, label]) => (
               <option key={value} value={value}>
                 {label}
               </option>
