@@ -5,6 +5,7 @@ import { useActionState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Field, Input } from '@/components/ui/Field';
 import { AUTH_COPY } from '@/lib/auth-copy';
+import { ResendVerificationForm } from './ResendVerificationForm';
 import { verifyEmail } from './verify-email-action';
 
 export function EmailVerificationForm() {
@@ -34,30 +35,33 @@ export function EmailVerificationForm() {
           </a>
         </div>
       ) : (
-        <form action={action} className="mt-4 grid gap-3.5">
-          <Field label="Email verification token">
-            <Input
-              name="token"
-              type="password"
-              autoComplete="off"
-              autoCapitalize="none"
-              spellCheck={false}
-              aria-describedby="email-verification-hint"
-              required
-            />
-            <span id="email-verification-hint" className="text-xs text-text-muted">
-              Paste your single-use verification token.
-            </span>
-          </Field>
-          {state.error && (
-            <p role="alert" className="text-sm text-danger">
-              {state.error}
-            </p>
-          )}
-          <Button type="submit" size="lg" rounded="input" disabled={pending} block>
-            {pending ? 'Verifying…' : 'Verify email'}
-          </Button>
-        </form>
+        <>
+          <form action={action} className="mt-4 grid gap-3.5">
+            <Field label="Email verification token">
+              <Input
+                name="token"
+                type="password"
+                autoComplete="off"
+                autoCapitalize="none"
+                spellCheck={false}
+                aria-describedby="email-verification-hint"
+                required
+              />
+              <span id="email-verification-hint" className="text-xs text-text-muted">
+                Paste your single-use verification token.
+              </span>
+            </Field>
+            {state.error && (
+              <p role="alert" className="text-sm text-danger">
+                {state.error}
+              </p>
+            )}
+            <Button type="submit" size="lg" rounded="input" disabled={pending} block>
+              {pending ? 'Verifying…' : 'Verify email'}
+            </Button>
+          </form>
+          <ResendVerificationForm />
+        </>
       )}
     </section>
   );
