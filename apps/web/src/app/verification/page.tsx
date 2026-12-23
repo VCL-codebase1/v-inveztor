@@ -49,9 +49,14 @@ async function Submissions({ searchParams }: Props) {
   const { submissions, page } = result;
   return (
     <>
-      <Link href="/verification/new" prefetch={false}>
-        Submit personal verification
-      </Link>
+      <nav className="organization-pagination" aria-label="Verification actions">
+        <Link href="/verification/new" prefetch={false}>
+          Submit personal verification
+        </Link>
+        <Link href="/verification/upload-intents" prefetch={false}>
+          Create document upload intent
+        </Link>
+      </nav>
       {submissions.length === 0 ? (
         <p>
           {cursor ? 'No submissions on this page.' : 'You have no verification submissions yet.'}
