@@ -1,5 +1,4 @@
 import Image from 'next/image';
-import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Container } from '@/components/ui/Container';
 import { GlassCard } from '@/components/ui/GlassCard';
@@ -70,21 +69,23 @@ export function FinancingProducts() {
                 key={row[0]!.title}
               >
                 {row.map((product) => (
-                  <Link
+                  <article
                     key={product.title}
-                    href="/financing-solutions"
-                    className="w-[min(100%,16.4rem)] text-inherit no-underline max-nav:w-[min(100%,14.75rem)] max-md:w-[calc(50%-0.4rem)] max-[30rem]:w-full"
+                    className="w-[min(100%,16.4rem)] max-nav:w-[min(100%,14.75rem)] max-md:w-[calc(50%-0.4rem)] max-[30rem]:w-full"
                   >
                     <GlassCard className="min-h-[10.4rem] w-full px-4 pt-4 pb-[1.05rem] transition duration-180 hover:-translate-y-0.5 hover:border-[rgba(77,182,157,0.35)] max-md:min-h-0">
                       <ProductMark brand={product.brand} />
                       <h3 className="mt-2.5 text-[0.98rem] font-bold text-white">
                         {product.title}
                       </h3>
+                      {product.approval === 'planned' && (
+                        <p className="mt-1.5 text-[0.8rem] font-semibold text-[#5bc8af]">Planned</p>
+                      )}
                       <p className="mt-1.5 text-[0.8rem] leading-snug text-text-muted">
                         {product.body}
                       </p>
                     </GlassCard>
-                  </Link>
+                  </article>
                 ))}
               </div>
             ))}

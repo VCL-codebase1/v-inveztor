@@ -40,26 +40,11 @@ export function VeriChek() {
             insight.
           </h2>
           <p className="mt-4 text-md leading-normal text-white/90">
-            Zurix AI is an integrated automated credit assessment and financial intelligence engine
-            that enables SMEs, corporates and financiers to evaluate financial health,
-            creditworthiness and borrowing capacity.
+            Financial information can help businesses and financiers understand financial health,
+            creditworthiness and borrowing capacity. This preview uses an illustrative score.
           </p>
-          <div className="my-6 mb-6 flex flex-wrap gap-6 max-sm:gap-4">
-            <div>
-              <strong className="block text-[1.35rem] font-bold text-white">740/1,000</strong>
-              <span className="text-xs text-text-muted">Illustrative score</span>
-            </div>
-            <div>
-              <strong className="block text-[1.35rem] font-bold text-white">5</strong>
-              <span className="text-xs text-text-muted">Assessment indicators</span>
-            </div>
-            <div>
-              <strong className="block text-[1.35rem] font-bold text-white">360°</strong>
-              <span className="text-xs text-text-muted">Financial profile view</span>
-            </div>
-          </div>
-          <Button href="/creditcheck" arrow className="max-md:min-h-11">
-            Explore Zurix AI
+          <Button href="/creditcheck" arrow className="mt-6 max-md:min-h-11">
+            Explore credit assessment
           </Button>
         </div>
 

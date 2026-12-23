@@ -1,48 +1,23 @@
 # V-Inveztor frontend
 
-Next.js and Tailwind CSS site for the V-Inveztor funding and financing marketplace.
+Next.js and Tailwind CSS site for the V-Inveztor financing marketplace. The public homepage at `/` uses the original layouts and assets from the [Website Homepage design](https://www.figma.com/design/kpacqXd2XOAeK4SBB2hHHL/V-Inveztor?node-id=1-239).
 
-## Run
+## Local development
 
-```bash
-npm install
-npm run dev
+Run these commands from the repository root.
+
+```sh
+pnpm install --frozen-lockfile
+cp apps/frontend/.env.example apps/frontend/.env.local
+pnpm dev:frontend
 ```
 
-Open [http://localhost:3000](http://localhost:3000).
+Open [the public frontend on port 3002](http://127.0.0.1:3002). Start `pnpm dev:web` in a separate terminal for sign-in and sign-up. `ACCOUNT_WEB_ORIGIN` is the server-side origin of that app. Set it to the existing account app's HTTPS origin when the frontend is approved for deployment.
 
-## Design system
+The imported portal and onboarding screens are local design previews. To review them, set `FRONTEND_DESIGN_PREVIEW=1` in the frontend's local environment and use synthetic data. These routes return 404 in production builds. The account app owns authentication and its HttpOnly sessions.
 
-Shared values live in `src/styles/tokens.css`. Layout and page styling uses Tailwind utilities. Reusable primitives take size, shape, and extra classes through props and `cn`.
+## Contract and checks
 
-Reusable pieces:
+The [monorepo OpenAPI spec](../../contracts/openapi/openapi.yaml) and [contract workflow](../../docs/api/README.md) are authoritative. The public homepage is informational. Decision 023 governs which products are enabled for intake. The funding finder links to product information. The credit gauge is illustrative.
 
-- `Button`, `GlassCard`, `Container`, `Field`, `Input`, `Select`, `Logo`, `SectionHeading`, `Pill`
-- Layout: `Header`, `Footer`, `SiteShell`
-- Dashboard: `DashCard`
-
-A visual reference is available at `/design-system`.
-
-## Units
-
-Type, spacing, radii, and layout use relative units (`rem`, `em`, `%`, `clamp`) so the interface scales across viewports.
-
-## API contract
-
-This app consumes the Inveztor OpenAPI contract (`openapi/openapi.yaml`). Do not invent endpoints or DTOs outside that contract.
-
-```bash
-# Install tools, then validate
-npm install
-npm run api:lint
-npm run api:registry
-npm run test:contract
-npm run api:types
-
-# Mock API for local UI work (Prism on :4010)
-npm run api:mock
-```
-
-Set `NEXT_PUBLIC_API_BASE_URL` from `.env.example`. Local Prism serves paths at `http://localhost:4010` (without `/api/v1`); real backends use the contract server base `/api/v1`. Typed client: `src/lib/api/client.ts`.
-
-Reference docs also live under `inveztor-openapi-contract-pack-v1/docs/`.
+Run `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build`, and the repository OpenAPI checks from the root. `pnpm build:frontend` builds this workspace on its own.
