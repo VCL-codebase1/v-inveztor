@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React, { useState, useMemo } from "react";
+import React, { useState, useMemo } from 'react';
 
 export function usePagination<T>(items: T[], pageSize = 10) {
   const [page, setPage] = useState(1);
@@ -44,7 +44,7 @@ export function TablePagination({
     <div className="px-5 sm:px-6 py-3.5 flex flex-col sm:flex-row items-center justify-between gap-3 border-t border-slate-100 dark:border-slate-800/80 bg-slate-50/40 dark:bg-slate-900/40 text-xs">
       <span className="text-slate-500 dark:text-slate-400">
         Showing <strong className="text-[#0B1526] dark:text-white">{start}</strong>–
-        <strong className="text-[#0B1526] dark:text-white">{end}</strong> of{" "}
+        <strong className="text-[#0B1526] dark:text-white">{end}</strong> of{' '}
         <strong className="text-[#0B1526] dark:text-white">{totalItems}</strong>
       </span>
 

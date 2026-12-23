@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 export function InvoicesStatusPill({ status }: { status: string }) {
-  const clean = (status || "").toLowerCase();
+  const clean = (status || '').toLowerCase();
 
-  if (clean.includes("approved")) {
+  if (clean.includes('approved')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -18,7 +18,7 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     );
   }
 
-  if (clean.includes("live") || clean.includes("auction")) {
+  if (clean.includes('live') || clean.includes('auction')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -31,7 +31,7 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     );
   }
 
-  if (clean.includes("active") || clean.includes("funded")) {
+  if (clean.includes('active') || clean.includes('funded')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -44,7 +44,7 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     );
   }
 
-  if (clean.includes("nqft") || clean.includes("rejected")) {
+  if (clean.includes('nqft') || clean.includes('rejected')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -57,7 +57,7 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     );
   }
 
-  if (clean.includes("overdue")) {
+  if (clean.includes('overdue')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -70,7 +70,7 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     );
   }
 
-  if (clean.includes("settled")) {
+  if (clean.includes('settled')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -83,7 +83,7 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     );
   }
 
-  if (clean.includes("withdrawn")) {
+  if (clean.includes('withdrawn')) {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full
@@ -106,4 +106,3 @@ export function InvoicesStatusPill({ status }: { status: string }) {
     </span>
   );
 }
-

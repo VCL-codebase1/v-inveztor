@@ -1,14 +1,8 @@
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { SiteShell } from "@/components/layout/SiteShell";
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { SiteShell } from '@/components/layout/SiteShell';
 
-export function PlaceholderPage({
-  title,
-  body,
-}: {
-  title: string;
-  body: string;
-}) {
+export function PlaceholderPage({ title, body }: { title: string; body: string }) {
   return (
     <SiteShell>
       <Container>

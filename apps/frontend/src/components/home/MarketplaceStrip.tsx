@@ -1,10 +1,10 @@
-import { Container } from "@/components/ui/Container";
+import { Container } from '@/components/ui/Container';
 
 const roles = [
-  { icon: "↗", label: "Borrowers" },
-  { icon: "♢", label: "Financiers" },
-  { icon: "◈", label: "Investors" },
-  { icon: "⌂", label: "Startups & SMEs" },
+  { icon: '↗', label: 'Borrowers' },
+  { icon: '♢', label: 'Financiers' },
+  { icon: '◈', label: 'Investors' },
+  { icon: '⌂', label: 'Startups & SMEs' },
 ];
 
 export function MarketplaceStrip() {

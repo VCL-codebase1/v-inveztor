@@ -1,6 +1,6 @@
-import { Logo } from "@/components/ui/Logo";
-import { AUTH_COPY } from "@/lib/auth-copy";
-import type { ReactNode } from "react";
+import { Logo } from '@/components/ui/Logo';
+import { AUTH_COPY } from '@/lib/auth-copy';
+import type { ReactNode } from 'react';
 
 export function AuthShell({
   children,

@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import React from "react";
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
-import { openDocInNewTab } from "@/lib/portal/documents";
+import React from 'react';
+import type { InvoiceItem } from '@/lib/vendor-portal/types';
+import { openDocInNewTab } from '@/lib/portal/documents';
 
 interface InvoiceDetailInfoCardProps {
   invoice: InvoiceItem | null;
@@ -10,40 +10,33 @@ interface InvoiceDetailInfoCardProps {
 }
 
 function formatClassWithRange(cls?: string): string {
-  const c = (cls || "").toLowerCase();
-  if (c.includes("starter")) return "Starter · Up to ₦2M";
-  if (c.includes("standard")) return "Standard · ₦2M to ₦10M";
-  if (c.includes("premium")) return "Premium · ₦10M to ₦20M";
-  if (c.includes("high")) return "High Ticket · above ₦20M";
-  return "Standard · ₦2M to ₦10M";
+  const c = (cls || '').toLowerCase();
+  if (c.includes('starter')) return 'Starter · Up to ₦2M';
+  if (c.includes('standard')) return 'Standard · ₦2M to ₦10M';
+  if (c.includes('premium')) return 'Premium · ₦10M to ₦20M';
+  if (c.includes('high')) return 'High Ticket · above ₦20M';
+  return 'Standard · ₦2M to ₦10M';
 }
 
-export function InvoiceDetailInfoCard({
-  invoice,
-  financedRateAmount,
-}: InvoiceDetailInfoCardProps) {
+export function InvoiceDetailInfoCard({ invoice, financedRateAmount }: InvoiceDetailInfoCardProps) {
   return (
     <div
       className="p-5 sm:p-6 rounded-2xl bg-white dark:bg-slate-900
         border border-slate-200/80 dark:border-slate-800 shadow-xs space-y-4"
     >
-      <h3 className="text-sm font-bold text-slate-900 dark:text-white font-mono">
-        Details
-      </h3>
+      <h3 className="text-sm font-bold text-slate-900 dark:text-white font-mono">Details</h3>
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 text-xs">
         <div>
           <span className="text-slate-400 block text-xs mb-1">PO number</span>
           <span className="font-bold text-slate-900 dark:text-white font-mono">
-            {invoice?.poNumber || "—"}
+            {invoice?.poNumber || '—'}
           </span>
         </div>
 
         <div>
-          <span className="text-slate-400 block text-xs mb-1">
-            Payment terms
-          </span>
+          <span className="text-slate-400 block text-xs mb-1">Payment terms</span>
           <span className="font-bold text-slate-900 dark:text-white font-mono">
-            {invoice?.paymentTerms || "—"}
+            {invoice?.paymentTerms || '—'}
           </span>
         </div>
 
@@ -55,12 +48,10 @@ export function InvoiceDetailInfoCard({
         </div>
 
         <div>
-          <span className="text-slate-400 block text-xs mb-1">
-            Advance rate
-          </span>
+          <span className="text-slate-400 block text-xs mb-1">Advance rate</span>
           <span className="font-bold text-slate-900 dark:text-white font-mono">
             {Math.round(Number(invoice?.advanceRatePercent || 80))}% · ₦
-            {Math.round(financedRateAmount).toLocaleString("en-NG")}
+            {Math.round(financedRateAmount).toLocaleString('en-NG')}
           </span>
         </div>
 
@@ -76,9 +67,9 @@ export function InvoiceDetailInfoCard({
                 Invoice
               </button>
             ) : (
-              "Invoice"
+              'Invoice'
             )}
-            {", "}
+            {', '}
             {invoice?.deliveryNoteUrl ? (
               <button
                 type="button"
@@ -88,9 +79,9 @@ export function InvoiceDetailInfoCard({
                 delivery note
               </button>
             ) : (
-              "delivery note"
+              'delivery note'
             )}
-            {", GRN"}
+            {', GRN'}
           </div>
         </div>
       </div>

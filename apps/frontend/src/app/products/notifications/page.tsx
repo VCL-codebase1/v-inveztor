@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { DashCard } from "@/components/dashboard/DashCard";
-import { Pill, PillButton } from "@/components/ui/Pill";
-import { cn } from "@/lib/cn";
+import { useState } from 'react';
+import { DashCard } from '@/components/dashboard/DashCard';
+import { Pill, PillButton } from '@/components/ui/Pill';
+import { cn } from '@/lib/cn';
 
 type NotificationItem = {
   id: string;
@@ -14,21 +14,21 @@ type NotificationItem = {
 
 const INITIAL_NOTIFICATIONS: NotificationItem[] = [
   {
-    id: "welcome",
-    title: "Welcome to V-Inveztor",
-    body: "Create an organisation and complete verification to start using products.",
+    id: 'welcome',
+    title: 'Welcome to V-Inveztor',
+    body: 'Create an organisation and complete verification to start using products.',
     read: false,
   },
   {
-    id: "security",
-    title: "Security",
-    body: "A new sign in was detected on your account",
+    id: 'security',
+    title: 'Security',
+    body: 'A new sign in was detected on your account',
     read: false,
   },
   {
-    id: "verification",
-    title: "Verification",
-    body: "Submit your business documents to activate your organisation",
+    id: 'verification',
+    title: 'Verification',
+    body: 'Submit your business documents to activate your organisation',
     read: false,
   },
 ];
@@ -37,9 +37,7 @@ export default function DashboardNotificationsPage() {
   const [items, setItems] = useState(INITIAL_NOTIFICATIONS);
 
   function markAsRead(id: string) {
-    setItems((prev) =>
-      prev.map((item) => (item.id === id ? { ...item, read: true } : item)),
-    );
+    setItems((prev) => prev.map((item) => (item.id === id ? { ...item, read: true } : item)));
   }
 
   return (
@@ -54,8 +52,8 @@ export default function DashboardNotificationsPage() {
         <DashCard
           key={item.id}
           className={cn(
-            "flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-start",
-            item.read && "opacity-65",
+            'flex items-center justify-between gap-4 max-sm:flex-col max-sm:items-start',
+            item.read && 'opacity-65',
           )}
         >
           <div>

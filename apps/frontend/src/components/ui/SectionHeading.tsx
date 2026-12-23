@@ -1,21 +1,21 @@
-import type { ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import type { ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 export function SectionHeading({
   kicker,
   title,
   description,
-  align = "left",
+  align = 'left',
   className,
 }: {
   kicker?: string;
   title: ReactNode;
   description?: ReactNode;
-  align?: "left" | "center";
+  align?: 'left' | 'center';
   className?: string;
 }) {
   return (
-    <div className={cn(align === "center" && "text-center", className)}>
+    <div className={cn(align === 'center' && 'text-center', className)}>
       {kicker ? <p className="type-eyebrow type-muted">{kicker}</p> : null}
       <h2 className="type-display">{title}</h2>
       {description ? <div className="type-body type-muted">{description}</div> : null}

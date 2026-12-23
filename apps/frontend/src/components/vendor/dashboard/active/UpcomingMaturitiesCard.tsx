@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import React from "react";
-import Link from "next/link";
-import { PORTAL_CARD, PORTAL_CARD_TITLE } from "@/components/portal/ui/card";
-import { cn } from "@/lib/cn";
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
-import { formatNaira } from "./types";
+import React from 'react';
+import Link from 'next/link';
+import { PORTAL_CARD, PORTAL_CARD_TITLE } from '@/components/portal/ui/card';
+import { cn } from '@/lib/cn';
+import type { InvoiceItem } from '@/lib/vendor-portal/types';
+import { formatNaira } from './types';
 
 interface UpcomingMaturitiesCardProps {
   invoices: InvoiceItem[];
@@ -13,8 +13,8 @@ interface UpcomingMaturitiesCardProps {
 }
 
 function formatMaturityDate(dateStr?: string): string {
-  if (!dateStr) return "N/A";
-  const [y, m, d] = dateStr.slice(0, 10).split("-");
+  if (!dateStr) return 'N/A';
+  const [y, m, d] = dateStr.slice(0, 10).split('-');
   return y && m && d ? `${d}/${m}/${y}` : dateStr;
 }
 
@@ -23,14 +23,14 @@ export function UpcomingMaturitiesCard({ invoices, className }: UpcomingMaturiti
   const maturities = React.useMemo(
     () =>
       invoices
-        .filter((inv) => inv.status === "funded" || inv.status === "active")
+        .filter((inv) => inv.status === 'funded' || inv.status === 'active')
         .sort((a, b) => a.dueDate.localeCompare(b.dueDate))
         .slice(0, 3),
     [invoices],
   );
 
   return (
-    <div className={cn(PORTAL_CARD, "w-full overflow-hidden", className)}>
+    <div className={cn(PORTAL_CARD, 'w-full overflow-hidden', className)}>
       <div className="flex h-[45.4px] items-center px-[17.6px]">
         <h3 className={PORTAL_CARD_TITLE}>Upcoming maturities</h3>
       </div>
@@ -41,7 +41,7 @@ export function UpcomingMaturitiesCard({ invoices, className }: UpcomingMaturiti
         </p>
       ) : (
         maturities.map((inv) => {
-          const amount = parseFloat(inv.amountInNaira || "0") || 0;
+          const amount = parseFloat(inv.amountInNaira || '0') || 0;
           return (
             <Link
               key={inv.id}

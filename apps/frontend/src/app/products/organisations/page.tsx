@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useState, type FormEvent } from "react";
-import { DashCard } from "@/components/dashboard/DashCard";
-import { Button } from "@/components/ui/Button";
-import { Field, Input, Select } from "@/components/ui/Field";
-import { Pill } from "@/components/ui/Pill";
+import { useState, type FormEvent } from 'react';
+import { DashCard } from '@/components/dashboard/DashCard';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
+import { Pill } from '@/components/ui/Pill';
 
 type Organisation = {
   id: string;
@@ -12,28 +12,42 @@ type Organisation = {
   type: string;
   rcNumber: string;
   role: string;
-  status: "Verified" | "In review";
+  status: 'Verified' | 'In review';
 };
 
 const DEMO_ORGANISATIONS: Organisation[] = [
-  { id: "org-1", legalName: "Nkiru Retail Ltd", type: "Vendor / Supplier (Corporate)", rcNumber: "RC 1432567", role: "Owner", status: "Verified" },
-  { id: "org-2", legalName: "Obi Capital Partners", type: "Financier (Corporate)", rcNumber: "RC 1820094", role: "Admin", status: "In review" },
+  {
+    id: 'org-1',
+    legalName: 'Nkiru Retail Ltd',
+    type: 'Vendor / Supplier (Corporate)',
+    rcNumber: 'RC 1432567',
+    role: 'Owner',
+    status: 'Verified',
+  },
+  {
+    id: 'org-2',
+    legalName: 'Obi Capital Partners',
+    type: 'Financier (Corporate)',
+    rcNumber: 'RC 1820094',
+    role: 'Admin',
+    status: 'In review',
+  },
 ];
 
 const ORG_TYPE_LABEL: Record<string, string> = {
-  financier_corporate: "Financier (Corporate)",
-  financier_individual: "Financier (Individual)",
-  vendor_corporate: "Vendor / Supplier (Corporate)",
+  financier_corporate: 'Financier (Corporate)',
+  financier_individual: 'Financier (Individual)',
+  vendor_corporate: 'Vendor / Supplier (Corporate)',
 };
 
 export default function DashboardOrganisationsPage() {
   const [created, setCreated] = useState(false);
   const [orgs, setOrgs] = useState(DEMO_ORGANISATIONS);
   const [form, setForm] = useState({
-    legalName: "",
-    tradingName: "",
-    orgType: "financier_corporate",
-    rcNumber: "",
+    legalName: '',
+    tradingName: '',
+    orgType: 'financier_corporate',
+    rcNumber: '',
   });
 
   function onSubmit(e: FormEvent) {
@@ -45,12 +59,12 @@ export default function DashboardOrganisationsPage() {
           id: `org-${prev.length + 1}`,
           legalName: form.legalName.trim(),
           type: ORG_TYPE_LABEL[form.orgType] ?? form.orgType,
-          rcNumber: form.rcNumber.trim() || "—",
-          role: "Owner",
-          status: "In review",
+          rcNumber: form.rcNumber.trim() || '—',
+          role: 'Owner',
+          status: 'In review',
         },
       ]);
-      setForm({ ...form, legalName: "", tradingName: "", rcNumber: "" });
+      setForm({ ...form, legalName: '', tradingName: '', rcNumber: '' });
     }
     setCreated(true);
     setTimeout(() => setCreated(false), 3000);
@@ -63,8 +77,8 @@ export default function DashboardOrganisationsPage() {
           Organisations
         </h1>
         <p className="mt-1.5 text-[0.925rem] leading-snug text-white/80">
-          A vendor or Investor organisation is needed to use a product.
-          Verification belongs to the organisation, so you do it once.
+          A vendor or Investor organisation is needed to use a product. Verification belongs to the
+          organisation, so you do it once.
         </p>
       </div>
 
@@ -77,7 +91,7 @@ export default function DashboardOrganisationsPage() {
                 {org.type} · {org.rcNumber} · You are {org.role}
               </p>
             </div>
-            <Pill variant={org.status === "Verified" ? "verified" : "muted"}>{org.status}</Pill>
+            <Pill variant={org.status === 'Verified' ? 'verified' : 'muted'}>{org.status}</Pill>
           </div>
         </DashCard>
       ))}
@@ -124,7 +138,7 @@ export default function DashboardOrganisationsPage() {
         </Field>
 
         <Button type="submit" variant="accent" size="md" rounded="md" block>
-          {created ? "Organisation created ✓" : "Create organisation"}
+          {created ? 'Organisation created ✓' : 'Create organisation'}
         </Button>
       </form>
     </div>

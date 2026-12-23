@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import { GradientDropdown, type DropdownOption } from "./GradientDropdown";
+import React from 'react';
+import { GradientDropdown, type DropdownOption } from './GradientDropdown';
 
 interface InvoiceDetailsSectionProps {
   invoiceNumber: string;
@@ -14,8 +14,8 @@ interface InvoiceDetailsSectionProps {
   onPoNumberChange: (val: string) => void;
   grnNumber: string;
   onGrnNumberChange: (val: string) => void;
-  currency: "NGN" | "USD";
-  onCurrencyChange: (val: "NGN" | "USD") => void;
+  currency: 'NGN' | 'USD';
+  onCurrencyChange: (val: 'NGN' | 'USD') => void;
   amountInDollars: string;
   onAmountInDollarsChange: (val: string) => void;
   amountInNaira: string;
@@ -66,9 +66,7 @@ export function InvoiceDetailsSection({
 
   return (
     <div className="space-y-3">
-      <h4 className="text-xs font-bold text-[#0D2242] dark:text-[#4DB69D]">
-        Invoice details
-      </h4>
+      <h4 className="text-xs font-bold text-[#0D2242] dark:text-[#4DB69D]">Invoice details</h4>
 
       {/* Invoice Number */}
       <div>
@@ -140,10 +138,7 @@ export function InvoiceDetailsSection({
 
         <div>
           <label className="block text-xs font-bold text-[#0B1526] dark:text-slate-200 mb-1">
-            GRN{" "}
-            <span className="font-normal text-[#64748B] dark:text-slate-400">
-              (Optional)
-            </span>
+            GRN <span className="font-normal text-[#64748B] dark:text-slate-400">(Optional)</span>
           </label>
           <div className={gradientBoxClass}>
             <input
@@ -177,7 +172,7 @@ export function InvoiceDetailsSection({
         <GradientDropdown
           value={currency}
           options={currencyOptions}
-          onChange={(val) => onCurrencyChange(val as "NGN" | "USD")}
+          onChange={(val) => onCurrencyChange(val as 'NGN' | 'USD')}
         />
       </div>
 
@@ -187,7 +182,7 @@ export function InvoiceDetailsSection({
           <label className="block text-xs font-bold text-[#0B1526] dark:text-slate-200 mb-1">
             Amount in dollars ($)
           </label>
-          {currency === "NGN" ? (
+          {currency === 'NGN' ? (
             <div className="p-[1.2px] rounded-xl bg-slate-200 dark:bg-slate-800 transition-all">
               <input
                 type="text"
@@ -206,7 +201,7 @@ export function InvoiceDetailsSection({
                 placeholder="0"
                 value={amountInDollars}
                 onChange={(e) => {
-                  const clean = e.target.value.replace(/[^0-9.]/g, "");
+                  const clean = e.target.value.replace(/[^0-9.]/g, '');
                   onAmountInDollarsChange(clean);
                 }}
                 className={inputClass}
@@ -219,7 +214,7 @@ export function InvoiceDetailsSection({
           <label className="block text-xs font-bold text-[#0B1526] dark:text-slate-200 mb-1">
             Amount in naira (₦, excl. VAT)
           </label>
-          {currency === "USD" ? (
+          {currency === 'USD' ? (
             <div className="p-[1.2px] rounded-xl bg-slate-200 dark:bg-slate-800 transition-all">
               <input
                 type="text"
@@ -239,9 +234,9 @@ export function InvoiceDetailsSection({
                 placeholder="0"
                 value={amountInNaira}
                 onChange={(e) => {
-                  const clean = e.target.value.replace(/[^0-9.]/g, "");
+                  const clean = e.target.value.replace(/[^0-9.]/g, '');
                   const num = parseFloat(clean);
-                  onAmountInNairaChange(isNaN(num) ? "" : num.toLocaleString());
+                  onAmountInNairaChange(isNaN(num) ? '' : num.toLocaleString());
                 }}
                 className={inputClass}
               />
@@ -252,9 +247,8 @@ export function InvoiceDetailsSection({
 
       {/* Dynamic conversion helper text */}
       <p className="text-[11px] text-[#64748B] dark:text-slate-400 leading-tight">
-        Dollar invoices are converted to naira at ₦
-        {exchangeRate.toLocaleString()} per $1 (sample rate). Financing is
-        worked out on the naira amount.
+        Dollar invoices are converted to naira at ₦{exchangeRate.toLocaleString()} per $1 (sample
+        rate). Financing is worked out on the naira amount.
       </p>
     </div>
   );

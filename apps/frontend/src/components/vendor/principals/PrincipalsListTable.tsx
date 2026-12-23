@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import React from "react";
-import { useRouter } from "next/navigation";
-import type { PrincipalItem } from "@/lib/vendor-portal/types";
-import { TablePagination, usePagination } from "@/components/portal/TablePagination";
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import type { PrincipalItem } from '@/lib/vendor-portal/types';
+import { TablePagination, usePagination } from '@/components/portal/TablePagination';
 
 export interface PrincipalsListTableProps {
   principals: PrincipalItem[];
@@ -13,13 +13,13 @@ export interface PrincipalsListTableProps {
 }
 
 function resolveRelationshipText(item: PrincipalItem): string {
-  const isApproved = item.status === "approved";
-  const isInvited = item.status === "invited";
-  const isRejected = item.status === "rejected";
+  const isApproved = item.status === 'approved';
+  const isInvited = item.status === 'invited';
+  const isRejected = item.status === 'rejected';
 
   if (isApproved) {
-    const trades = typeof item.tradesCount === "number" ? item.tradesCount : 0;
-    return `Active · ${trades} ${trades === 1 ? "trade" : "trades"}`;
+    const trades = typeof item.tradesCount === 'number' ? item.tradesCount : 0;
+    return `Active · ${trades} ${trades === 1 ? 'trade' : 'trades'}`;
   }
 
   if (item.relationship) {
@@ -28,20 +28,18 @@ function resolveRelationshipText(item: PrincipalItem): string {
 
   if (isInvited) {
     const addedDate = item.addedAt ? new Date(item.addedAt) : new Date();
-    const elapsedDays = Math.floor(
-      (Date.now() - addedDate.getTime()) / (1000 * 60 * 60 * 24),
-    );
+    const elapsedDays = Math.floor((Date.now() - addedDate.getTime()) / (1000 * 60 * 60 * 24));
     const daysRemaining = Math.max(1, 14 - elapsedDays);
     return item.email
-      ? `Invite sent to ${item.email} · expires in ${daysRemaining} ${daysRemaining === 1 ? "day" : "days"}`
-      : "KYC submitted · compliance reviewing";
+      ? `Invite sent to ${item.email} · expires in ${daysRemaining} ${daysRemaining === 1 ? 'day' : 'days'}`
+      : 'KYC submitted · compliance reviewing';
   }
 
   if (isRejected) {
-    return item.note || "Declined by compliance review";
+    return item.note || 'Declined by compliance review';
   }
 
-  return item.note || "KYC submitted · compliance reviewing";
+  return item.note || 'KYC submitted · compliance reviewing';
 }
 
 export function PrincipalsListTable({
@@ -64,8 +62,7 @@ export function PrincipalsListTable({
       {/* Sub-header row with description + Add Principal button */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <p className="text-xs text-[#64748B] dark:text-slate-400">
-          Blue-chip buyers you can raise invoices against, each approved by
-          compliance.
+          Blue-chip buyers you can raise invoices against, each approved by compliance.
         </p>
 
         <button
@@ -100,15 +97,15 @@ export function PrincipalsListTable({
               {pagedPrincipals.map((item) => {
                 const initials = item.name
                   .split(/\s+/)
-                  .map((w) => w[0] || "")
-                  .join("")
+                  .map((w) => w[0] || '')
+                  .join('')
                   .slice(0, 2)
                   .toUpperCase();
 
-                const isApproved = item.status === "approved";
-                const isInvited = item.status === "invited";
-                const isActionReq = item.status === "action_required";
-                const isRejected = item.status === "rejected";
+                const isApproved = item.status === 'approved';
+                const isInvited = item.status === 'invited';
+                const isActionReq = item.status === 'action_required';
+                const isRejected = item.status === 'rejected';
                 const relationshipText = resolveRelationshipText(item);
 
                 return (
@@ -120,7 +117,7 @@ export function PrincipalsListTable({
                     <td className="py-3.5 px-5">
                       <div className="flex items-center gap-3">
                         <div className="w-9 h-9 rounded-lg bg-[#F5E6D3] dark:bg-amber-950/50 text-[#0B1526] dark:text-amber-300 font-bold text-xs flex items-center justify-center shrink-0">
-                          {initials || "PR"}
+                          {initials || 'PR'}
                         </div>
                         <span className="font-bold text-[#0B1526] dark:text-white">
                           {item.name}
@@ -160,9 +157,7 @@ export function PrincipalsListTable({
 
                     {/* Relationship Column */}
                     <td className="py-3.5 px-4 text-[#0B1526] dark:text-slate-300 max-w-xs">
-                      <p className="leading-snug font-medium">
-                        {relationshipText}
-                      </p>
+                      <p className="leading-snug font-medium">{relationshipText}</p>
                     </td>
 
                     {/* Action Button */}
@@ -173,7 +168,7 @@ export function PrincipalsListTable({
                           onClick={() => {
                             const targetId = item.principalId || item.id;
                             router.push(
-                              `/vendors/invoices?principal=${encodeURIComponent(item.name)}${targetId ? `&principalId=${encodeURIComponent(targetId)}` : ""}`,
+                              `/vendors/invoices?principal=${encodeURIComponent(item.name)}${targetId ? `&principalId=${encodeURIComponent(targetId)}` : ''}`,
                             );
                           }}
                           className="px-4 py-2 rounded-xl bg-portal-navy text-white text-xs font-bold shadow-btn-glow cursor-pointer transition-all active:scale-[0.98]"
@@ -196,7 +191,7 @@ export function PrincipalsListTable({
                           >
                             {(item.remindersSentCount ?? 0) > 0
                               ? `Remind principal (${item.remindersSentCount}/2)`
-                              : "Resend invite"}
+                              : 'Resend invite'}
                           </button>
                         )
                       ) : isActionReq && onUpdateRequest ? (
@@ -211,11 +206,11 @@ export function PrincipalsListTable({
                         <span
                           className={
                             isRejected
-                              ? "inline-block px-4 py-2 rounded-xl bg-red-100 text-red-600 text-xs font-bold"
-                              : "inline-block px-4 py-2 rounded-xl bg-[#E3EAF6] text-[#0D2242] text-xs font-bold shadow-[0_0_16px_rgba(120,190,255,0.35)]"
+                              ? 'inline-block px-4 py-2 rounded-xl bg-red-100 text-red-600 text-xs font-bold'
+                              : 'inline-block px-4 py-2 rounded-xl bg-[#E3EAF6] text-[#0D2242] text-xs font-bold shadow-[0_0_16px_rgba(120,190,255,0.35)]'
                           }
                         >
-                          {isRejected ? "Declined" : "Under review"}
+                          {isRejected ? 'Declined' : 'Under review'}
                         </span>
                       )}
                     </td>

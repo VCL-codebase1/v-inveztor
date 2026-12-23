@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import React from "react";
-import Link from "next/link";
-import { cn } from "@/lib/cn";
+import React from 'react';
+import Link from 'next/link';
+import { cn } from '@/lib/cn';
 
 export interface WhileYouWaitCardProps {
   profileHref?: string;
@@ -13,28 +13,32 @@ export interface WhileYouWaitCardProps {
 }
 
 const ROW =
-  "flex min-h-[56px] flex-1 flex-col justify-center border-t border-[#EEF0F4] px-[17.6px] text-left transition-colors hover:bg-[#F8FAFD] dark:border-slate-800 dark:hover:bg-slate-800/40";
+  'flex min-h-[56px] flex-1 flex-col justify-center border-t border-[#EEF0F4] px-[17.6px] text-left transition-colors hover:bg-[#F8FAFD] dark:border-slate-800 dark:hover:bg-slate-800/40';
 
 function RowText({ title, subtitle }: { title: string; subtitle: string }) {
   return (
     <>
-      <span className="text-[12.5px] leading-4 font-semibold text-[#0B1526] dark:text-white">{title}</span>
-      <span className="mt-[2px] text-[11.2px] leading-[14px] text-[#9AA0AB] dark:text-slate-400">{subtitle}</span>
+      <span className="text-[12.5px] leading-4 font-semibold text-[#0B1526] dark:text-white">
+        {title}
+      </span>
+      <span className="mt-[2px] text-[11.2px] leading-[14px] text-[#9AA0AB] dark:text-slate-400">
+        {subtitle}
+      </span>
     </>
   );
 }
 
 export function WhileYouWaitCard({
-  profileHref = "/vendors/profile",
+  profileHref = '/vendors/profile',
   onReviewProfile,
   onUploadMoreDocs,
   onSecureAccount,
-  className = "",
+  className = '',
 }: WhileYouWaitCardProps) {
   return (
     <div
       className={cn(
-        "flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(13,34,66,0.04)] ring-1 ring-[#E6EAF2] dark:bg-slate-900 dark:ring-slate-800",
+        'flex w-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_1px_2px_rgba(13,34,66,0.04)] ring-1 ring-[#E6EAF2] dark:bg-slate-900 dark:ring-slate-800',
         className,
       )}
     >

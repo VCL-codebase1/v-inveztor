@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 /**
  * Client-side auth session.
@@ -10,7 +10,7 @@
  *   storage when that is settled; nothing else needs to change.
  */
 
-const REFRESH_KEY = "vi-refresh-token";
+const REFRESH_KEY = 'vi-refresh-token';
 
 let accessToken: string | null = null;
 let accessExpiresAt = 0;
@@ -31,7 +31,7 @@ export const session = {
   },
 
   getRefreshToken(): string | null {
-    if (typeof window === "undefined") return null;
+    if (typeof window === 'undefined') return null;
     try {
       return window.sessionStorage.getItem(REFRESH_KEY);
     } catch {

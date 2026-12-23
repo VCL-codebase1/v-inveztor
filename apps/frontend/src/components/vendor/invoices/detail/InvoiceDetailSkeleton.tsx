@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 export function InvoiceDetailSkeleton() {
   return (
@@ -87,4 +87,3 @@ export function InvoiceDetailSkeleton() {
     </div>
   );
 }
-

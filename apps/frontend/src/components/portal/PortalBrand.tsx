@@ -1,12 +1,12 @@
-import Image from "next/image";
-import Link from "next/link";
+import Image from 'next/image';
+import Link from 'next/link';
 
 /**
  * IDF product mark used in the portal sidebar + mobile top bar.
  * The portals live under the IDF product, so they carry the IDF logo rather
  * than the V-Inveztor marketplace logo.
  */
-export function PortalBrand({ href = "/vendors/dashboard" }: { href?: string }) {
+export function PortalBrand({ href = '/vendors/dashboard' }: { href?: string }) {
   return (
     <Link
       href={href}

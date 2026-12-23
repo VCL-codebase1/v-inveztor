@@ -1,13 +1,13 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { Logo } from "@/components/ui/Logo";
-import { navLinks } from "@/lib/content";
-import { cn } from "@/lib/cn";
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { Logo } from '@/components/ui/Logo';
+import { navLinks } from '@/lib/content';
+import { cn } from '@/lib/cn';
 
 export function Header() {
   const pathname = usePathname();
@@ -35,13 +35,13 @@ export function Header() {
                 key={item.href}
                 href={item.href}
                 className={cn(
-                  "type-nav whitespace-nowrap no-underline hover:text-white",
-                  pathname === item.href && "text-white",
+                  'type-nav whitespace-nowrap no-underline hover:text-white',
+                  pathname === item.href && 'text-white',
                 )}
-                aria-current={pathname === item.href ? "page" : undefined}
+                aria-current={pathname === item.href ? 'page' : undefined}
               >
                 {item.label}
-                {item.href === "/financing-solutions" ? (
+                {item.href === '/financing-solutions' ? (
                   <span className="ml-0.5 inline-block text-[0.65em] opacity-70" aria-hidden="true">
                     ⌄
                   </span>
@@ -66,19 +66,14 @@ export function Header() {
               className="hidden size-11 items-center justify-center rounded-full border border-white/28 bg-transparent text-white max-nav:inline-flex"
               aria-expanded={open}
               aria-controls="mobile-nav"
-              aria-label={open ? "Close menu" : "Open menu"}
+              aria-label={open ? 'Close menu' : 'Open menu'}
               onClick={() => setOpen((value) => !value)}
             >
-              {open ? "✕" : "☰"}
+              {open ? '✕' : '☰'}
             </button>
           </div>
         </Container>
-        <div
-          className={cn(
-            "border-t border-white/8 bg-navy max-nav:block",
-            !open && "hidden",
-          )}
-        >
+        <div className={cn('border-t border-white/8 bg-navy max-nav:block', !open && 'hidden')}>
           <Container>
             <nav
               id="mobile-nav"

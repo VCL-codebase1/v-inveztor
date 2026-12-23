@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useRouter } from 'next/navigation';
+import { useEffect, useMemo, useState } from 'react';
 import {
   ActionRow,
   FileUpload,
@@ -15,45 +15,45 @@ import {
   SubmittedView,
   fieldClass,
   resolveAccountName,
-} from "@/components/onboarding/shared";
-import { isWeakPin } from "@/lib/idf-vendor-onboarding";
+} from '@/components/onboarding/shared';
+import { isWeakPin } from '@/lib/idf-vendor-onboarding';
 import {
   emptyIndividualDraft,
   loadIndividualDraft,
   saveIndividualDraft,
   type FinancierIndividualDraft,
-} from "@/lib/idf-financier-individual";
+} from '@/lib/idf-financier-individual';
 
 const STEPS = [
   {
-    title: "Personal details",
-    copy: "Compliance checks every item. Accurate details speed up approval.",
-    illustration: "/images/onboarding/step-5-contacts.png",
+    title: 'Personal details',
+    copy: 'Compliance checks every item. Accurate details speed up approval.',
+    illustration: '/images/onboarding/step-5-contacts.png',
   },
   {
-    title: "Residential address",
-    copy: "Compliance checks every item. Accurate details speed up approval.",
-    illustration: "/images/onboarding/step-3-location.png",
+    title: 'Residential address',
+    copy: 'Compliance checks every item. Accurate details speed up approval.',
+    illustration: '/images/onboarding/step-3-location.png',
   },
   {
-    title: "Source of funds",
-    copy: "Compliance checks every item. Accurate details speed up approval.",
-    illustration: "/images/onboarding/step-6-bank.png",
+    title: 'Source of funds',
+    copy: 'Compliance checks every item. Accurate details speed up approval.',
+    illustration: '/images/onboarding/step-6-bank.png',
   },
   {
-    title: "Bank account",
-    copy: "Your Operational Account is where disbursed financing becomes available to withdraw.",
-    illustration: "/images/onboarding/step-6-bank.png",
+    title: 'Bank account',
+    copy: 'Your Operational Account is where disbursed financing becomes available to withdraw.',
+    illustration: '/images/onboarding/step-6-bank.png',
   },
   {
-    title: "Secure your money movement",
-    copy: "Your PIN approves every withdrawal from your wallet. Choose one only you know.",
-    illustration: "/images/onboarding/step-8-pin.png",
+    title: 'Secure your money movement',
+    copy: 'Your PIN approves every withdrawal from your wallet. Choose one only you know.',
+    illustration: '/images/onboarding/step-8-pin.png',
   },
   {
-    title: "Almost there",
+    title: 'Almost there',
     copy: "One last look, then it's off to our compliance team.",
-    illustration: "/images/onboarding/step-9-review.png",
+    illustration: '/images/onboarding/step-9-review.png',
   },
 ] as const;
 
@@ -62,7 +62,7 @@ const TOTAL = 6;
 export function FinancierIndividualOnboarding() {
   const router = useRouter();
   const [draft, setDraft] = useState<FinancierIndividualDraft>(emptyIndividualDraft);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   const [hidePin, setHidePin] = useState(true);
   const [ready, setReady] = useState(false);
 
@@ -78,43 +78,43 @@ export function FinancierIndividualOnboarding() {
   const reviewItems = useMemo(
     () => [
       {
-        label: "Personal",
+        label: 'Personal',
         value: draft.fullName
-          ? `${draft.title ? `${draft.title} ` : ""}${draft.fullName}${
-              draft.dateOfBirth ? ` · born ${draft.dateOfBirth}` : ""
-            }${draft.occupation ? ` · ${draft.occupation}` : ""}`
-          : "Not entered yet",
+          ? `${draft.title ? `${draft.title} ` : ''}${draft.fullName}${
+              draft.dateOfBirth ? ` · born ${draft.dateOfBirth}` : ''
+            }${draft.occupation ? ` · ${draft.occupation}` : ''}`
+          : 'Not entered yet',
         step: 1,
       },
       {
-        label: "Identity",
-        value: draft.ninFile ? "NIN uploaded" : "NIN not uploaded",
+        label: 'Identity',
+        value: draft.ninFile ? 'NIN uploaded' : 'NIN not uploaded',
         step: 1,
       },
       {
-        label: "Address",
+        label: 'Address',
         value: draft.residentialAddress
-          ? `${draft.residentialAddress}${draft.nipost ? ` · NIPOST ${draft.nipost}` : ""}`
-          : "Address not entered yet",
+          ? `${draft.residentialAddress}${draft.nipost ? ` · NIPOST ${draft.nipost}` : ''}`
+          : 'Address not entered yet',
         step: 2,
       },
       {
-        label: "Source of funds",
+        label: 'Source of funds',
         value: draft.sourceOfFunds
-          ? `${draft.sourceOfFunds}${draft.proofOfFundsFile ? " · proof uploaded" : ""}`
-          : "Not selected yet",
+          ? `${draft.sourceOfFunds}${draft.proofOfFundsFile ? ' · proof uploaded' : ''}`
+          : 'Not selected yet',
         step: 3,
       },
       {
-        label: "Bank",
+        label: 'Bank',
         value: draft.accountVerified
           ? `${draft.bankName} ···${draft.accountNumber.slice(-4)} · ${draft.accountName}`
-          : "Bank details incomplete",
+          : 'Bank details incomplete',
         step: 4,
       },
       {
-        label: "Transaction PIN",
-        value: draft.pin.length === 4 ? "4-digit PIN created" : "PIN not created yet",
+        label: 'Transaction PIN',
+        value: draft.pin.length === 4 ? '4-digit PIN created' : 'PIN not created yet',
         step: 5,
       },
     ],
@@ -123,7 +123,7 @@ export function FinancierIndividualOnboarding() {
 
   function update(patch: Partial<FinancierIndividualDraft>) {
     setDraft((current) => ({ ...current, ...patch }));
-    setError("");
+    setError('');
   }
 
   function persist(next: FinancierIndividualDraft) {
@@ -133,46 +133,62 @@ export function FinancierIndividualOnboarding() {
 
   function goTo(step: number) {
     persist({ ...draft, step });
-    setError("");
+    setError('');
   }
 
   function saveAndLeave() {
     saveIndividualDraft(draft);
-    router.push("/products");
+    router.push('/products');
   }
 
   function validate(): string {
     switch (draft.step) {
       case 1:
-        if (!draft.ninFile || !draft.title.trim() || !draft.fullName.trim() || !draft.dateOfBirth || !draft.occupation.trim()) {
-          return "Upload your NIN and complete title, full name, date of birth, and occupation.";
+        if (
+          !draft.ninFile ||
+          !draft.title.trim() ||
+          !draft.fullName.trim() ||
+          !draft.dateOfBirth ||
+          !draft.occupation.trim()
+        ) {
+          return 'Upload your NIN and complete title, full name, date of birth, and occupation.';
         }
-        return "";
+        return '';
       case 2:
-        if (!draft.utilityBillFile || !draft.residentialAddress.trim() || draft.nipost.replace(/\D/g, "").length !== 11) {
-          return "Upload a utility bill and enter the residential address with an 11-digit NIPOST code.";
+        if (
+          !draft.utilityBillFile ||
+          !draft.residentialAddress.trim() ||
+          draft.nipost.replace(/\D/g, '').length !== 11
+        ) {
+          return 'Upload a utility bill and enter the residential address with an 11-digit NIPOST code.';
         }
-        return "";
+        return '';
       case 3:
         if (!draft.sourceOfFunds || !draft.proofOfFundsFile) {
-          return "Select a source of funds and upload proof.";
+          return 'Select a source of funds and upload proof.';
         }
-        return "";
+        return '';
       case 4:
-        if (!draft.bankName.trim() || draft.accountNumber.replace(/\D/g, "").length !== 10 || !draft.accountVerified) {
-          return "Enter the bank details and wait for the account name to verify.";
+        if (
+          !draft.bankName.trim() ||
+          draft.accountNumber.replace(/\D/g, '').length !== 10 ||
+          !draft.accountVerified
+        ) {
+          return 'Enter the bank details and wait for the account name to verify.';
         }
-        return "";
+        return '';
       case 5:
-        if (draft.pin.length !== 4 || draft.confirmPin.length !== 4) return "Enter and confirm a 4-digit PIN.";
-        if (draft.pin !== draft.confirmPin) return "PINs do not match.";
-        if (isWeakPin(draft.pin)) return "Too easy to guess. Avoid repeats or sequences like 1111 or 1234.";
-        return "";
+        if (draft.pin.length !== 4 || draft.confirmPin.length !== 4)
+          return 'Enter and confirm a 4-digit PIN.';
+        if (draft.pin !== draft.confirmPin) return 'PINs do not match.';
+        if (isWeakPin(draft.pin))
+          return 'Too easy to guess. Avoid repeats or sequences like 1111 or 1234.';
+        return '';
       case 6:
-        if (!draft.agreed) return "Accept the agreement before submitting.";
-        return "";
+        if (!draft.agreed) return 'Accept the agreement before submitting.';
+        return '';
       default:
-        return "";
+        return '';
     }
   }
 
@@ -206,17 +222,17 @@ export function FinancierIndividualOnboarding() {
         title="Thank you"
         copy="One last look, then it's off to our compliance team."
         illustration="/images/onboarding/step-9-review.png"
-        onBackToProducts={() => router.push("/products")}
+        onBackToProducts={() => router.push('/products')}
       >
         <SubmittedView
           copy="We have your personal details, documents and bank account. You can sign in any time to see where your application stands."
           bullets={[
-            "Compliance reviews your details and documents.",
-            "We email and SMS you the moment there is an update.",
-            "Then browse opportunities and place your first bid.",
+            'Compliance reviews your details and documents.',
+            'We email and SMS you the moment there is an update.',
+            'Then browse opportunities and place your first bid.',
           ]}
           minInvestment="₦500,000"
-          onLogin={() => router.push("/login")}
+          onLogin={() => router.push('/login')}
         />
       </OnboardingFrame>
     );
@@ -229,7 +245,7 @@ export function FinancierIndividualOnboarding() {
       title={stepMeta.title}
       copy={stepMeta.copy}
       illustration={stepMeta.illustration}
-      onBackToProducts={() => router.push("/products")}
+      onBackToProducts={() => router.push('/products')}
     >
       <StepShell step={draft.step} totalSteps={TOTAL} onSaveLater={saveAndLeave}>
         {draft.step === 1 ? (
@@ -313,7 +329,7 @@ export function FinancierIndividualOnboarding() {
                 className={fieldClass}
                 inputMode="numeric"
                 value={draft.nipost}
-                onChange={(e) => update({ nipost: e.target.value.replace(/\D/g, "").slice(0, 11) })}
+                onChange={(e) => update({ nipost: e.target.value.replace(/\D/g, '').slice(0, 11) })}
               />
             </OnboardingField>
           </div>
@@ -398,7 +414,7 @@ export function FinancierIndividualOnboarding() {
         <ActionRow
           step={draft.step}
           error={error}
-          continueLabel={draft.step === TOTAL ? "Submit for verification" : "Continue"}
+          continueLabel={draft.step === TOTAL ? 'Submit for verification' : 'Continue'}
           onBack={() => goTo(Math.max(1, draft.step - 1))}
           onContinue={continueStep}
         />

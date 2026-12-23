@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import { BuildingIcon } from "./BuildingIcon";
+import React from 'react';
+import { BuildingIcon } from './BuildingIcon';
 
 export interface PrincipalsHeroBannerProps {
   totalCount: number;
@@ -24,8 +24,7 @@ export function PrincipalsHeroBanner({
           <div className="h-3.5 w-72 rounded bg-white/40 animate-pulse my-1" />
         ) : (
           <p className="text-xs text-white/90 leading-relaxed">
-            Blue-chip buyers you can raise invoices against, each approved by
-            compliance.
+            Blue-chip buyers you can raise invoices against, each approved by compliance.
           </p>
         )}
 
@@ -38,7 +37,7 @@ export function PrincipalsHeroBanner({
           ) : (
             <>
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F8F8F85C] backdrop-blur-xs border border-white/25 text-[9px] font-normal text-white">
-                {totalCount} {totalCount === 1 ? "principal" : "principals"}
+                {totalCount} {totalCount === 1 ? 'principal' : 'principals'}
               </span>
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F8F8F85C] backdrop-blur-xs border border-white/25 text-[9px] font-normal text-white">
                 {approvedCount} approved

@@ -1,25 +1,18 @@
-"use client";
+'use client';
 
-import { cn } from "@/lib/cn";
-import Image from "next/image";
-import { usePathname } from "next/navigation";
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FormEvent,
-} from "react";
-import { answerFor, resolveContext } from "./zurix-knowledge";
+import { cn } from '@/lib/cn';
+import Image from 'next/image';
+import { usePathname } from 'next/navigation';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { answerFor, resolveContext } from './zurix-knowledge';
 
 interface ChatMessage {
   id: number;
-  role: "user" | "bot";
+  role: 'user' | 'bot';
   text: string;
 }
 
-const LOGO = "/images/zurix-ai.png";
+const LOGO = '/images/zurix-ai.png';
 
 /* Hard-coded px values on purpose: the site's tokens.css overrides Tailwind's
    named type/radius scale, and this widget has to look identical on the
@@ -27,7 +20,17 @@ const LOGO = "/images/zurix-ai.png";
 
 function ChevronRight() {
   return (
-    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="16"
+      height="16"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="m9 6 6 6-6 6" />
     </svg>
   );
@@ -35,7 +38,17 @@ function ChevronRight() {
 
 function ArrowRight() {
   return (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="20"
+      height="20"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M5 12h14" />
       <path d="m13 6 6 6-6 6" />
     </svg>
@@ -44,7 +57,17 @@ function ArrowRight() {
 
 function RefreshIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M21 12a9 9 0 1 1-3-6.7" />
       <path d="M21 3v6h-6" />
     </svg>
@@ -53,7 +76,17 @@ function RefreshIcon() {
 
 function CloseIcon() {
   return (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width="14"
+      height="14"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M18 6 6 18" />
       <path d="m6 6 12 12" />
     </svg>
@@ -83,15 +116,15 @@ function TypingBubble() {
  * panel. Mounted by the marketplace dashboard, IDF onboarding and every portal
  * layout; intentionally not on the public landing page.
  */
-export function ZurixChat({ placement = "default" }: { placement?: "default" | "portal" }) {
-  const portal = placement === "portal";
+export function ZurixChat({ placement = 'default' }: { placement?: 'default' | 'portal' }) {
+  const portal = placement === 'portal';
   const pathname = usePathname();
   const context = useMemo(() => resolveContext(pathname), [pathname]);
 
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [pending, setPending] = useState(false);
-  const [draft, setDraft] = useState("");
+  const [draft, setDraft] = useState('');
 
   const nextId = useRef(1);
   const replyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,15 +141,15 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
     if (!open) return;
     inputRef.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setOpen(false);
+      if (e.key === 'Escape') setOpen(false);
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [open]);
 
   useEffect(() => {
     const el = scrollRef.current;
-    if (el) el.scrollTo({ top: el.scrollHeight, behavior: "smooth" });
+    if (el) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
   }, [messages, pending]);
 
   const send = useCallback(
@@ -124,16 +157,13 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
       const text = raw.trim();
       if (!text || pending) return;
 
-      setMessages((prev) => [...prev, { id: nextId.current++, role: "user", text }]);
-      setDraft("");
+      setMessages((prev) => [...prev, { id: nextId.current++, role: 'user', text }]);
+      setDraft('');
       setPending(true);
 
       const reply = answerFor(text, context);
       replyTimer.current = setTimeout(() => {
-        setMessages((prev) => [
-          ...prev,
-          { id: nextId.current++, role: "bot", text: reply },
-        ]);
+        setMessages((prev) => [...prev, { id: nextId.current++, role: 'bot', text: reply }]);
         setPending(false);
       }, 1100);
     },
@@ -144,7 +174,7 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
     if (replyTimer.current) clearTimeout(replyTimer.current);
     setMessages([]);
     setPending(false);
-    setDraft("");
+    setDraft('');
     inputRef.current?.focus();
   }, []);
 
@@ -153,7 +183,7 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
     send(draft);
   };
 
-  const lastUserId = [...messages].reverse().find((m) => m.role === "user")?.id;
+  const lastUserId = [...messages].reverse().find((m) => m.role === 'user')?.id;
 
   return (
     <>
@@ -164,8 +194,10 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
           aria-label="Open ZurixAI assistant"
           aria-haspopup="dialog"
           className={cn(
-            "fixed right-4 bottom-4 z-[55] grid size-[60px] cursor-pointer place-items-center rounded-full bg-[#0D2242] shadow-[0px_1.65px_11.8px_0px_#00000040] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4DB69D] active:scale-95",
-            portal ? "sm:right-[68px] sm:bottom-[43px] sm:size-[84px]" : "sm:right-10 sm:bottom-10 sm:size-[76px]",
+            'fixed right-4 bottom-4 z-[55] grid size-[60px] cursor-pointer place-items-center rounded-full bg-[#0D2242] shadow-[0px_1.65px_11.8px_0px_#00000040] transition-transform duration-200 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#4DB69D] active:scale-95',
+            portal
+              ? 'sm:right-[68px] sm:bottom-[43px] sm:size-[84px]'
+              : 'sm:right-10 sm:bottom-10 sm:size-[76px]',
           )}
         >
           <Image
@@ -173,7 +205,7 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
             alt=""
             width={67}
             height={59}
-            className={cn("h-auto w-[46px]", portal ? "sm:w-[72px]" : "sm:w-[64px]")}
+            className={cn('h-auto w-[46px]', portal ? 'sm:w-[72px]' : 'sm:w-[64px]')}
             priority
           />
         </button>
@@ -256,14 +288,14 @@ export function ZurixChat({ placement = "default" }: { placement?: "default" | "
             ) : (
               <div className="flex flex-col gap-[21px] pt-[18px] pb-5">
                 {messages.map((m) =>
-                  m.role === "user" ? (
+                  m.role === 'user' ? (
                     <div key={m.id} className="zurix-message-in flex justify-end">
                       <p
                         className={
-                          "max-w-[85%] rounded-[16px] rounded-br-[2px] border border-[#1C386A] px-7 py-3 text-[13.3px] leading-4 break-words text-white " +
+                          'max-w-[85%] rounded-[16px] rounded-br-[2px] border border-[#1C386A] px-7 py-3 text-[13.3px] leading-4 break-words text-white ' +
                           (pending && m.id === lastUserId
-                            ? "bg-[linear-gradient(90deg,#046BDD_0%,#027EE0_100%)]"
-                            : "bg-[#0D2652]")
+                            ? 'bg-[linear-gradient(90deg,#046BDD_0%,#027EE0_100%)]'
+                            : 'bg-[#0D2652]')
                         }
                       >
                         {m.text}

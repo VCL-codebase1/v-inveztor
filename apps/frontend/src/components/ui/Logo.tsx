@@ -1,18 +1,12 @@
-import Image from "next/image";
-import Link from "next/link";
-import { cn } from "@/lib/cn";
+import Image from 'next/image';
+import Link from 'next/link';
+import { cn } from '@/lib/cn';
 
-export function Logo({
-  tagline = true,
-  className,
-}: {
-  tagline?: boolean;
-  className?: string;
-}) {
+export function Logo({ tagline = true, className }: { tagline?: boolean; className?: string }) {
   return (
     <Link
       href="/"
-      className={cn("inline-flex w-fit flex-col gap-0.5 no-underline", className)}
+      className={cn('inline-flex w-fit flex-col gap-0.5 no-underline', className)}
       aria-label="V-Inveztor home"
     >
       <Image

@@ -1,8 +1,4 @@
-export type VerificationCheckStatus =
-  | "in_review"
-  | "verified"
-  | "action_required"
-  | "rejected";
+export type VerificationCheckStatus = 'in_review' | 'verified' | 'action_required' | 'rejected';
 
 export interface VerificationChecksState {
   businessInformation: VerificationCheckStatus;
@@ -27,16 +23,16 @@ export interface OnboardingState {
 }
 
 export type InvoiceStatus =
-  | "pending_principal_confirmation"
-  | "approved_by_principal"
-  | "rejected_by_principal"
-  | "live_auction"
-  | "funded"
-  | "active"
-  | "matured"
-  | "overdue"
-  | "settled"
-  | "withdrawn";
+  | 'pending_principal_confirmation'
+  | 'approved_by_principal'
+  | 'rejected_by_principal'
+  | 'live_auction'
+  | 'funded'
+  | 'active'
+  | 'matured'
+  | 'overdue'
+  | 'settled'
+  | 'withdrawn';
 
 export interface LatePaymentSummary {
   isOverdue: boolean;
@@ -58,7 +54,7 @@ export interface InvoiceItem {
   principalName: string;
   poNumber: string;
   grnNumber?: string;
-  currency: "NGN" | "USD";
+  currency: 'NGN' | 'USD';
   exchangeRate: string;
   amountInNaira: string;
   amountInDollars?: string;
@@ -95,12 +91,7 @@ export interface InvoiceItem {
 }
 
 export type PrincipalStatus =
-  | "approved"
-  | "under_review"
-  | "action_required"
-  | "invited"
-  | "rejected"
-  | "in_review";
+  'approved' | 'under_review' | 'action_required' | 'invited' | 'rejected' | 'in_review';
 
 /** A person at the principal's company who we email an invite to. */
 export interface PrincipalContact {
@@ -140,7 +131,7 @@ export interface PrincipalItem {
   inviteSentAt?: string;
 }
 
-export type PreviewStage = "under_review" | "verified" | "active" | "active_overdue";
+export type PreviewStage = 'under_review' | 'verified' | 'active' | 'active_overdue';
 
 /**
  * Lifetime figures shown in the active-dashboard hero. The backend will own
@@ -170,4 +161,4 @@ export interface VendorPortalState {
   unreadNotifications: number;
 }
 
-export type ActionId = "action_1" | "action_2" | "action_3" | "action_4";
+export type ActionId = 'action_1' | 'action_2' | 'action_3' | 'action_4';

@@ -1,10 +1,10 @@
-import Image from "next/image";
-import Link from "next/link";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { ProductMark } from "@/components/ui/ProductMark";
-import { products } from "@/lib/content";
+import Image from 'next/image';
+import Link from 'next/link';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { ProductMark } from '@/components/ui/ProductMark';
+import { products } from '@/lib/content';
 
 const productRows = [
   products.slice(0, 2),
@@ -55,18 +55,20 @@ export function FinancingProducts() {
               One marketplace.
               <br />
               Multiple ways to move
-              <br className="max-md:hidden" />{" "}
-              forward.
+              <br className="max-md:hidden" /> forward.
             </h2>
             <p className="mx-auto mt-4 max-w-[38rem] text-center text-[1.0625rem] leading-[1.3529] text-white max-md:max-w-[34rem] max-md:text-[0.9375rem] max-md:leading-snug">
-              Explore financing instruments designed around different needs, from
-              everyday liquidity to productive assets and business expansion.
+              Explore financing instruments designed around different needs, from everyday liquidity
+              to productive assets and business expansion.
             </p>
           </div>
 
           <div className="relative z-1 mt-[clamp(2.5rem,5vw,4rem)] grid gap-3.5 max-md:mt-9 max-md:gap-3">
             {productRows.map((row) => (
-              <div className="flex flex-wrap justify-center gap-3.5 max-md:gap-3" key={row[0]!.title}>
+              <div
+                className="flex flex-wrap justify-center gap-3.5 max-md:gap-3"
+                key={row[0]!.title}
+              >
                 {row.map((product) => (
                   <Link
                     key={product.title}
@@ -75,8 +77,12 @@ export function FinancingProducts() {
                   >
                     <GlassCard className="min-h-[10.4rem] w-full px-4 pt-4 pb-[1.05rem] transition duration-180 hover:-translate-y-0.5 hover:border-[rgba(77,182,157,0.35)] max-md:min-h-0">
                       <ProductMark brand={product.brand} />
-                      <h3 className="mt-2.5 text-[0.98rem] font-bold text-white">{product.title}</h3>
-                      <p className="mt-1.5 text-[0.8rem] leading-snug text-text-muted">{product.body}</p>
+                      <h3 className="mt-2.5 text-[0.98rem] font-bold text-white">
+                        {product.title}
+                      </h3>
+                      <p className="mt-1.5 text-[0.8rem] leading-snug text-text-muted">
+                        {product.body}
+                      </p>
                     </GlassCard>
                   </Link>
                 ))}
@@ -85,7 +91,12 @@ export function FinancingProducts() {
           </div>
 
           <div className="relative z-3 mt-[clamp(1.75rem,4vw,2.75rem)] flex justify-center">
-            <Button href="/financing-solutions" variant="dark" arrow className="max-sm:max-w-full max-sm:whitespace-normal">
+            <Button
+              href="/financing-solutions"
+              variant="dark"
+              arrow
+              className="max-sm:max-w-full max-sm:whitespace-normal"
+            >
               Explore all financing solutions
             </Button>
           </div>

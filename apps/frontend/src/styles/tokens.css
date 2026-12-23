@@ -32,9 +32,8 @@
   --color-text-nav: #acbdc8;
   --color-text-inverse: #0b1a28;
   --color-text-on-brand: #0c2430;
-  --color-reagent-gray: #8A96A8; 
+  --color-reagent-gray: #8a96a8;
   --color-reagent-form-text-grey: #727374;
-
 
   /* Glass */
   --color-glass: #11192733;
@@ -48,7 +47,7 @@
   --color-focus: #4db69d;
 
   /* Type family */
-  --font-sans: var(--font-inter), Inter, "Segoe UI", sans-serif;
+  --font-sans: var(--font-inter), Inter, 'Segoe UI', sans-serif;
 
   /* Type scale */
   --text-2xs: 0.6875rem;

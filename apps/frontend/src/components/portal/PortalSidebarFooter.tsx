@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
-import Link from "next/link";
-import { LogoutNavIcon, ProfileNavIcon } from "./PortalSidebarIcons";
-import { ConfirmDialog } from "./ui/Modal";
+import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
+import { LogoutNavIcon, ProfileNavIcon } from './PortalSidebarIcons';
+import { ConfirmDialog } from './ui/Modal';
 
 export interface PortalSidebarFooterProps {
   initials?: string;
@@ -17,9 +17,9 @@ export interface PortalSidebarFooterProps {
 
 /** Account card pinned to the bottom of the sidebar; opens a small account menu. */
 export function PortalSidebarFooter({
-  initials = "V",
-  name = "",
-  roleLabel = "Vendor",
+  initials = 'V',
+  name = '',
+  roleLabel = 'Vendor',
   isLoading = false,
   profileHref,
   onLogout,
@@ -34,8 +34,8 @@ export function PortalSidebarFooter({
     const onDown = (e: MouseEvent) => {
       if (!ref.current?.contains(e.target as Node)) setMenuOpen(false);
     };
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
+    document.addEventListener('mousedown', onDown);
+    return () => document.removeEventListener('mousedown', onDown);
   }, [menuOpen]);
 
   return (

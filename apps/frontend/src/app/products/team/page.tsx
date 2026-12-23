@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useState, type FormEvent } from "react";
-import { DashCard } from "@/components/dashboard/DashCard";
-import { Button } from "@/components/ui/Button";
-import { Field, Input, Select } from "@/components/ui/Field";
-import { Pill } from "@/components/ui/Pill";
+import { useState, type FormEvent } from 'react';
+import { DashCard } from '@/components/dashboard/DashCard';
+import { Button } from '@/components/ui/Button';
+import { Field, Input, Select } from '@/components/ui/Field';
+import { Pill } from '@/components/ui/Pill';
 
 type Member = {
   email: string;
@@ -14,19 +14,19 @@ type Member = {
 
 export default function DashboardTeamPage() {
   const [members, setMembers] = useState<Member[]>([
-    { email: "victor.murana@nkiruretail.com", role: "Admin", status: "Active" },
-    { email: "amaka.okoye@nkiruretail.com", role: "Finance/Account manager", status: "Active" },
-    { email: "chidi.eze@nkiruretail.com", role: "Procurement manager", status: "Active" },
-    { email: "tunde.bello@nkiruretail.com", role: "Store manager", status: "Invited" },
+    { email: 'victor.murana@nkiruretail.com', role: 'Admin', status: 'Active' },
+    { email: 'amaka.okoye@nkiruretail.com', role: 'Finance/Account manager', status: 'Active' },
+    { email: 'chidi.eze@nkiruretail.com', role: 'Procurement manager', status: 'Active' },
+    { email: 'tunde.bello@nkiruretail.com', role: 'Store manager', status: 'Invited' },
   ]);
-  const [email, setEmail] = useState("");
-  const [role, setRole] = useState("Admin");
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('Admin');
 
   function handleAddMember(e: FormEvent) {
     e.preventDefault();
     if (!email.trim()) return;
-    setMembers((prev) => [...prev, { email: email.trim(), role, status: "Invited" }]);
-    setEmail("");
+    setMembers((prev) => [...prev, { email: email.trim(), role, status: 'Invited' }]);
+    setEmail('');
   }
 
   return (

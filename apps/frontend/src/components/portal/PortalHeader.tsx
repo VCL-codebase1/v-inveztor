@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import type { ReactNode } from "react";
+import Link from 'next/link';
+import type { ReactNode } from 'react';
 
 interface PortalHeaderProps {
   title: string;
@@ -13,7 +13,17 @@ interface PortalHeaderProps {
 
 export function BellIcon({ size = 18 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
       <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
       <path d="M13.73 21a2 2 0 0 1-3.46 0" />
     </svg>
@@ -36,7 +46,7 @@ export function PortalHeader({
             <span className="truncate">{title}</span>
           </h1>
           <p className="font-grotesk min-h-4 text-xs leading-4 text-[#2B3445] sm:mt-0 dark:text-slate-400">
-            {subtitle || "\u00a0"}
+            {subtitle || '\u00a0'}
           </p>
         </div>
 

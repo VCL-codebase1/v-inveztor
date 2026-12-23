@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 interface GoodsServicesSectionProps {
   goodsDescription: string;
@@ -24,9 +24,7 @@ export function GoodsServicesSection({
 
   return (
     <div className="space-y-3 pt-1">
-      <h4 className="text-xs font-bold text-[#0D2242] dark:text-[#4DB69D]">
-        Goods or services
-      </h4>
+      <h4 className="text-xs font-bold text-[#0D2242] dark:text-[#4DB69D]">Goods or services</h4>
 
       <div>
         <label className="block text-xs font-bold text-[#0B1526] dark:text-slate-200 mb-1">

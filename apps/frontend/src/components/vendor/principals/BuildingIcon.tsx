@@ -1,12 +1,12 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 export interface BuildingIconProps {
   className?: string;
 }
 
-export function BuildingIcon({ className = "w-7 h-7" }: BuildingIconProps) {
+export function BuildingIcon({ className = 'w-7 h-7' }: BuildingIconProps) {
   return (
     <svg
       className={className}

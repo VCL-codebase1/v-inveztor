@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import React from "react";
-import Link from "next/link";
-import { cn } from "@/lib/cn";
+import React from 'react';
+import Link from 'next/link';
+import { cn } from '@/lib/cn';
 
 export interface PortalSidebarNavItemProps {
   href: string;
@@ -18,7 +18,7 @@ export interface PortalSidebarNavItemProps {
 }
 
 const ROW =
-  "flex h-[38px] w-full items-center justify-between rounded-[10px] pr-3 pl-3 text-[15px] leading-none font-medium transition-colors max-lg:min-h-11";
+  'flex h-[38px] w-full items-center justify-between rounded-[10px] pr-3 pl-3 text-[15px] leading-none font-medium transition-colors max-lg:min-h-11';
 
 export function PortalSidebarNavItem({
   href,
@@ -50,7 +50,7 @@ export function PortalSidebarNavItem({
         type="button"
         onClick={onLockedClick}
         aria-label={`${label} (available after verification)`}
-        className={cn(ROW, "cursor-pointer text-left text-white/[0.13] hover:bg-white/5")}
+        className={cn(ROW, 'cursor-pointer text-left text-white/[0.13] hover:bg-white/5')}
       >
         {content}
       </button>
@@ -61,12 +61,12 @@ export function PortalSidebarNavItem({
     <Link
       href={href}
       onClick={onClick}
-      aria-current={isActive ? "page" : undefined}
+      aria-current={isActive ? 'page' : undefined}
       className={cn(
         ROW,
         isActive
-          ? "bg-[linear-gradient(90deg,#083A77_0%,#0B4B79_100%)] text-white"
-          : "text-white/90 hover:bg-white/10 hover:text-white",
+          ? 'bg-[linear-gradient(90deg,#083A77_0%,#0B4B79_100%)] text-white'
+          : 'text-white/90 hover:bg-white/10 hover:text-white',
       )}
     >
       {content}

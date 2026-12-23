@@ -1,10 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import type {
-  VerificationChecksState,
-  VerificationCheckStatus,
-} from "@/lib/vendor-portal/types";
+import React from 'react';
+import type { VerificationChecksState, VerificationCheckStatus } from '@/lib/vendor-portal/types';
 
 export interface WhatWeAreCheckingCardProps {
   checks: VerificationChecksState;
@@ -29,7 +26,7 @@ export function WhatWeAreCheckingCard({
   checkDetails,
   isLoading = false,
   onDetailsClick,
-  className = "",
+  className = '',
 }: WhatWeAreCheckingCardProps) {
   const items: Array<{
     key: keyof VerificationChecksState;
@@ -38,56 +35,56 @@ export function WhatWeAreCheckingCard({
     status: VerificationCheckStatus;
   }> = [
     {
-      key: "businessInformation",
-      title: "Business information",
+      key: 'businessInformation',
+      title: 'Business information',
       subtitle: checkDetails.businessInfoSub,
       status: checks.businessInformation,
     },
     {
-      key: "registrationDocuments",
-      title: "Registration documents",
+      key: 'registrationDocuments',
+      title: 'Registration documents',
       subtitle: checkDetails.registrationDocsSub,
       status: checks.registrationDocuments,
     },
     {
-      key: "taxAndVat",
-      title: "Tax and VAT",
+      key: 'taxAndVat',
+      title: 'Tax and VAT',
       subtitle: checkDetails.taxVatSub,
       status: checks.taxAndVat,
     },
     {
-      key: "businessLocation",
-      title: "Business location",
+      key: 'businessLocation',
+      title: 'Business location',
       subtitle: checkDetails.locationSub,
       status: checks.businessLocation,
     },
     {
-      key: "directorsShareholders",
-      title: "Directors & shareholders",
+      key: 'directorsShareholders',
+      title: 'Directors & shareholders',
       subtitle: checkDetails.directorsSub,
       status: checks.directorsShareholders,
     },
     {
-      key: "contactPersons",
-      title: "Contact persons",
+      key: 'contactPersons',
+      title: 'Contact persons',
       subtitle: checkDetails.contactPersonsSub,
       status: checks.contactPersons,
     },
     {
-      key: "bankAccount",
-      title: "Bank account",
+      key: 'bankAccount',
+      title: 'Bank account',
       subtitle: checkDetails.bankSub,
       status: checks.bankAccount,
     },
     {
-      key: "guarantors",
-      title: "Guarantors",
+      key: 'guarantors',
+      title: 'Guarantors',
       subtitle: checkDetails.guarantorsSub,
       status: checks.guarantors,
     },
     {
-      key: "transactionPin",
-      title: "Transaction PIN",
+      key: 'transactionPin',
+      title: 'Transaction PIN',
       subtitle: checkDetails.pinSub,
       status: checks.transactionPin,
     },
@@ -95,30 +92,30 @@ export function WhatWeAreCheckingCard({
 
   const renderStatusPill = (status: VerificationCheckStatus) => {
     const base =
-      "inline-flex h-5 items-center gap-1.5 rounded-full px-3 text-[10.5px] leading-none font-semibold whitespace-nowrap";
+      'inline-flex h-5 items-center gap-1.5 rounded-full px-3 text-[10.5px] leading-none font-semibold whitespace-nowrap';
     switch (status) {
-      case "verified":
+      case 'verified':
         return (
           <span className={`${base} bg-[#D8F5DD] text-[#0E8A48]`}>
             <span className="size-[5px] rounded-full bg-[#0E8A48]" />
             Verified
           </span>
         );
-      case "action_required":
+      case 'action_required':
         return (
           <span className={`${base} bg-[#FEF3C7] text-[#B45309]`}>
             <span className="size-[5px] rounded-full bg-[#D97706]" />
             Action required
           </span>
         );
-      case "rejected":
+      case 'rejected':
         return (
           <span className={`${base} bg-[#FEE2E2] text-[#DC2626]`}>
             <span className="size-[5px] rounded-full bg-[#DC2626]" />
             Rejected
           </span>
         );
-      case "in_review":
+      case 'in_review':
       default:
         return (
           <span className={`${base} bg-[#E2EEFA] text-[#0F56A3]`}>
@@ -145,7 +142,13 @@ export function WhatWeAreCheckingCard({
         >
           Details
           <svg width="15" height="12" viewBox="0 0 15 12" fill="none" aria-hidden>
-            <path d="M1 6h12M8.5 1.5 13 6l-4.5 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
+            <path
+              d="M1 6h12M8.5 1.5 13 6l-4.5 4.5"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+            />
           </svg>
         </button>
       </div>

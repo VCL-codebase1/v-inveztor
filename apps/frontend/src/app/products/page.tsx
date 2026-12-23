@@ -1,68 +1,64 @@
-"use client";
+'use client';
 
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { DashCard } from "@/components/dashboard/DashCard";
-import { Button } from "@/components/ui/Button";
-import { Pill } from "@/components/ui/Pill";
-import {
-  DASHBOARD_PRODUCTS,
-  type DashboardProduct,
-} from "@/lib/dashboard-data";
-import { cn } from "@/lib/cn";
-import { loadDraft } from "@/lib/idf-vendor-onboarding";
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { DashCard } from '@/components/dashboard/DashCard';
+import { Button } from '@/components/ui/Button';
+import { Pill } from '@/components/ui/Pill';
+import { DASHBOARD_PRODUCTS, type DashboardProduct } from '@/lib/dashboard-data';
+import { cn } from '@/lib/cn';
+import { loadDraft } from '@/lib/idf-vendor-onboarding';
 
 const productCardClass =
-  "relative flex h-full min-h-[10rem] w-full min-w-0 cursor-pointer flex-col justify-between gap-4 overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.34)] bg-[rgba(10,30,62,0.78)] p-4 text-left text-inherit no-underline transition hover:-translate-y-0.5 hover:border-[rgba(0,190,155,0.65)] hover:bg-[rgba(14,41,82,0.92)] sm:p-5";
+  'relative flex h-full min-h-[10rem] w-full min-w-0 cursor-pointer flex-col justify-between gap-4 overflow-hidden rounded-[0.95rem] border border-[rgba(45,118,168,0.34)] bg-[rgba(10,30,62,0.78)] p-4 text-left text-inherit no-underline transition hover:-translate-y-0.5 hover:border-[rgba(0,190,155,0.65)] hover:bg-[rgba(14,41,82,0.92)] sm:p-5';
 
 const IDF_ROLES = [
   {
-    id: "vendor",
-    title: "Vendor",
-    description: "I want to finance my invoices",
+    id: 'vendor',
+    title: 'Vendor',
+    description: 'I want to finance my invoices',
   },
   {
-    id: "financier",
-    title: "Financier",
-    description: "I want to fund invoices",
+    id: 'financier',
+    title: 'Financier',
+    description: 'I want to fund invoices',
   },
 ] as const;
 
 const FINANCIER_TYPES = [
   {
-    id: "individual",
-    title: "Financier (Individual)",
-    description: "I invest in my personal capacity",
-    href: "/onboarding/idf/financier/individual",
+    id: 'individual',
+    title: 'Financier (Individual)',
+    description: 'I invest in my personal capacity',
+    href: '/onboarding/idf/financier/individual',
   },
   {
-    id: "corporate",
-    title: "Financier (Corporate)",
-    description: "I invest through a company",
-    href: "/onboarding/idf/financier/corporate",
+    id: 'corporate',
+    title: 'Financier (Corporate)',
+    description: 'I invest through a company',
+    href: '/onboarding/idf/financier/corporate',
   },
 ] as const;
 
 export default function DashboardHomePage() {
   const router = useRouter();
-  const [comingSoonProduct, setComingSoonProduct] =
-    useState<DashboardProduct | null>(null);
+  const [comingSoonProduct, setComingSoonProduct] = useState<DashboardProduct | null>(null);
   const [idfOpen, setIdfOpen] = useState(false);
   const [financierOpen, setFinancierOpen] = useState(false);
 
   function handleProductClick(product: DashboardProduct) {
-    if (product.id === "idf") {
+    if (product.id === 'idf') {
       setIdfOpen(true);
       return;
     }
     setComingSoonProduct(product);
   }
 
-  function handleIdfRole(roleId: (typeof IDF_ROLES)[number]["id"]) {
+  function handleIdfRole(roleId: (typeof IDF_ROLES)[number]['id']) {
     setIdfOpen(false);
-    if (roleId === "vendor") {
+    if (roleId === 'vendor') {
       // Already onboarded vendors go straight to their IDF portal.
-      router.push(loadDraft()?.submitted ? "/vendors/dashboard" : "/onboarding/idf/vendor");
+      router.push(loadDraft()?.submitted ? '/vendors/dashboard' : '/onboarding/idf/vendor');
       return;
     }
     setFinancierOpen(true);
@@ -76,15 +72,11 @@ export default function DashboardHomePage() {
             Hello Victor
           </h1>
           <p className="mt-1.5 text-[0.875rem] leading-snug text-white/80 sm:text-[0.925rem]">
-            Pick a product to get started. You&apos;ll choose how you want to use it
-            next.
+            Pick a product to get started. You&apos;ll choose how you want to use it next.
           </p>
         </div>
 
-        <DashCard
-          glow
-          className="mb-5 flex items-center justify-between gap-3 sm:mb-7 sm:gap-4"
-        >
+        <DashCard glow className="mb-5 flex items-center justify-between gap-3 sm:mb-7 sm:gap-4">
           <div>
             <h2 className="text-[1.15rem] font-semibold text-white">Identity verified</h2>
             <p className="mt-1 text-[0.825rem] text-[#c5d0d8]/85">
@@ -118,11 +110,11 @@ export default function DashboardHomePage() {
                   </div>
                   <span
                     className={cn(
-                      "rounded-full bg-white/8 px-2.5 py-1 text-[0.68rem] font-medium text-white/78",
-                      product.available && "bg-brand/16 text-brand-bar",
+                      'rounded-full bg-white/8 px-2.5 py-1 text-[0.68rem] font-medium text-white/78',
+                      product.available && 'bg-brand/16 text-brand-bar',
                     )}
                   >
-                    {product.available ? "Available now" : "Coming soon"}
+                    {product.available ? 'Available now' : 'Coming soon'}
                   </span>
                 </div>
 
@@ -133,7 +125,7 @@ export default function DashboardHomePage() {
               </div>
 
               <span className="mt-3.5 inline-flex items-center gap-1 text-[0.78rem] font-semibold text-brand">
-                {product.available ? "Get started" : "Coming soon"} ↗
+                {product.available ? 'Get started' : 'Coming soon'} ↗
               </span>
             </button>
           ))}
@@ -199,9 +191,7 @@ export default function DashboardHomePage() {
             <h3 id="idf-financier-title" className="text-[1.35rem] font-semibold text-white">
               Financier
             </h3>
-            <p className="mt-1 text-[0.9rem] text-white/82">
-              Choose how you want to invest
-            </p>
+            <p className="mt-1 text-[0.9rem] text-white/82">Choose how you want to invest</p>
             <div className="mt-4 grid gap-3">
               {FINANCIER_TYPES.map((type) => (
                 <button
@@ -257,8 +247,8 @@ export default function DashboardHomePage() {
               {comingSoonProduct.name} is coming soon
             </h3>
             <p className="mt-1.5 text-[0.86rem] leading-normal text-[#c5d0d8]/88">
-              We&apos;re currently rolling out {comingSoonProduct.name} on the
-              V-Inveztor marketplace. You can start right now with{" "}
+              We&apos;re currently rolling out {comingSoonProduct.name} on the V-Inveztor
+              marketplace. You can start right now with{' '}
               <strong>IDF (Invoice Discounting Facility)</strong>.
             </p>
             <div className="mt-5">

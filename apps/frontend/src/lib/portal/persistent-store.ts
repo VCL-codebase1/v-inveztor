@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore } from 'react';
 
 /**
  * Tiny localStorage-backed external store.
@@ -11,17 +11,13 @@ import { useSyncExternalStore } from "react";
  * This is the FE-only stand-in for the API layer; swap the read/write calls for
  * real requests when the backend lands.
  */
-export function createPersistentStore<T extends object>(
-  key: string,
-  initial: T,
-  version = 1,
-) {
+export function createPersistentStore<T extends object>(key: string, initial: T, version = 1) {
   let cachedRaw: string | null | undefined;
   let cachedValue: T = initial;
   const listeners = new Set<() => void>();
 
   function read(): T {
-    if (typeof window === "undefined") return initial;
+    if (typeof window === 'undefined') return initial;
     let raw: string | null = null;
     try {
       raw = window.localStorage.getItem(key);
@@ -37,9 +33,7 @@ export function createPersistentStore<T extends object>(
     try {
       const parsed = JSON.parse(raw) as { v?: number; data?: T };
       cachedValue =
-        parsed && parsed.v === version && parsed.data
-          ? { ...initial, ...parsed.data }
-          : initial;
+        parsed && parsed.v === version && parsed.data ? { ...initial, ...parsed.data } : initial;
     } catch {
       cachedValue = initial;
     }
@@ -52,7 +46,7 @@ export function createPersistentStore<T extends object>(
 
   function set(next: T | ((prev: T) => T)) {
     const prev = read();
-    const value = typeof next === "function" ? (next as (p: T) => T)(prev) : next;
+    const value = typeof next === 'function' ? (next as (p: T) => T)(prev) : next;
     const raw = JSON.stringify({ v: version, data: value });
     cachedRaw = raw;
     cachedValue = value;
@@ -80,10 +74,10 @@ export function createPersistentStore<T extends object>(
     const onStorage = (e: StorageEvent) => {
       if (e.key === key) listener();
     };
-    window.addEventListener("storage", onStorage);
+    window.addEventListener('storage', onStorage);
     return () => {
       listeners.delete(listener);
-      window.removeEventListener("storage", onStorage);
+      window.removeEventListener('storage', onStorage);
     };
   }
 

@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { Modal } from "@/components/portal/ui/Modal";
-import { cn } from "@/lib/cn";
-import { ComplianceBreakdownModal } from "@/components/vendor/dashboard/VendorDashboardModals";
-import { LOCKED_FEATURES, type LockedFeatureKey } from "@/lib/vendor-portal/nav";
-import { useVendorPortal } from "@/lib/vendor-portal/store";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { Modal } from '@/components/portal/ui/Modal';
+import { cn } from '@/lib/cn';
+import { ComplianceBreakdownModal } from '@/components/vendor/dashboard/VendorDashboardModals';
+import { LOCKED_FEATURES, type LockedFeatureKey } from '@/lib/vendor-portal/nav';
+import { useVendorPortal } from '@/lib/vendor-portal/store';
 
 const LOCKED_BTN =
-  "h-[49px] cursor-pointer rounded-[14px] text-[15.5px] font-semibold shadow-[0_0_22px_rgba(120,190,255,0.4)] transition-all active:scale-[0.98]";
+  'h-[49px] cursor-pointer rounded-[14px] text-[15.5px] font-semibold shadow-[0_0_22px_rgba(120,190,255,0.4)] transition-all active:scale-[0.98]';
 
 interface VendorUiContextValue {
   /** Opens the "Available after verification" dialog for a locked feature. */
@@ -73,7 +73,7 @@ export function VendorUiDialogs() {
       >
         <div className="mt-[7px] flex min-h-[63px] items-center">
           <p className="font-jakarta text-[16.17px] leading-[21px] text-[#727272] dark:text-slate-400">
-            {locked ? LOCKED_FEATURES[locked] : ""} This unlocks once compliance approves your
+            {locked ? LOCKED_FEATURES[locked] : ''} This unlocks once compliance approves your
             documents. Your application is under review now.
           </p>
         </div>
@@ -83,7 +83,7 @@ export function VendorUiDialogs() {
             onClick={closeLocked}
             className={cn(
               LOCKED_BTN,
-              "w-[188px] border border-[#0E213F] bg-white text-[#0E213F] hover:bg-[#F4F8FD] dark:bg-slate-800 dark:text-white",
+              'w-[188px] border border-[#0E213F] bg-white text-[#0E213F] hover:bg-[#F4F8FD] dark:bg-slate-800 dark:text-white',
             )}
           >
             Cancel
@@ -94,7 +94,7 @@ export function VendorUiDialogs() {
               closeLocked();
               openVerificationStatus();
             }}
-            className={cn(LOCKED_BTN, "w-[209px] bg-[#0E213F] text-white hover:bg-[#16305C]")}
+            className={cn(LOCKED_BTN, 'w-[209px] bg-[#0E213F] text-white hover:bg-[#16305C]')}
           >
             View verification status
           </button>

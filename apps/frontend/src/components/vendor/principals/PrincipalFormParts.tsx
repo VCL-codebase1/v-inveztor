@@ -1,18 +1,30 @@
-"use client";
+'use client';
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { DIALOG_INPUT, DialogField } from "@/components/portal/ui/dialog";
-import { cn } from "@/lib/cn";
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { DIALOG_INPUT, DialogField } from '@/components/portal/ui/dialog';
+import { cn } from '@/lib/cn';
 
 /** Field height used by the long "Add a principal" form (the lookup step keeps the taller default). */
-export const FORM_INPUT = "h-[52px] pl-4 sm:h-[56px]";
+export const FORM_INPUT = 'h-[52px] pl-4 sm:h-[56px]';
 
 /** Stacked up/down caret used on the number and select fields. */
 export function SpinGlyph({ className }: { className?: string }) {
   return (
     <svg className={className} width="20" height="28" viewBox="0 0 27 38" fill="none" aria-hidden>
-      <path d="M13.5 1.5 25 16H2L13.5 1.5Z" fill="#0A0A0A" stroke="#0A0A0A" strokeWidth="1.5" strokeLinejoin="round" />
-      <path d="M13.5 36.5 2 22h23L13.5 36.5Z" fill="#0A0A0A" stroke="#0A0A0A" strokeWidth="1.5" strokeLinejoin="round" />
+      <path
+        d="M13.5 1.5 25 16H2L13.5 1.5Z"
+        fill="#0A0A0A"
+        stroke="#0A0A0A"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M13.5 36.5 2 22h23L13.5 36.5Z"
+        fill="#0A0A0A"
+        stroke="#0A0A0A"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -20,7 +32,13 @@ export function SpinGlyph({ className }: { className?: string }) {
 function CheckGlyph() {
   return (
     <svg width="16" height="16" viewBox="0 0 14 14" fill="none" aria-hidden>
-      <path d="m2.5 7.3 3 3L11.5 3.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+      <path
+        d="m2.5 7.3 3 3L11.5 3.8"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
@@ -47,16 +65,16 @@ export function SelectField({
       if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") {
+      if (e.key === 'Escape') {
         e.stopPropagation();
         setOpen(false);
       }
     };
-    document.addEventListener("mousedown", onDown);
-    document.addEventListener("keydown", onKey, true);
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
     return () => {
-      document.removeEventListener("mousedown", onDown);
-      document.removeEventListener("keydown", onKey, true);
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey, true);
     };
   }, [open]);
 
@@ -69,7 +87,11 @@ export function SelectField({
           aria-haspopup="listbox"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          className={cn(DIALOG_INPUT, FORM_INPUT, "flex cursor-pointer items-center justify-between pr-4 text-left")}
+          className={cn(
+            DIALOG_INPUT,
+            FORM_INPUT,
+            'flex cursor-pointer items-center justify-between pr-4 text-left',
+          )}
         >
           <span className="truncate">{value}</span>
           <SpinGlyph className="shrink-0" />
@@ -91,11 +113,13 @@ export function SelectField({
                       setOpen(false);
                     }}
                     className={cn(
-                      "flex min-h-9 w-full cursor-pointer items-center rounded-[7px] pr-3 pl-2 text-left text-[15px] font-medium",
-                      selected ? "bg-[#0E213F] text-white" : "text-[#0B1526] hover:bg-[#F1F4FB]",
+                      'flex min-h-9 w-full cursor-pointer items-center rounded-[7px] pr-3 pl-2 text-left text-[15px] font-medium',
+                      selected ? 'bg-[#0E213F] text-white' : 'text-[#0B1526] hover:bg-[#F1F4FB]',
                     )}
                   >
-                    <span className="inline-flex w-[26px] shrink-0 justify-start">{selected && <CheckGlyph />}</span>
+                    <span className="inline-flex w-[26px] shrink-0 justify-start">
+                      {selected && <CheckGlyph />}
+                    </span>
                     {option}
                   </button>
                 </li>
@@ -138,7 +162,7 @@ export function FileRow({
           Choose File
         </button>
         <span className="min-w-0 flex-1 truncate text-[14px] text-[#0B1526] dark:text-slate-200">
-          {file ? file.name : "No file selected"}
+          {file ? file.name : 'No file selected'}
         </span>
       </div>
     </DialogField>

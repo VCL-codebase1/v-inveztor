@@ -96,7 +96,11 @@
 /* Hero banners: solid navy with a soft teal-blue glow in the top-right corner */
 .bg-portal-hero {
   background:
-    radial-gradient(circle 92px at calc(100% - 46px) 34px, rgba(12, 76, 122, 1) 0%, rgba(12, 76, 122, 0) 100%),
+    radial-gradient(
+      circle 92px at calc(100% - 46px) 34px,
+      rgba(12, 76, 122, 1) 0%,
+      rgba(12, 76, 122, 0) 100%
+    ),
     var(--portal-navy);
 }
 

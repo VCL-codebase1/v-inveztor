@@ -1,23 +1,33 @@
 export function PathIcon({ name }: { name: string }) {
-  if (name === "funding") {
+  if (name === 'funding') {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path d="M7 17 17 7" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
-        <path d="M9 7h8v8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" />
+        <path
+          d="M9 7h8v8"
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
       </svg>
     );
   }
 
-  if (name === "capital") {
+  if (name === 'capital') {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <rect x="4" y="8" width="16" height="11" rx="1.6" stroke="currentColor" strokeWidth="1.6" />
-        <path d="M9 8V6.8A1.8 1.8 0 0 1 10.8 5h2.4A1.8 1.8 0 0 1 15 6.8V8" stroke="currentColor" strokeWidth="1.6" />
+        <path
+          d="M9 8V6.8A1.8 1.8 0 0 1 10.8 5h2.4A1.8 1.8 0 0 1 15 6.8V8"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
       </svg>
     );
   }
 
-  if (name === "invest") {
+  if (name === 'invest') {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
         <path
@@ -33,7 +43,12 @@ export function PathIcon({ name }: { name: string }) {
 
   return (
     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-      <path d="M5 11.2 12 5.5l7 5.7V19H5v-7.8Z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+      <path
+        d="M5 11.2 12 5.5l7 5.7V19H5v-7.8Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }

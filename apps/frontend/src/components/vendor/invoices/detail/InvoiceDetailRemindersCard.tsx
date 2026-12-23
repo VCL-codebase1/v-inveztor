@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
+import React from 'react';
+import type { InvoiceItem } from '@/lib/vendor-portal/types';
 
 interface InvoiceDetailRemindersCardProps {
   invoice: InvoiceItem | null;
@@ -34,8 +34,8 @@ export function InvoiceDetailRemindersCard({
             Automatic reminders to the principal
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            Sent to their dedicated confirmation email: Day 1 ✓ · Day 3 ✓ · the
-            next one is scheduled automatically
+            Sent to their dedicated confirmation email: Day 1 ✓ · Day 3 ✓ · the next one is
+            scheduled automatically
           </p>
         </div>
         <button
@@ -45,7 +45,7 @@ export function InvoiceDetailRemindersCard({
           className="px-4 py-2 rounded-lg bg-portal-navy
             disabled:opacity-50 text-white text-xs font-medium cursor-pointer transition-colors"
         >
-          {reminding ? "Sending..." : "Send reminder now"}
+          {reminding ? 'Sending...' : 'Send reminder now'}
         </button>
       </div>
 
@@ -58,16 +58,15 @@ export function InvoiceDetailRemindersCard({
           What the principal receives
         </span>
         <p className="text-slate-500 dark:text-slate-400 text-xs">
-          Subject: Action needed: confirm {invoice?.invoiceNumber || "—"}
+          Subject: Action needed: confirm {invoice?.invoiceNumber || '—'}
         </p>
         <p className="text-slate-500 dark:text-slate-400 text-xs">
-          PO No: {invoice?.poNumber || "—"} · Invoice No:{" "}
-          {invoice?.invoiceNumber || "—"} · Amount: ₦
-          {invoiceAmount.toLocaleString()}
+          PO No: {invoice?.poNumber || '—'} · Invoice No: {invoice?.invoiceNumber || '—'} · Amount:
+          ₦{invoiceAmount.toLocaleString()}
         </p>
         <p className="text-slate-500 dark:text-slate-400 text-xs">
-          Vendor: {invoice?.vendorName || vendorName || "—"} · Payment terms:{" "}
-          {invoice?.paymentTerms || "—"}
+          Vendor: {invoice?.vendorName || vendorName || '—'} · Payment terms:{' '}
+          {invoice?.paymentTerms || '—'}
         </p>
       </div>
     </div>

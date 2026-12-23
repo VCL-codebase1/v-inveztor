@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import { useState, type FormEvent } from "react";
-import { Button } from "@/components/ui/Button";
-import { Field, Input } from "@/components/ui/Field";
+import { useState, type FormEvent } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Field, Input } from '@/components/ui/Field';
 
 export default function DashboardProfilePage() {
   const [saved, setSaved] = useState(false);
   const [form, setForm] = useState({
-    firstName: "Victor",
-    lastName: "Murana",
-    email: "victor.murana@nkiruretail.com",
-    phone: "+234 803 412 7781",
+    firstName: 'Victor',
+    lastName: 'Murana',
+    email: 'victor.murana@nkiruretail.com',
+    phone: '+234 803 412 7781',
   });
 
   function onSubmit(e: FormEvent) {
@@ -71,7 +71,7 @@ export default function DashboardProfilePage() {
         </Field>
 
         <Button type="submit" variant="accent" size="md" rounded="md" block>
-          {saved ? "Changes saved ✓" : "Save changes"}
+          {saved ? 'Changes saved ✓' : 'Save changes'}
         </Button>
       </form>
     </>

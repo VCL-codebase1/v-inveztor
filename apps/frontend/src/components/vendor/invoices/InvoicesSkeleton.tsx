@@ -4,7 +4,10 @@ export function InvoicesTableSkeleton() {
       <div className="mb-4 h-5 w-40 rounded bg-slate-200 dark:bg-slate-800" />
       <div className="space-y-3">
         {Array.from({ length: 6 }).map((_, i) => (
-          <div key={i} className="flex items-center justify-between gap-4 border-t border-slate-100 py-3 dark:border-slate-800">
+          <div
+            key={i}
+            className="flex items-center justify-between gap-4 border-t border-slate-100 py-3 dark:border-slate-800"
+          >
             <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800" />
             <div className="h-4 w-40 rounded bg-slate-100 dark:bg-slate-800/60" />
             <div className="h-4 w-24 rounded bg-slate-200 dark:bg-slate-800" />

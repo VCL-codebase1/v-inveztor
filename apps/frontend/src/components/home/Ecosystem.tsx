@@ -1,12 +1,12 @@
-import Image from "next/image";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
+import Image from 'next/image';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
 
 const points = [
-  "Discover financing solutions aligned with your needs.",
-  "Connect with prospective lenders and investment partners.",
-  "Build financial profiles and understand creditworthiness.",
-  "Explore business investment readiness through VFUNDS.",
+  'Discover financing solutions aligned with your needs.',
+  'Connect with prospective lenders and investment partners.',
+  'Build financial profiles and understand creditworthiness.',
+  'Explore business investment readiness through VFUNDS.',
 ];
 
 export function Ecosystem() {
@@ -33,8 +33,8 @@ export function Ecosystem() {
           ambitions forward.
         </h2>
         <p className="mt-3.5 text-md leading-snug text-white/86">
-          Explore financing solutions and opportunities through V-Inveztor&apos;s
-          connected marketplace.
+          Explore financing solutions and opportunities through V-Inveztor&apos;s connected
+          marketplace.
         </p>
         <ul className="my-4 mb-5 grid gap-2 text-sm text-white/90">
           {points.map((point) => (

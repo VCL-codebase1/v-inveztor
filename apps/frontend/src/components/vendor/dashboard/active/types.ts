@@ -1,4 +1,4 @@
-import type { InvoiceItem, PortfolioSnapshot } from "@/lib/vendor-portal/types";
+import type { InvoiceItem, PortfolioSnapshot } from '@/lib/vendor-portal/types';
 
 export interface ActiveDashboardMetrics {
   outstandingFinancing: number;
@@ -15,20 +15,20 @@ export interface ActiveDashboardMetrics {
 }
 
 export function formatNaira(amount: number): string {
-  const formatted = new Intl.NumberFormat("en-NG", {
+  const formatted = new Intl.NumberFormat('en-NG', {
     maximumFractionDigits: 0,
   }).format(amount || 0);
   return `₦${formatted}`;
 }
 
 export function formatCompactNaira(amount: number): string {
-  if (!amount || amount === 0) return "₦0";
+  if (!amount || amount === 0) return '₦0';
   if (amount >= 1_000_000_000) {
-    const val = (amount / 1_000_000_000).toFixed(1).replace(/\.0$/, "");
+    const val = (amount / 1_000_000_000).toFixed(1).replace(/\.0$/, '');
     return `₦${val}B`;
   }
   if (amount >= 1_000_000) {
-    const val = (amount / 1_000_000).toFixed(1).replace(/\.0$/, "");
+    const val = (amount / 1_000_000).toFixed(1).replace(/\.0$/, '');
     return `₦${val}M`;
   }
   if (amount >= 1_000) {
@@ -53,44 +53,44 @@ export function computeActiveDashboardMetrics(
   let nqftCount = 0;
 
   for (const inv of invoices) {
-    const amt = parseFloat(inv.amountInNaira || "0") || 0;
-    const financed = parseFloat(inv.financedAmount || "0") || amt * 0.8;
+    const amt = parseFloat(inv.amountInNaira || '0') || 0;
+    const financed = parseFloat(inv.financedAmount || '0') || amt * 0.8;
 
     switch (inv.status) {
-      case "pending_principal_confirmation":
+      case 'pending_principal_confirmation':
         pendingConfirmationCount++;
         pendingCount++;
         outstandingFinancing += amt;
         break;
-      case "live_auction":
+      case 'live_auction':
         liveAuctionsCount++;
         activeAndLiveCount++;
         outstandingFinancing += amt;
         break;
-      case "active":
+      case 'active':
         activeAndLiveCount++;
         outstandingFinancing += amt;
         invoicesFundedCount++;
         totalFinancedYtd += financed;
         break;
-      case "funded":
+      case 'funded':
         activeAndLiveCount++;
         outstandingFinancing += amt;
         invoicesFundedCount++;
         totalFinancedYtd += financed;
         break;
-      case "approved_by_principal":
+      case 'approved_by_principal':
         settledOrApprovedCount++;
         outstandingFinancing += amt;
         break;
-      case "settled":
+      case 'settled':
         settledOrApprovedCount++;
         invoicesFundedCount++;
         totalFinancedYtd += financed;
         break;
-      case "rejected_by_principal":
-      case "withdrawn":
-      case "overdue":
+      case 'rejected_by_principal':
+      case 'withdrawn':
+      case 'overdue':
         nqftCount++;
         break;
       default:
@@ -114,4 +114,3 @@ export function computeActiveDashboardMetrics(
     weeklyChangePercent: portfolio?.weeklyChangePercent ?? 0,
   };
 }
-

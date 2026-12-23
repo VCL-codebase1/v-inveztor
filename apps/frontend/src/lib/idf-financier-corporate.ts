@@ -6,9 +6,9 @@ import {
   type ContactPerson,
   type Director,
   type Shareholder,
-} from "@/lib/idf-vendor-onboarding";
+} from '@/lib/idf-vendor-onboarding';
 
-export const CORPORATE_STORAGE_KEY = "idf-financier-corporate";
+export const CORPORATE_STORAGE_KEY = 'idf-financier-corporate';
 
 export type FinancierCorporateDraft = {
   step: number;
@@ -48,38 +48,38 @@ export function emptyCorporateDraft(): FinancierCorporateDraft {
     step: 1,
     submitted: false,
     agreed: false,
-    legalName: "",
-    tradingName: "",
-    industry: "Distribution & FMCG",
-    businessEmail: "",
-    registeredAddress: "",
-    cacFile: "",
-    memorandumFile: "",
-    statusReportFile: "",
-    annualReturnsFile: "",
-    cacNumber: "",
-    tin: "",
-    vatNumber: "",
-    utilityBillFile: "",
-    operationalAddress: "",
+    legalName: '',
+    tradingName: '',
+    industry: 'Distribution & FMCG',
+    businessEmail: '',
+    registeredAddress: '',
+    cacFile: '',
+    memorandumFile: '',
+    statusReportFile: '',
+    annualReturnsFile: '',
+    cacNumber: '',
+    tin: '',
+    vatNumber: '',
+    utilityBillFile: '',
+    operationalAddress: '',
     sameAsRegistered: false,
-    nipost: "",
-    directors: [emptyDirector("director-1")],
-    shareholders: [emptyShareholder("shareholder-1")],
-    signatories: [emptyContact("signatory-1")],
-    sourceOfFunds: "",
-    proofOfFundsFile: "",
-    bankName: "",
-    accountNumber: "",
-    accountName: "",
+    nipost: '',
+    directors: [emptyDirector('director-1')],
+    shareholders: [emptyShareholder('shareholder-1')],
+    signatories: [emptyContact('signatory-1')],
+    sourceOfFunds: '',
+    proofOfFundsFile: '',
+    bankName: '',
+    accountNumber: '',
+    accountName: '',
     accountVerified: false,
-    pin: "",
-    confirmPin: "",
+    pin: '',
+    confirmPin: '',
   };
 }
 
 export function loadCorporateDraft(): FinancierCorporateDraft | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(CORPORATE_STORAGE_KEY);
     if (!raw) return null;

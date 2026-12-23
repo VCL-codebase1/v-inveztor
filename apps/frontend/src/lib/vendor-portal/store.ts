@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useSyncExternalStore } from "react";
-import { createPersistentStore } from "@/lib/portal/persistent-store";
-import { ONBOARDING_STORAGE_KEY } from "@/lib/idf-vendor-onboarding";
+import { useSyncExternalStore } from 'react';
+import { createPersistentStore } from '@/lib/portal/persistent-store';
+import { ONBOARDING_STORAGE_KEY } from '@/lib/idf-vendor-onboarding';
 import {
   CHECKS_IN_REVIEW,
   CHECKS_VERIFIED,
@@ -12,7 +12,7 @@ import {
   SEED_INVOICES,
   SEED_PORTFOLIO,
   SEED_PORTFOLIO_OVERDUE,
-} from "./mock-data";
+} from './mock-data';
 import type {
   ActionId,
   InvoiceItem,
@@ -20,7 +20,7 @@ import type {
   PreviewStage,
   PrincipalItem,
   VendorPortalState,
-} from "./types";
+} from './types';
 
 const ONBOARDING_REVIEW: OnboardingState = {
   isVerified: false,
@@ -33,7 +33,7 @@ const ONBOARDING_REVIEW: OnboardingState = {
 
 const ONBOARDING_VERIFIED: OnboardingState = {
   isVerified: true,
-  completedActions: ["action_1"],
+  completedActions: ['action_1'],
   action1Completed: true,
   action2Completed: false,
   action3Completed: false,
@@ -42,7 +42,7 @@ const ONBOARDING_VERIFIED: OnboardingState = {
 
 const ONBOARDING_ACTIVE: OnboardingState = {
   isVerified: true,
-  completedActions: ["action_1", "action_2", "action_3", "action_4"],
+  completedActions: ['action_1', 'action_2', 'action_3', 'action_4'],
   action1Completed: true,
   action2Completed: true,
   action3Completed: true,
@@ -50,7 +50,7 @@ const ONBOARDING_ACTIVE: OnboardingState = {
 };
 
 const INITIAL: VendorPortalState = {
-  stage: "under_review",
+  stage: 'under_review',
   checks: CHECKS_IN_REVIEW,
   onboarding: ONBOARDING_REVIEW,
   invoices: [],
@@ -60,17 +60,17 @@ const INITIAL: VendorPortalState = {
 
 function stateForStage(stage: PreviewStage): VendorPortalState {
   switch (stage) {
-    case "under_review":
+    case 'under_review':
       return { ...INITIAL };
-    case "verified":
+    case 'verified':
       return {
         ...INITIAL,
         stage,
         checks: CHECKS_VERIFIED,
         onboarding: ONBOARDING_VERIFIED,
       };
-    case "active":
-    case "active_overdue":
+    case 'active':
+    case 'active_overdue':
       return {
         ...INITIAL,
         stage,
@@ -78,19 +78,15 @@ function stateForStage(stage: PreviewStage): VendorPortalState {
         onboarding: ONBOARDING_ACTIVE,
         invoices: SEED_INVOICES,
         principals: [...PRINCIPAL_DIRECTORY, ...PRINCIPALS_IN_PROGRESS],
-        portfolio: stage === "active" ? SEED_PORTFOLIO : SEED_PORTFOLIO_OVERDUE,
+        portfolio: stage === 'active' ? SEED_PORTFOLIO : SEED_PORTFOLIO_OVERDUE,
       };
   }
 }
 
 /** Demo default: the populated Active account so every screen has data. */
-const DEMO_DEFAULT = stateForStage("active");
+const DEMO_DEFAULT = stateForStage('active');
 
-const store = createPersistentStore<VendorPortalState>(
-  "vi-vendor-portal",
-  DEMO_DEFAULT,
-  4,
-);
+const store = createPersistentStore<VendorPortalState>('vi-vendor-portal', DEMO_DEFAULT, 4);
 
 export const useVendorPortalState = store.useStore;
 
@@ -107,33 +103,33 @@ export const vendorPortalActions = {
 
   completeAction(action: ActionId) {
     store.set((prev) => {
-      const completedActions = Array.from(
-        new Set([...prev.onboarding.completedActions, action]),
-      );
+      const completedActions = Array.from(new Set([...prev.onboarding.completedActions, action]));
       return {
         ...prev,
         onboarding: {
           ...prev.onboarding,
           completedActions,
-          action1Completed: completedActions.includes("action_1"),
-          action2Completed: completedActions.includes("action_2"),
-          action3Completed: completedActions.includes("action_3"),
-          action4Completed: completedActions.includes("action_4"),
+          action1Completed: completedActions.includes('action_1'),
+          action2Completed: completedActions.includes('action_2'),
+          action3Completed: completedActions.includes('action_3'),
+          action4Completed: completedActions.includes('action_4'),
         },
       };
     });
   },
 
-  addPrincipal(principal: Omit<PrincipalItem, "id" | "addedAt"> & { id?: string }) {
+  addPrincipal(principal: Omit<PrincipalItem, 'id' | 'addedAt'> & { id?: string }) {
     store.set((prev) => {
       if (prev.principals.some((p) => p.name === principal.name)) return prev;
       const item: PrincipalItem = {
         ...principal,
-        id: principal.id ?? `prn-${prev.principals.length + 1}-${principal.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
-        addedAt: "2026-12-21",
+        id:
+          principal.id ??
+          `prn-${prev.principals.length + 1}-${principal.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+        addedAt: '2026-12-21',
       };
       const completedActions = Array.from(
-        new Set([...prev.onboarding.completedActions, "action_2"]),
+        new Set([...prev.onboarding.completedActions, 'action_2']),
       );
       return {
         ...prev,
@@ -150,7 +146,7 @@ export const vendorPortalActions = {
   addInvoice(invoice: InvoiceItem) {
     store.set((prev) => {
       const completedActions = Array.from(
-        new Set([...prev.onboarding.completedActions, "action_4"]),
+        new Set([...prev.onboarding.completedActions, 'action_4']),
       );
       return {
         ...prev,
@@ -197,9 +193,7 @@ export const vendorPortalActions = {
   withdrawInvoice(invoiceId: string) {
     store.set((prev) => ({
       ...prev,
-      invoices: prev.invoices.map((i) =>
-        i.id === invoiceId ? { ...i, status: "withdrawn" } : i,
-      ),
+      invoices: prev.invoices.map((i) => (i.id === invoiceId ? { ...i, status: 'withdrawn' } : i)),
     }));
   },
 
@@ -213,7 +207,7 @@ export const vendorPortalActions = {
 export function useVendorPortal() {
   const state = useVendorPortalState();
   const { onboarding } = state;
-  const isVerified = state.stage !== "under_review" || onboarding.isVerified;
+  const isVerified = state.stage !== 'under_review' || onboarding.isVerified;
   const doneCount = [
     isVerified,
     onboarding.action2Completed,
@@ -244,13 +238,13 @@ function readCompanyName(): string {
 }
 
 function subscribeStorage(cb: () => void) {
-  window.addEventListener("storage", cb);
-  return () => window.removeEventListener("storage", cb);
+  window.addEventListener('storage', cb);
+  return () => window.removeEventListener('storage', cb);
 }
 
 export function initialsOf(name: string): string {
   const [first, second] = name.trim().split(/\s+/).filter(Boolean);
-  if (!first) return "V";
+  if (!first) return 'V';
   if (!second) return first.slice(0, 2).toUpperCase();
   return (first.charAt(0) + second.charAt(0)).toUpperCase();
 }

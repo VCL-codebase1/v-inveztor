@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 interface InvoiceFinancialSummaryProps {
   invoiceNumber: string;
@@ -51,51 +51,33 @@ export function InvoiceFinancialSummary({
           border-b border-slate-100 dark:border-slate-800 pb-3"
       >
         <div>
-          <span className="text-[10px] uppercase text-[#94A3B8] block">
-            Invoice
-          </span>
-          <span className="font-bold text-[#0B1526] dark:text-white">
-            {invoiceNumber || "—"}
-          </span>
+          <span className="text-[10px] uppercase text-[#94A3B8] block">Invoice</span>
+          <span className="font-bold text-[#0B1526] dark:text-white">{invoiceNumber || '—'}</span>
         </div>
         <div>
-          <span className="text-[10px] uppercase text-[#94A3B8] block">
-            Principal
-          </span>
+          <span className="text-[10px] uppercase text-[#94A3B8] block">Principal</span>
           <span className="font-bold text-[#0B1526] dark:text-white truncate block">
-            {principalName || "—"}
+            {principalName || '—'}
           </span>
         </div>
         <div>
-          <span className="text-[10px] uppercase text-[#94A3B8] block">
-            Amount (excl. VAT)
-          </span>
+          <span className="text-[10px] uppercase text-[#94A3B8] block">Amount (excl. VAT)</span>
           <span className="font-bold text-[#0B1526] dark:text-white">
-            {numericNaira > 0 ? `₦${numericNaira.toLocaleString()}` : "—"}
+            {numericNaira > 0 ? `₦${numericNaira.toLocaleString()}` : '—'}
           </span>
         </div>
         <div>
-          <span className="text-[10px] uppercase text-[#94A3B8] block">
-            Payment terms
-          </span>
-          <span className="font-bold text-[#0B1526] dark:text-white">
-            {paymentTerms || "—"}
-          </span>
+          <span className="text-[10px] uppercase text-[#94A3B8] block">Payment terms</span>
+          <span className="font-bold text-[#0B1526] dark:text-white">{paymentTerms || '—'}</span>
         </div>
         <div>
-          <span className="text-[10px] uppercase text-[#94A3B8] block">
-            PO number
-          </span>
-          <span className="font-bold text-[#0B1526] dark:text-white">
-            {poNumber || "—"}
-          </span>
+          <span className="text-[10px] uppercase text-[#94A3B8] block">PO number</span>
+          <span className="font-bold text-[#0B1526] dark:text-white">{poNumber || '—'}</span>
         </div>
         <div>
-          <span className="text-[10px] uppercase text-[#94A3B8] block">
-            Due date
-          </span>
+          <span className="text-[10px] uppercase text-[#94A3B8] block">Due date</span>
           <span className="font-bold text-[#0B1526] dark:text-white">
-            {dueDate ? new Date(dueDate).toLocaleDateString() : "—"}
+            {dueDate ? new Date(dueDate).toLocaleDateString() : '—'}
           </span>
         </div>
       </div>
@@ -106,25 +88,19 @@ export function InvoiceFinancialSummary({
           border border-slate-200 dark:border-slate-700/60 space-y-2 text-xs font-jakarta"
       >
         <div className="flex justify-between items-center py-0.5">
-          <span className="text-slate-600 dark:text-slate-400">
-            Invoice in naira
-          </span>
+          <span className="text-slate-600 dark:text-slate-400">Invoice in naira</span>
           <span className="font-bold text-slate-900 dark:text-white">
             ₦{numericNaira.toLocaleString()}
           </span>
         </div>
         <div className="flex justify-between items-center py-0.5">
-          <span className="text-slate-600 dark:text-slate-400">
-            Financed (80%)
-          </span>
+          <span className="text-slate-600 dark:text-slate-400">Financed (80%)</span>
           <span className="font-bold text-slate-900 dark:text-white">
             ₦{financedAmount.toLocaleString()}
           </span>
         </div>
         <div className="flex justify-between items-center py-0.5">
-          <span className="text-slate-600 dark:text-slate-400">
-            Platform fee (1% + 7.5% VAT)
-          </span>
+          <span className="text-slate-600 dark:text-slate-400">Platform fee (1% + 7.5% VAT)</span>
           <span className="font-bold text-slate-900 dark:text-white">
             - ₦{platformFee.toLocaleString()}
           </span>
@@ -158,8 +134,7 @@ export function InvoiceFinancialSummary({
 
       {/* Green helper note */}
       <p className="text-[11px] text-emerald-600 dark:text-emerald-400 font-medium">
-        The principal pays into your Principal Account, the designated platform
-        account
+        The principal pays into your Principal Account, the designated platform account
       </p>
 
       {/* Legal Checkbox & Attestation — Single Straight Line */}
@@ -188,9 +163,7 @@ export function InvoiceFinancialSummary({
                 placeholder:font-normal placeholder:pl-3 focus:outline-none"
             />
           </span>
-          <span className="shrink-0 text-xs">
-            confirm the details and documents are accurate.
-          </span>
+          <span className="shrink-0 text-xs">confirm the details and documents are accurate.</span>
         </label>
       </div>
     </div>

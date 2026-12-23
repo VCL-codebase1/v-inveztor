@@ -1,42 +1,53 @@
-"use client";
+'use client';
 
-import { CHECK_DETAILS } from "@/lib/vendor-portal/mock-data";
-import { useVendorPortal } from "@/lib/vendor-portal/store";
-import type { VerificationCheckStatus, VerificationChecksState } from "@/lib/vendor-portal/types";
-import { SectionCard, SectionIntro, StatGrid, StatusPill } from "./SectionUi";
+import { CHECK_DETAILS } from '@/lib/vendor-portal/mock-data';
+import { useVendorPortal } from '@/lib/vendor-portal/store';
+import type { VerificationCheckStatus, VerificationChecksState } from '@/lib/vendor-portal/types';
+import { SectionCard, SectionIntro, StatGrid, StatusPill } from './SectionUi';
 
 const ROWS: { key: keyof VerificationChecksState; label: string; sub: string }[] = [
-  { key: "businessInformation", label: "Business information", sub: CHECK_DETAILS.businessInfoSub },
-  { key: "registrationDocuments", label: "Registration documents", sub: CHECK_DETAILS.registrationDocsSub },
-  { key: "taxAndVat", label: "Tax & VAT", sub: CHECK_DETAILS.taxVatSub },
-  { key: "businessLocation", label: "Business location", sub: CHECK_DETAILS.locationSub },
-  { key: "directorsShareholders", label: "Directors & shareholders", sub: CHECK_DETAILS.directorsSub },
-  { key: "contactPersons", label: "Contact persons", sub: CHECK_DETAILS.contactPersonsSub },
-  { key: "bankAccount", label: "Bank account", sub: CHECK_DETAILS.bankSub },
-  { key: "guarantors", label: "Guarantors", sub: CHECK_DETAILS.guarantorsSub },
-  { key: "transactionPin", label: "Transaction PIN", sub: CHECK_DETAILS.pinSub },
+  { key: 'businessInformation', label: 'Business information', sub: CHECK_DETAILS.businessInfoSub },
+  {
+    key: 'registrationDocuments',
+    label: 'Registration documents',
+    sub: CHECK_DETAILS.registrationDocsSub,
+  },
+  { key: 'taxAndVat', label: 'Tax & VAT', sub: CHECK_DETAILS.taxVatSub },
+  { key: 'businessLocation', label: 'Business location', sub: CHECK_DETAILS.locationSub },
+  {
+    key: 'directorsShareholders',
+    label: 'Directors & shareholders',
+    sub: CHECK_DETAILS.directorsSub,
+  },
+  { key: 'contactPersons', label: 'Contact persons', sub: CHECK_DETAILS.contactPersonsSub },
+  { key: 'bankAccount', label: 'Bank account', sub: CHECK_DETAILS.bankSub },
+  { key: 'guarantors', label: 'Guarantors', sub: CHECK_DETAILS.guarantorsSub },
+  { key: 'transactionPin', label: 'Transaction PIN', sub: CHECK_DETAILS.pinSub },
 ];
 
-const STATUS: Record<VerificationCheckStatus, { tone: "green" | "navy" | "amber" | "red"; label: string }> = {
-  verified: { tone: "green", label: "Verified" },
-  in_review: { tone: "navy", label: "In review" },
-  action_required: { tone: "amber", label: "Action required" },
-  rejected: { tone: "red", label: "Rejected" },
+const STATUS: Record<
+  VerificationCheckStatus,
+  { tone: 'green' | 'navy' | 'amber' | 'red'; label: string }
+> = {
+  verified: { tone: 'green', label: 'Verified' },
+  in_review: { tone: 'navy', label: 'In review' },
+  action_required: { tone: 'amber', label: 'Action required' },
+  rejected: { tone: 'red', label: 'Rejected' },
 };
 
 export function KycView() {
   const { checks } = useVendorPortal();
-  const statuses = ROWS.map((r) => checks[r.key] ?? "in_review");
-  const verified = statuses.filter((s) => s === "verified").length;
+  const statuses = ROWS.map((r) => checks[r.key] ?? 'in_review');
+  const verified = statuses.filter((s) => s === 'verified').length;
 
   return (
     <div className="flex flex-col gap-6 pb-6">
       <StatGrid
         stats={[
-          { label: "Checks verified", value: `${verified}/${ROWS.length}` },
-          { label: "In review", value: String(statuses.filter((s) => s === "in_review").length) },
-          { label: "Next review", value: "Sep 2027", hint: "Annual KYB refresh" },
-          { label: "Risk tier", value: "Standard" },
+          { label: 'Checks verified', value: `${verified}/${ROWS.length}` },
+          { label: 'In review', value: String(statuses.filter((s) => s === 'in_review').length) },
+          { label: 'Next review', value: 'Sep 2027', hint: 'Annual KYB refresh' },
+          { label: 'Risk tier', value: 'Standard' },
         ]}
       />
 

@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 interface InvoiceDetailWithdrawCardProps {
   withdrawing: boolean;
@@ -25,8 +25,7 @@ export function InvoiceDetailWithdrawCard({
             Cancel before it goes live
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            You can withdraw this invoice until the auction goes live. After
-            that it is locked.
+            You can withdraw this invoice until the auction goes live. After that it is locked.
           </p>
         </div>
         <button
@@ -36,7 +35,7 @@ export function InvoiceDetailWithdrawCard({
           className="px-6 py-2 rounded-lg bg-portal-navy
             text-white text-xs font-medium cursor-pointer transition-colors"
         >
-          {withdrawing ? "Processing..." : "Withdraw"}
+          {withdrawing ? 'Processing...' : 'Withdraw'}
         </button>
       </div>
     </div>

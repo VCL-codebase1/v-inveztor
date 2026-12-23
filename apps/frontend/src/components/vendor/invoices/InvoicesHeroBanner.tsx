@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import { InvoiceIcon } from "./InvoiceIcon";
+import React from 'react';
+import { InvoiceIcon } from './InvoiceIcon';
 
 interface InvoicesHeroBannerProps {
   totalCount?: number;
@@ -14,7 +14,7 @@ export function InvoicesHeroBanner({
   totalValue = 0,
   isLoading = false,
 }: InvoicesHeroBannerProps) {
-  const formattedValue = new Intl.NumberFormat("en-NG", {
+  const formattedValue = new Intl.NumberFormat('en-NG', {
     maximumFractionDigits: 0,
   }).format(totalValue);
 
@@ -25,8 +25,7 @@ export function InvoicesHeroBanner({
           Your invoices
         </h2>
         <p className="text-xs sm:text-sm text-white/90 leading-relaxed font-normal">
-          Track every invoice from submission through confirmation, auction and
-          settlement.
+          Track every invoice from submission through confirmation, auction and settlement.
         </p>
 
         {/* Dynamic Badges matching user's convention */}
@@ -39,7 +38,7 @@ export function InvoicesHeroBanner({
           ) : (
             <>
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F8F8F85C] backdrop-blur-xs border border-white/25 text-[9px] font-normal text-white">
-                {totalCount} {totalCount === 1 ? "invoice" : "invoices"}
+                {totalCount} {totalCount === 1 ? 'invoice' : 'invoices'}
               </span>
               <span className="inline-flex items-center px-3 py-1 rounded-full bg-[#F8F8F85C] backdrop-blur-xs border border-white/25 text-[9px] font-normal text-white">
                 ₦{formattedValue} total value
@@ -52,12 +51,7 @@ export function InvoicesHeroBanner({
       {/* Right Glass Card with Invoice Icon */}
       <div className="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl overflow-hidden bg-white/20 border border-white/30 shadow-md shrink-0 flex items-center justify-center self-start sm:self-center transition-transform hover:scale-105">
         <div className="w-10 h-10 sm:w-12 sm:h-12 flex items-center justify-center">
-          <InvoiceIcon
-            stroke="#0D2242"
-            width={32}
-            height={32}
-            strokeWidth={2.4}
-          />
+          <InvoiceIcon stroke="#0D2242" width={32} height={32} strokeWidth={2.4} />
         </div>
       </div>
     </div>

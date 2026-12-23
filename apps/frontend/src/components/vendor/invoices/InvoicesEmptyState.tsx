@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import { InvoiceIcon } from "./InvoiceIcon";
+import React from 'react';
+import { InvoiceIcon } from './InvoiceIcon';
 
 interface InvoicesEmptyStateProps {
   hasPrincipals: boolean;
@@ -30,8 +30,8 @@ export function InvoicesEmptyState({
 
       {/* Description */}
       <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400 max-w-md leading-relaxed">
-        Invoices you submit show here, with their class, status and where they
-        are between confirmation and settlement.
+        Invoices you submit show here, with their class, status and where they are between
+        confirmation and settlement.
       </p>
 
       {/* Action Button & Conditional Helper Note */}

@@ -1,17 +1,13 @@
-"use client";
+'use client';
 
-import { useRef, useState } from "react";
-import { DashCard } from "@/components/dashboard/DashCard";
-import { Button } from "@/components/ui/Button";
-import { FieldError } from "@/components/ui/Field";
-import { Pill } from "@/components/ui/Pill";
+import { useRef, useState } from 'react';
+import { DashCard } from '@/components/dashboard/DashCard';
+import { Button } from '@/components/ui/Button';
+import { FieldError } from '@/components/ui/Field';
+import { Pill } from '@/components/ui/Pill';
 
 type DocKey =
-  | "cac"
-  | "statusReport"
-  | "memorandumOfAssociation"
-  | "utilityBill"
-  | "cacAnnualReturns";
+  'cac' | 'statusReport' | 'memorandumOfAssociation' | 'utilityBill' | 'cacAnnualReturns';
 
 type VerificationDocConfig = {
   key: DocKey;
@@ -21,34 +17,34 @@ type VerificationDocConfig = {
 
 const VERIFICATION_DOCS: VerificationDocConfig[] = [
   {
-    key: "cac",
-    title: "CAC",
-    subtitle: "Certificate of Incorporation issued by the Corporate Affairs Commission",
+    key: 'cac',
+    title: 'CAC',
+    subtitle: 'Certificate of Incorporation issued by the Corporate Affairs Commission',
   },
   {
-    key: "statusReport",
-    title: "Status Report",
-    subtitle: "Latest CAC Status Report showing current directors and shareholders",
+    key: 'statusReport',
+    title: 'Status Report',
+    subtitle: 'Latest CAC Status Report showing current directors and shareholders',
   },
   {
-    key: "memorandumOfAssociation",
-    title: "Memorandum of Association",
-    subtitle: "Memorandum and Articles of Association (MEMART)",
+    key: 'memorandumOfAssociation',
+    title: 'Memorandum of Association',
+    subtitle: 'Memorandum and Articles of Association (MEMART)',
   },
   {
-    key: "utilityBill",
-    title: "Utility Bill for Proof of Address",
-    subtitle: "Recent utility bill (electricity, water, or waste) not older than 3 months",
+    key: 'utilityBill',
+    title: 'Utility Bill for Proof of Address',
+    subtitle: 'Recent utility bill (electricity, water, or waste) not older than 3 months',
   },
   {
-    key: "cacAnnualReturns",
-    title: "CAC Annual Returns Report",
-    subtitle: "Evidence of up-to-date CAC annual returns filing",
+    key: 'cacAnnualReturns',
+    title: 'CAC Annual Returns Report',
+    subtitle: 'Evidence of up-to-date CAC annual returns filing',
   },
 ];
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
-const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
 function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
   const inputRef = useRef<HTMLInputElement | null>(null);
@@ -64,12 +60,12 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
       return;
     }
     if (!ALLOWED_TYPES.includes(file.type)) {
-      setError("Only PDF, JPG, or PNG files are accepted.");
+      setError('Only PDF, JPG, or PNG files are accepted.');
       setSelectedFile(null);
       return;
     }
     if (file.size > MAX_FILE_BYTES) {
-      setError("File exceeds the 5 MB limit.");
+      setError('File exceeds the 5 MB limit.');
       setSelectedFile(null);
       return;
     }
@@ -79,7 +75,7 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
 
   async function handleSubmit() {
     if (!selectedFile) {
-      setError("Please choose a file before submitting.");
+      setError('Please choose a file before submitting.');
       return;
     }
 
@@ -88,14 +84,14 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
 
     try {
       const formData = new FormData();
-      formData.append("documentType", doc.key);
-      formData.append("file", selectedFile);
+      formData.append('documentType', doc.key);
+      formData.append('file', selectedFile);
       void formData;
 
       await new Promise((resolve) => setTimeout(resolve, 400));
       setSubmitted(true);
     } catch {
-      setError("Unable to upload document right now. Please try again.");
+      setError('Unable to upload document right now. Please try again.');
     } finally {
       setSubmitting(false);
     }
@@ -108,8 +104,8 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
           <h2 className="text-[1.15rem] font-semibold text-white">{doc.title}</h2>
           <p className="mt-1 text-[0.825rem] text-[#c5d0d8]/85">{doc.subtitle}</p>
         </div>
-        <Pill variant={submitted ? "verified" : "muted"}>
-          {submitted ? "Pending admin review" : "Not submitted"}
+        <Pill variant={submitted ? 'verified' : 'muted'}>
+          {submitted ? 'Pending admin review' : 'Not submitted'}
         </Pill>
       </div>
 
@@ -130,7 +126,7 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
           Choose File
         </button>
         <span className="min-w-0 flex-1 truncate text-[0.82rem] text-white/82">
-          {selectedFile ? selectedFile.name : "no file selected"}
+          {selectedFile ? selectedFile.name : 'no file selected'}
         </span>
       </div>
 
@@ -145,11 +141,7 @@ function VerificationUploadCard({ doc }: { doc: VerificationDocConfig }) {
         disabled={submitting}
         onClick={handleSubmit}
       >
-        {submitting
-          ? "Uploading..."
-          : submitted
-            ? "Submitted — Replace file"
-            : "Submit for review"}
+        {submitting ? 'Uploading...' : submitted ? 'Submitted — Replace file' : 'Submit for review'}
       </Button>
     </DashCard>
   );
@@ -163,8 +155,8 @@ export default function DashboardVerificationPage() {
           Verification
         </h1>
         <p className="mt-1.5 text-[0.925rem] leading-snug text-white/80">
-          Upload your organisation&apos;s compliance documents for admin review.
-          PDF, JPG or PNG, up to 5 MB each.
+          Upload your organisation&apos;s compliance documents for admin review. PDF, JPG or PNG, up
+          to 5 MB each.
         </p>
       </div>
 

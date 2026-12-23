@@ -1,16 +1,24 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { toast } from "@/lib/portal/toast";
-import { useVendorPortal } from "@/lib/vendor-portal/store";
-import type { PreviewStage } from "@/lib/vendor-portal/types";
-import { cn } from "@/lib/cn";
+import { useState } from 'react';
+import { toast } from '@/lib/portal/toast';
+import { useVendorPortal } from '@/lib/vendor-portal/store';
+import type { PreviewStage } from '@/lib/vendor-portal/types';
+import { cn } from '@/lib/cn';
 
 const STAGES: { id: PreviewStage; label: string; hint: string }[] = [
-  { id: "under_review", label: "Under review", hint: "Documents submitted, compliance in progress" },
-  { id: "verified", label: "Verified", hint: "Approved, onboarding checklist visible" },
-  { id: "active", label: "Active", hint: "Approved with invoices, auctions and charts" },
-  { id: "active_overdue", label: "Active · overdue", hint: "Active, plus an overdue-collection banner" },
+  {
+    id: 'under_review',
+    label: 'Under review',
+    hint: 'Documents submitted, compliance in progress',
+  },
+  { id: 'verified', label: 'Verified', hint: 'Approved, onboarding checklist visible' },
+  { id: 'active', label: 'Active', hint: 'Approved with invoices, auctions and charts' },
+  {
+    id: 'active_overdue',
+    label: 'Active · overdue',
+    hint: 'Active, plus an overdue-collection banner',
+  },
 ];
 
 /**
@@ -23,8 +31,7 @@ export function PreviewStageSwitcher() {
   const [open, setOpen] = useState(false);
 
   const enabled =
-    process.env.NODE_ENV !== "production" ||
-    process.env.NEXT_PUBLIC_PORTAL_PREVIEW === "true";
+    process.env.NODE_ENV !== 'production' || process.env.NEXT_PUBLIC_PORTAL_PREVIEW === 'true';
   if (!enabled) return null;
 
   return (
@@ -44,10 +51,10 @@ export function PreviewStageSwitcher() {
                   toast.info(`Preview switched to: ${s.label}`);
                 }}
                 className={cn(
-                  "w-full cursor-pointer rounded-xl px-3 py-2 text-left transition-colors",
+                  'w-full cursor-pointer rounded-xl px-3 py-2 text-left transition-colors',
                   stage === s.id
-                    ? "bg-[#EEF2F9] dark:bg-[#0D2242]/50"
-                    : "hover:bg-slate-50 dark:hover:bg-slate-800",
+                    ? 'bg-[#EEF2F9] dark:bg-[#0D2242]/50'
+                    : 'hover:bg-slate-50 dark:hover:bg-slate-800',
                 )}
               >
                 <span className="block text-xs font-bold text-[#0B1526] dark:text-white">
@@ -63,7 +70,7 @@ export function PreviewStageSwitcher() {
             type="button"
             onClick={() => {
               reset();
-              toast.info("Preview data reset");
+              toast.info('Preview data reset');
             }}
             className="mt-2 w-full cursor-pointer rounded-xl border border-dashed border-slate-300 px-3 py-1.5 text-[11px] font-semibold text-[#64748B] hover:bg-slate-50 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
           >

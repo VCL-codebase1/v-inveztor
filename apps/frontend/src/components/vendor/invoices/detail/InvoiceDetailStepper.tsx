@@ -1,30 +1,30 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 const STAGES = [
-  { id: "submitted", label: "Submitted" },
-  { id: "principal_confirmation", label: "principal confirmation" },
-  { id: "platform_review", label: "Platform review" },
-  { id: "published", label: "Published" },
-  { id: "funded", label: "Funded" },
-  { id: "active", label: "Active" },
-  { id: "matured", label: "Matured" },
-  { id: "settled", label: "Settled" },
+  { id: 'submitted', label: 'Submitted' },
+  { id: 'principal_confirmation', label: 'principal confirmation' },
+  { id: 'platform_review', label: 'Platform review' },
+  { id: 'published', label: 'Published' },
+  { id: 'funded', label: 'Funded' },
+  { id: 'active', label: 'Active' },
+  { id: 'matured', label: 'Matured' },
+  { id: 'settled', label: 'Settled' },
 ];
 
 function resolveActiveStageIndex(status: string): number {
-  const s = (status || "").toLowerCase();
-  if (s === "submitted") return 0;
-  if (s === "pending_principal_confirmation" || s.includes("pending")) return 1;
-  if (s === "approved_by_principal" || s.includes("approved")) return 2;
-  if (s === "live_auction" || s.includes("auction") || s === "published") {
+  const s = (status || '').toLowerCase();
+  if (s === 'submitted') return 0;
+  if (s === 'pending_principal_confirmation' || s.includes('pending')) return 1;
+  if (s === 'approved_by_principal' || s.includes('approved')) return 2;
+  if (s === 'live_auction' || s.includes('auction') || s === 'published') {
     return 3;
   }
-  if (s === "funded") return 4;
-  if (s === "active") return 5;
-  if (s === "matured" || s === "overdue" || s === "defaulted") return 6;
-  if (s === "settled" || s === "repaid") return 7;
+  if (s === 'funded') return 4;
+  if (s === 'active') return 5;
+  if (s === 'matured' || s === 'overdue' || s === 'defaulted') return 6;
+  if (s === 'settled' || s === 'repaid') return 7;
   return 1;
 }
 
@@ -38,11 +38,7 @@ function DocumentIcon({ className }: { className?: string }) {
       xmlns="http://www.w3.org/2000/svg"
       className={className}
     >
-      <path
-        d="M5.25 2.25H10.5L14.25 6V15.75H5.25V2.25Z"
-        strokeWidth="1.5"
-        stroke="currentColor"
-      />
+      <path d="M5.25 2.25H10.5L14.25 6V15.75H5.25V2.25Z" strokeWidth="1.5" stroke="currentColor" />
       <path d="M10.5 2.25V6H14.25" strokeWidth="1.5" stroke="currentColor" />
     </svg>
   );
@@ -52,12 +48,10 @@ interface InvoiceDetailStepperProps {
   status?: string;
 }
 
-export function InvoiceDetailStepper({
-  status = "",
-}: InvoiceDetailStepperProps) {
+export function InvoiceDetailStepper({ status = '' }: InvoiceDetailStepperProps) {
   const activeStage = resolveActiveStageIndex(status);
   const lower = status.toLowerCase();
-  const isSettled = lower.includes("settled") || lower === "repaid";
+  const isSettled = lower.includes('settled') || lower === 'repaid';
 
   const progressPercent = isSettled
     ? 100
@@ -83,11 +77,11 @@ export function InvoiceDetailStepper({
           const isPast = isSettled || idx < activeStage;
           const isCurrent = !isSettled && idx === activeStage;
 
-          let labelClasses = "text-slate-400 dark:text-slate-500 font-medium";
+          let labelClasses = 'text-slate-400 dark:text-slate-500 font-medium';
           if (isPast) {
-            labelClasses = "text-[#0B1526] dark:text-white font-bold";
+            labelClasses = 'text-[#0B1526] dark:text-white font-bold';
           } else if (isCurrent) {
-            labelClasses = "text-[#0D2242] dark:text-[#4DB69D] font-bold";
+            labelClasses = 'text-[#0D2242] dark:text-[#4DB69D] font-bold';
           }
 
           return (

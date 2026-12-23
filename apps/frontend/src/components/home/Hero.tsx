@@ -1,12 +1,24 @@
-import Image from "next/image";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
+import Image from 'next/image';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
 
 const orbits = [
-  { src: "/icons/hero-mark.svg", className: "top-[38%] left-[7%] max-md:top-[16%] max-md:left-[3%]" },
-  { src: "/icons/hero-layers.svg", className: "top-[7%] left-[31%] max-nav:top-[9%] max-md:top-[6%] max-md:left-[22%]" },
-  { src: "/icons/hero-search-home.svg", className: "top-[7%] left-[61%] max-nav:top-[9%] max-md:top-[6%] max-md:left-[60%]" },
-  { src: "/icons/hero-search.svg", className: "top-[18%] right-[6.5%] max-md:top-[16%] max-md:right-[3%]" },
+  {
+    src: '/icons/hero-mark.svg',
+    className: 'top-[38%] left-[7%] max-md:top-[16%] max-md:left-[3%]',
+  },
+  {
+    src: '/icons/hero-layers.svg',
+    className: 'top-[7%] left-[31%] max-nav:top-[9%] max-md:top-[6%] max-md:left-[22%]',
+  },
+  {
+    src: '/icons/hero-search-home.svg',
+    className: 'top-[7%] left-[61%] max-nav:top-[9%] max-md:top-[6%] max-md:left-[60%]',
+  },
+  {
+    src: '/icons/hero-search.svg',
+    className: 'top-[18%] right-[6.5%] max-md:top-[16%] max-md:right-[3%]',
+  },
 ];
 
 export function Hero() {
@@ -30,12 +42,25 @@ export function Hero() {
       >
         <svg viewBox="0 0 1200 360" fill="none" className="h-full w-full overflow-visible">
           <defs>
-            <linearGradient id="heroArcStroke" x1="600" y1="20" x2="600" y2="340" gradientUnits="userSpaceOnUse">
+            <linearGradient
+              id="heroArcStroke"
+              x1="600"
+              y1="20"
+              x2="600"
+              y2="340"
+              gradientUnits="userSpaceOnUse"
+            >
               <stop stopColor="#4DB69D" />
               <stop offset="0.4" stopColor="rgba(77, 182, 157, 0)" />
             </linearGradient>
             <filter id="heroArcGlow" x="-30%" y="-60%" width="160%" height="220%">
-              <feDropShadow dx="0" dy="-11" stdDeviation="22" floodColor="#4DB69D" floodOpacity="0.85" />
+              <feDropShadow
+                dx="0"
+                dy="-11"
+                stdDeviation="22"
+                floodColor="#4DB69D"
+                floodOpacity="0.85"
+              />
             </filter>
           </defs>
           <path
@@ -65,8 +90,8 @@ export function Hero() {
           of <span className="text-brand">your journey.</span>
         </h1>
         <p className="mt-4 max-w-[34rem] text-[clamp(0.9rem,1.15vw,1.05rem)] leading-snug text-white/92 max-md:mt-3 max-md:max-w-[22rem] max-md:text-[0.9rem]">
-          Connect with lenders and investors. Access financing for your business,
-          personal needs and growth ambitions.
+          Connect with lenders and investors. Access financing for your business, personal needs and
+          growth ambitions.
         </p>
         <div className="mt-6 flex flex-wrap justify-center gap-3 max-md:mt-5 max-md:w-full max-md:flex-col max-md:items-stretch sm:flex-row">
           <Button href="/signup" arrow className="max-md:min-h-11">

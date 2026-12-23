@@ -1,13 +1,9 @@
-"use client";
+'use client';
 
-import React from "react";
-import { useVendorPortal } from "@/lib/vendor-portal/store";
-import { cn } from "@/lib/cn";
-import {
-  ActiveDashboardMetrics,
-  formatNaira,
-  formatCompactNaira,
-} from "./active/types";
+import React from 'react';
+import { useVendorPortal } from '@/lib/vendor-portal/store';
+import { cn } from '@/lib/cn';
+import { ActiveDashboardMetrics, formatNaira, formatCompactNaira } from './active/types';
 
 export interface VendorStatsBannerProps {
   isVerified: boolean;
@@ -21,7 +17,7 @@ export interface VendorStatsBannerProps {
 }
 
 const HERO_BUTTON =
-  "h-[41px] shrink-0 rounded-xl px-5 text-[13px] font-bold whitespace-nowrap transition-all";
+  'h-[41px] shrink-0 rounded-xl px-5 text-[13px] font-bold whitespace-nowrap transition-all';
 
 export function VendorStatsBanner({
   isVerified = false,
@@ -35,8 +31,7 @@ export function VendorStatsBanner({
   const { onboarding } = useVendorPortal();
   const isAction2Done = onboarding.action2Completed;
   const isAction3Done = onboarding.action3Completed;
-  const isSubmitInvoiceEnabled =
-    canSubmitInvoice ?? (isVerified && isAction2Done && isAction3Done);
+  const isSubmitInvoiceEnabled = canSubmitInvoice ?? (isVerified && isAction2Done && isAction3Done);
 
   const outstandingFinancing = metrics?.outstandingFinancing ?? 0;
   const pendingCount = metrics?.pendingConfirmationCount ?? 0;
@@ -45,10 +40,13 @@ export function VendorStatsBanner({
   const invoicesFundedCount = metrics?.invoicesFundedCount ?? 0;
 
   const stats = [
-    { value: isVerified ? String(pendingCount) : "-", label: "Pending confirmation" },
-    { value: isVerified ? String(liveAuctionsCount) : "-", label: "Live auctions" },
-    { value: isVerified ? formatCompactNaira(totalFinancedYtd) : "₦-", label: "Total financed YTD" },
-    { value: isVerified ? String(invoicesFundedCount) : "-", label: "Invoices funded" },
+    { value: isVerified ? String(pendingCount) : '-', label: 'Pending confirmation' },
+    { value: isVerified ? String(liveAuctionsCount) : '-', label: 'Live auctions' },
+    {
+      value: isVerified ? formatCompactNaira(totalFinancedYtd) : '₦-',
+      label: 'Total financed YTD',
+    },
+    { value: isVerified ? String(invoicesFundedCount) : '-', label: 'Invoices funded' },
   ];
 
   const submitBtn = isVerified ? (
@@ -58,10 +56,10 @@ export function VendorStatsBanner({
       onClick={isSubmitInvoiceEnabled ? onSubmitInvoiceClick : undefined}
       className={cn(
         HERO_BUTTON,
-        "w-full sm:w-auto",
+        'w-full sm:w-auto',
         isSubmitInvoiceEnabled
-          ? "cursor-pointer bg-white text-[#0D2242] shadow-[0_0_22px_rgba(120,190,255,0.35)] hover:bg-slate-50 active:scale-[0.98]"
-          : "cursor-not-allowed bg-[linear-gradient(100deg,#FFFFFF_0%,#DCEBFA_100%)] text-[#A0AFC2] shadow-[0_0_22px_rgba(120,190,255,0.35)] select-none",
+          ? 'cursor-pointer bg-white text-[#0D2242] shadow-[0_0_22px_rgba(120,190,255,0.35)] hover:bg-slate-50 active:scale-[0.98]'
+          : 'cursor-not-allowed bg-[linear-gradient(100deg,#FFFFFF_0%,#DCEBFA_100%)] text-[#A0AFC2] shadow-[0_0_22px_rgba(120,190,255,0.35)] select-none',
       )}
     >
       + Submit invoice
@@ -72,7 +70,7 @@ export function VendorStatsBanner({
       onClick={onViewStatusClick}
       className={cn(
         HERO_BUTTON,
-        "w-full cursor-pointer bg-white text-[#0D2242] shadow-[0_0_22px_rgba(120,190,255,0.35)] hover:bg-slate-50 active:scale-[0.98] sm:w-[167px] sm:px-0",
+        'w-full cursor-pointer bg-white text-[#0D2242] shadow-[0_0_22px_rgba(120,190,255,0.35)] hover:bg-slate-50 active:scale-[0.98] sm:w-[167px] sm:px-0',
       )}
     >
       View verification status
@@ -81,12 +79,16 @@ export function VendorStatsBanner({
 
   return (
     <section
-      aria-label={isVerified ? "Financing summary" : "Verification status"}
+      aria-label={isVerified ? 'Financing summary' : 'Verification status'}
       className="bg-portal-hero relative w-full rounded-2xl px-5 py-5 text-white sm:px-[27px] sm:py-6 lg:h-[184px] lg:py-0"
     >
       <div className="min-w-0 lg:absolute lg:top-6 lg:left-[27px]">
         <p className="text-[11px] leading-4 font-normal text-[#DDEDFF]">
-          {isLoading && !isVerified ? "Loading..." : isVerified ? "Outstanding financing" : "Verification"}
+          {isLoading && !isVerified
+            ? 'Loading...'
+            : isVerified
+              ? 'Outstanding financing'
+              : 'Verification'}
         </p>
 
         {isVerified ? (
@@ -117,8 +119,8 @@ export function VendorStatsBanner({
           <div
             key={stat.label}
             className={cn(
-              "flex w-1/2 flex-col pr-6 sm:w-auto",
-              i > 0 && "sm:border-l sm:border-white/20 sm:pl-6",
+              'flex w-1/2 flex-col pr-6 sm:w-auto',
+              i > 0 && 'sm:border-l sm:border-white/20 sm:pl-6',
             )}
           >
             <dd className="font-mono text-[14.5px] leading-[18px] font-medium text-white">
@@ -131,8 +133,8 @@ export function VendorStatsBanner({
 
       <div
         className={cn(
-          "mt-5 lg:absolute lg:bottom-6 lg:mt-0",
-          isVerified ? "lg:right-[43px]" : "lg:right-[26px]",
+          'mt-5 lg:absolute lg:bottom-6 lg:mt-0',
+          isVerified ? 'lg:right-[43px]' : 'lg:right-[26px]',
         )}
       >
         {submitBtn}

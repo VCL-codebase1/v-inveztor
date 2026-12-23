@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import { cn } from "@/lib/cn";
+import React from 'react';
+import { cn } from '@/lib/cn';
 
 export interface SliderProgressBarProps {
   /** Current active step (1-indexed). */
@@ -14,7 +14,7 @@ export interface SliderProgressBarProps {
   /** Show the document marker riding the end of the filled track. */
   showIcon?: boolean;
   /** `flat` = full-bleed square track (cards), `pill` = rounded track (dialogs). */
-  variant?: "flat" | "pill";
+  variant?: 'flat' | 'pill';
 }
 
 /** Small document marker that rides the end of the filled track. */
@@ -48,32 +48,30 @@ export function SliderProgressBar({
   currentStep = 1,
   totalSteps = 3,
   percent,
-  className = "",
+  className = '',
   showIcon = true,
-  variant = "flat",
+  variant = 'flat',
 }: SliderProgressBarProps) {
   const progressPercent = Math.min(
     100,
     Math.max(
       0,
-      percent !== undefined
-        ? percent
-        : Math.round((currentStep / Math.max(1, totalSteps)) * 100),
+      percent !== undefined ? percent : Math.round((currentStep / Math.max(1, totalSteps)) * 100),
     ),
   );
 
   return (
-    <div className={cn("relative h-[6px] w-full", className)}>
+    <div className={cn('relative h-[6px] w-full', className)}>
       <div
         className={cn(
-          "h-full w-full bg-[#E3E7F2] dark:bg-slate-700",
-          variant === "pill" && "rounded-full",
+          'h-full w-full bg-[#E3E7F2] dark:bg-slate-700',
+          variant === 'pill' && 'rounded-full',
         )}
       >
         <div
           className={cn(
-            "h-full bg-[#0D2242] transition-[width] duration-300 ease-out dark:bg-[#4DB69D]",
-            variant === "pill" && "rounded-full",
+            'h-full bg-[#0D2242] transition-[width] duration-300 ease-out dark:bg-[#4DB69D]',
+            variant === 'pill' && 'rounded-full',
           )}
           style={{ width: `${progressPercent}%` }}
         />
@@ -84,7 +82,7 @@ export function SliderProgressBar({
           className="pointer-events-none absolute bottom-0 z-10 transition-[left] duration-300 ease-out"
           style={{
             left: `${progressPercent}%`,
-            transform: progressPercent >= 99 ? "translateX(-100%)" : "translateX(0)",
+            transform: progressPercent >= 99 ? 'translateX(-100%)' : 'translateX(0)',
           }}
         >
           <SliderDocIcon />

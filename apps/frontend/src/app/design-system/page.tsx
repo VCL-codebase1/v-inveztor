@@ -1,18 +1,18 @@
-import { SiteShell } from "@/components/layout/SiteShell";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { Field, Input, Select } from "@/components/ui/Field";
-import { GlassCard } from "@/components/ui/GlassCard";
+import { SiteShell } from '@/components/layout/SiteShell';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { Field, Input, Select } from '@/components/ui/Field';
+import { GlassCard } from '@/components/ui/GlassCard';
 
 const swatches = [
-  ["Brand bar", "var(--color-brand-bar)"],
-  ["Brand", "var(--color-brand)"],
-  ["Navy", "var(--color-navy)"],
-  ["Ink", "var(--color-ink)"],
-  ["Muted", "var(--color-text-muted)"],
-  ["Gold", "var(--color-gold)"],
-  ["Glass", "var(--color-glass)"],
-  ["Surface", "var(--color-surface)"],
+  ['Brand bar', 'var(--color-brand-bar)'],
+  ['Brand', 'var(--color-brand)'],
+  ['Navy', 'var(--color-navy)'],
+  ['Ink', 'var(--color-ink)'],
+  ['Muted', 'var(--color-text-muted)'],
+  ['Gold', 'var(--color-gold)'],
+  ['Glass', 'var(--color-glass)'],
+  ['Surface', 'var(--color-surface)'],
 ];
 
 export default function DesignSystemPage() {
@@ -23,8 +23,8 @@ export default function DesignSystemPage() {
           <p className="type-eyebrow type-muted">Design system</p>
           <h1 className="type-display">Tokens and reusable components</h1>
           <p className="type-body type-muted">
-            Shared values live in src/styles/tokens.css. Buttons, fields, and cards
-            take size, shape, and extra classes through props and cn.
+            Shared values live in src/styles/tokens.css. Buttons, fields, and cards take size,
+            shape, and extra classes through props and cn.
           </p>
         </div>
 
@@ -32,10 +32,7 @@ export default function DesignSystemPage() {
           <h2 className="type-display text-[1.6rem]">Color</h2>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3">
             {swatches.map(([name, value]) => (
-              <div
-                className="overflow-hidden rounded-xl border border-glass-border"
-                key={name}
-              >
+              <div className="overflow-hidden rounded-xl border border-glass-border" key={name}>
                 <i className="block h-14" style={{ background: value }} />
                 <span className="block px-2.5 py-2 text-xs text-text-muted">{name}</span>
               </div>

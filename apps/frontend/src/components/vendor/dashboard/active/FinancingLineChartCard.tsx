@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import React from "react";
-import { PORTAL_CARD, PORTAL_CARD_TITLE } from "@/components/portal/ui/card";
-import { useRecentMonths } from "@/lib/portal/clock";
-import { cn } from "@/lib/cn";
-import { formatCompactNaira } from "./types";
+import React from 'react';
+import { PORTAL_CARD, PORTAL_CARD_TITLE } from '@/components/portal/ui/card';
+import { useRecentMonths } from '@/lib/portal/clock';
+import { cn } from '@/lib/cn';
+import { formatCompactNaira } from './types';
 
 interface FinancingLineChartCardProps {
   outstandingAmount: number;
@@ -14,7 +14,10 @@ interface FinancingLineChartCardProps {
 /** Relative outstanding balance over the last 8 months (0 = floor, 1 = ceiling). */
 const TREND = [0.416, 0.48, 0.455, 0.59, 0.67, 0.64, 0.78, 0.92];
 
-export function FinancingLineChartCard({ outstandingAmount, className }: FinancingLineChartCardProps) {
+export function FinancingLineChartCard({
+  outstandingAmount,
+  className,
+}: FinancingLineChartCardProps) {
   // Last 8 months ending on the current month (client-only, prerender safe)
   const months = useRecentMonths(8);
 
@@ -22,12 +25,12 @@ export function FinancingLineChartCard({ outstandingAmount, className }: Financi
     x: (i / (TREND.length - 1)) * 100,
     y: (1 - v) * 100,
   }));
-  const line = coords.map((p) => `${p.x},${p.y}`).join(" ");
+  const line = coords.map((p) => `${p.x},${p.y}`).join(' ');
   const area = `0,100 ${line} 100,100`;
   const last = coords[coords.length - 1]!;
 
   return (
-    <div className={cn(PORTAL_CARD, "relative h-[260px] w-full", className)}>
+    <div className={cn(PORTAL_CARD, 'relative h-[260px] w-full', className)}>
       <div className="flex items-start justify-between px-[17.6px] pt-[14px]">
         <h3 className={PORTAL_CARD_TITLE}>Outstanding financing</h3>
         <span className="font-mono text-[12px] leading-5 font-bold text-[#15161B]">

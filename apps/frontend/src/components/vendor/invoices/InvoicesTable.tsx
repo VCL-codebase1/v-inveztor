@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import React from "react";
-import { useRouter } from "next/navigation";
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
-import { InvoicesStatusPill } from "./InvoicesStatusPill";
-import { TablePagination, usePagination } from "@/components/portal/TablePagination";
+import React from 'react';
+import { useRouter } from 'next/navigation';
+import type { InvoiceItem } from '@/lib/vendor-portal/types';
+import { InvoicesStatusPill } from './InvoicesStatusPill';
+import { TablePagination, usePagination } from '@/components/portal/TablePagination';
 
 interface InvoicesTableProps {
   invoices: InvoiceItem[];
@@ -12,18 +12,15 @@ interface InvoicesTableProps {
 }
 
 function resolveClassLabel(invoiceClass: string) {
-  const c = (invoiceClass || "").toLowerCase();
-  if (c.includes("starter")) return "Starter";
-  if (c.includes("standard")) return "Standard";
-  if (c.includes("premium")) return "Premium";
-  if (c.includes("high")) return "High Ticket";
-  return "Standard";
+  const c = (invoiceClass || '').toLowerCase();
+  if (c.includes('starter')) return 'Starter';
+  if (c.includes('standard')) return 'Standard';
+  if (c.includes('premium')) return 'Premium';
+  if (c.includes('high')) return 'High Ticket';
+  return 'Standard';
 }
 
-export function InvoicesTable({
-  invoices,
-  onNewInvoiceClick,
-}: InvoicesTableProps) {
+export function InvoicesTable({ invoices, onNewInvoiceClick }: InvoicesTableProps) {
   const router = useRouter();
   const {
     currentPage,
@@ -42,7 +39,7 @@ export function InvoicesTable({
       {/* Header row inside card */}
       <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
         <h3 className="text-xs sm:text-sm font-bold text-[#0B1526] dark:text-white">
-          {invoices.length} {invoices.length === 1 ? "invoice" : "invoices"}
+          {invoices.length} {invoices.length === 1 ? 'invoice' : 'invoices'}
         </h3>
         <button
           type="button"
@@ -86,18 +83,14 @@ export function InvoicesTable({
               pagedInvoices.map((inv: InvoiceItem) => {
                 const initials = inv.principalName
                   .split(/\s+/)
-                  .map((w) => w[0] || "")
-                  .join("")
+                  .map((w) => w[0] || '')
+                  .join('')
                   .slice(0, 2)
                   .toUpperCase();
 
-                const dueDateStr = inv.dueDate
-                  ? new Date(inv.dueDate).toLocaleDateString()
-                  : "—";
+                const dueDateStr = inv.dueDate ? new Date(inv.dueDate).toLocaleDateString() : '—';
 
-                const amountNairaFormatted = Number(
-                  inv.amountInNaira,
-                ).toLocaleString();
+                const amountNairaFormatted = Number(inv.amountInNaira).toLocaleString();
 
                 return (
                   <tr
@@ -118,7 +111,7 @@ export function InvoicesTable({
                             text-[#0B1526] dark:text-amber-300 font-bold text-[11px]
                             flex items-center justify-center shrink-0"
                         >
-                          {initials || "PR"}
+                          {initials || 'PR'}
                         </div>
                         <span className="font-semibold text-slate-800 dark:text-slate-200">
                           {inv.principalName}
@@ -164,4 +157,3 @@ export function InvoicesTable({
     </div>
   );
 }
-

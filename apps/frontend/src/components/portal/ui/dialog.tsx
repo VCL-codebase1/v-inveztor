@@ -1,26 +1,30 @@
-"use client";
+'use client';
 
-import { useId, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import { useId, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 /** Shared building blocks for the large rounded vendor-portal dialogs. */
 
 export const DIALOG_INPUT =
-  "h-[62px] w-full rounded-[12px] border-[2.4px] border-[#222B45] bg-[#F4F4F4] pr-4 pl-[52px] text-[16.5px] font-medium text-[#0B1526] placeholder:font-normal placeholder:text-[#D6D6D6] focus:shadow-[0_8px_22px_-6px_rgba(13,34,66,0.35)] focus:outline-none dark:bg-slate-800 dark:text-white";
+  'h-[62px] w-full rounded-[12px] border-[2.4px] border-[#222B45] bg-[#F4F4F4] pr-4 pl-[52px] text-[16.5px] font-medium text-[#0B1526] placeholder:font-normal placeholder:text-[#D6D6D6] focus:shadow-[0_8px_22px_-6px_rgba(13,34,66,0.35)] focus:outline-none dark:bg-slate-800 dark:text-white';
 
 export const DIALOG_BTN =
-  "h-[49px] w-[190px] cursor-pointer rounded-[14px] text-[15.5px] font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60";
+  'h-[49px] w-[190px] cursor-pointer rounded-[14px] text-[15.5px] font-semibold transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60';
 
 export const DIALOG_BTN_OUTLINE =
-  "border border-[#0E213F] bg-white text-[#0E213F] shadow-[0_0_22px_rgba(120,190,255,0.4)] hover:bg-[#F4F8FD] dark:bg-slate-800 dark:text-white";
+  'border border-[#0E213F] bg-white text-[#0E213F] shadow-[0_0_22px_rgba(120,190,255,0.4)] hover:bg-[#F4F8FD] dark:bg-slate-800 dark:text-white';
 
 export const DIALOG_BTN_PRIMARY =
-  "bg-[#0E213F] text-white shadow-[0_0_22px_rgba(120,190,255,0.4)] hover:bg-[#16305C]";
+  'bg-[#0E213F] text-white shadow-[0_0_22px_rgba(120,190,255,0.4)] hover:bg-[#16305C]';
 
 /** Dialog heading (Space Grotesk, matches the Modal `dialog` variant). */
 export function DialogTitle({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <span className={cn("block text-[28px] leading-10 font-semibold tracking-[-0.02em]", className)}>{children}</span>
+    <span
+      className={cn('block text-[28px] leading-10 font-semibold tracking-[-0.02em]', className)}
+    >
+      {children}
+    </span>
   );
 }
 
@@ -51,7 +55,7 @@ export function DialogTextField({
   value,
   onChange,
   placeholder,
-  type = "text",
+  type = 'text',
   autoFocus,
   inputMode,
   maxLength,
@@ -64,7 +68,7 @@ export function DialogTextField({
   placeholder: string;
   type?: string;
   autoFocus?: boolean;
-  inputMode?: "text" | "numeric" | "tel" | "email";
+  inputMode?: 'text' | 'numeric' | 'tel' | 'email';
   maxLength?: number;
   inputClassName?: string;
   readOnly?: boolean;

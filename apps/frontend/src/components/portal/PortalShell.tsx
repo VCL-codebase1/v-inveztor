@@ -1,16 +1,10 @@
-"use client";
+'use client';
 
-import {
-  createContext,
-  useContext,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import { usePortalTheme } from "@/lib/portal/theme";
-import { cn } from "@/lib/cn";
-import { PortalBrand } from "./PortalBrand";
-import { Toaster } from "./ui/Toaster";
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import { usePortalTheme } from '@/lib/portal/theme';
+import { cn } from '@/lib/cn';
+import { PortalBrand } from './PortalBrand';
+import { Toaster } from './ui/Toaster';
 
 interface PortalShellContextType {
   mobileOpen: boolean;
@@ -41,12 +35,7 @@ interface PortalShellProps {
  * fixed sidebar on >= lg, slide-over drawer + top bar below it,
  * a single scrolling main column, and the portal-scoped light/dark theme.
  */
-export function PortalShell({
-  initials = "V",
-  renderSidebar,
-  header,
-  children,
-}: PortalShellProps) {
+export function PortalShell({ initials = 'V', renderSidebar, header, children }: PortalShellProps) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { isDark } = usePortalTheme();
 
@@ -64,8 +53,8 @@ export function PortalShell({
     <PortalShellContext.Provider value={ctx}>
       <div
         className={cn(
-          "portal-scope flex h-dvh w-full flex-col overflow-hidden bg-[#F3F6FC] text-[#0B1526] lg:flex-row dark:bg-slate-950 dark:text-slate-100",
-          isDark && "dark",
+          'portal-scope flex h-dvh w-full flex-col overflow-hidden bg-[#F3F6FC] text-[#0B1526] lg:flex-row dark:bg-slate-950 dark:text-slate-100',
+          isDark && 'dark',
         )}
       >
         <div className="hidden shrink-0 lg:flex">{renderSidebar()}</div>
@@ -80,8 +69,8 @@ export function PortalShell({
 
         <div
           className={cn(
-            "fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform shadow-2xl transition-transform duration-300 ease-in-out lg:hidden",
-            mobileOpen ? "translate-x-0" : "pointer-events-none -translate-x-full",
+            'fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] transform shadow-2xl transition-transform duration-300 ease-in-out lg:hidden',
+            mobileOpen ? 'translate-x-0' : 'pointer-events-none -translate-x-full',
           )}
           aria-hidden={!mobileOpen}
         >
@@ -96,7 +85,16 @@ export function PortalShell({
               className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-white/25 bg-white/10 text-white transition-colors hover:bg-white/20"
               aria-label="Open navigation menu"
             >
-              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <svg
+                width="20"
+                height="20"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
                 <line x1="3" y1="12" x2="21" y2="12" />
                 <line x1="3" y1="6" x2="21" y2="6" />
                 <line x1="3" y1="18" x2="21" y2="18" />

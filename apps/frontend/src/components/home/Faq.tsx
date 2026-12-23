@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { faqs } from "@/lib/content";
+import { useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { faqs } from '@/lib/content';
 
 export function Faq() {
   const [open, setOpen] = useState(0);
@@ -22,8 +22,8 @@ export function Faq() {
             started.
           </h2>
           <p className="mt-3.5 max-w-sm text-md leading-snug text-text-muted">
-            Understand how the marketplace works and what to expect as you explore
-            financing and investment options.
+            Understand how the marketplace works and what to expect as you explore financing and
+            investment options.
           </p>
           <div className="mt-5">
             <Button href="/creditcheck" arrow className="max-sm:whitespace-normal">
@@ -43,7 +43,9 @@ export function Faq() {
                   className="flex min-h-11 w-full cursor-pointer items-center justify-between gap-4 border-0 bg-transparent px-4 py-4 text-left text-[0.95rem] font-bold text-white"
                 >
                   <span className="min-w-0">{item.q}</span>
-                  <span className="shrink-0" aria-hidden="true">{expanded ? "×" : "+"}</span>
+                  <span className="shrink-0" aria-hidden="true">
+                    {expanded ? '×' : '+'}
+                  </span>
                 </button>
                 {expanded ? (
                   <p className="px-4 pb-4 text-[0.86rem] leading-snug text-text-muted">{item.a}</p>

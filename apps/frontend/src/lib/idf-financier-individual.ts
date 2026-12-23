@@ -1,4 +1,4 @@
-export const INDIVIDUAL_STORAGE_KEY = "idf-financier-individual";
+export const INDIVIDUAL_STORAGE_KEY = 'idf-financier-individual';
 
 export type FinancierIndividualDraft = {
   step: number;
@@ -28,28 +28,28 @@ export function emptyIndividualDraft(): FinancierIndividualDraft {
     step: 1,
     submitted: false,
     agreed: false,
-    ninFile: "",
-    title: "",
-    fullName: "",
-    dateOfBirth: "",
-    occupation: "",
-    utilityBillFile: "",
-    residentialAddress: "",
-    nipost: "",
-    sourceOfFunds: "",
-    proofOfFundsFile: "",
-    tin: "",
-    bankName: "",
-    accountNumber: "",
-    accountName: "",
+    ninFile: '',
+    title: '',
+    fullName: '',
+    dateOfBirth: '',
+    occupation: '',
+    utilityBillFile: '',
+    residentialAddress: '',
+    nipost: '',
+    sourceOfFunds: '',
+    proofOfFundsFile: '',
+    tin: '',
+    bankName: '',
+    accountNumber: '',
+    accountName: '',
     accountVerified: false,
-    pin: "",
-    confirmPin: "",
+    pin: '',
+    confirmPin: '',
   };
 }
 
 export function loadIndividualDraft(): FinancierIndividualDraft | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(INDIVIDUAL_STORAGE_KEY);
     if (!raw) return null;

@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import React, { useMemo } from "react";
-import type { InvoiceItem, PortfolioSnapshot } from "@/lib/vendor-portal/types";
-import { computeActiveDashboardMetrics } from "./types";
-import { VendorStatsBanner } from "../VendorStatsBanner";
-import { FinancingLineChartCard } from "./FinancingLineChartCard";
-import { InvoiceMixDonutCard } from "./InvoiceMixDonutCard";
-import { AuctionsAwaitingCard } from "./AuctionsAwaitingCard";
-import { ActiveRecentInvoicesCard } from "./ActiveRecentInvoicesCard";
-import { OverdueBanner } from "./OverdueBanner";
-import { RequiredActionsCard } from "./RequiredActionsCard";
-import { UpcomingMaturitiesCard } from "./UpcomingMaturitiesCard";
+import React, { useMemo } from 'react';
+import type { InvoiceItem, PortfolioSnapshot } from '@/lib/vendor-portal/types';
+import { computeActiveDashboardMetrics } from './types';
+import { VendorStatsBanner } from '../VendorStatsBanner';
+import { FinancingLineChartCard } from './FinancingLineChartCard';
+import { InvoiceMixDonutCard } from './InvoiceMixDonutCard';
+import { AuctionsAwaitingCard } from './AuctionsAwaitingCard';
+import { ActiveRecentInvoicesCard } from './ActiveRecentInvoicesCard';
+import { OverdueBanner } from './OverdueBanner';
+import { RequiredActionsCard } from './RequiredActionsCard';
+import { UpcomingMaturitiesCard } from './UpcomingMaturitiesCard';
 
 interface VendorActiveDashboardViewProps {
   invoices: InvoiceItem[];
@@ -23,7 +23,10 @@ export function VendorActiveDashboardView({
   portfolio,
   onSubmitInvoiceClick,
 }: VendorActiveDashboardViewProps) {
-  const metrics = useMemo(() => computeActiveDashboardMetrics(invoices, portfolio), [invoices, portfolio]);
+  const metrics = useMemo(
+    () => computeActiveDashboardMetrics(invoices, portfolio),
+    [invoices, portfolio],
+  );
 
   return (
     <div className="flex w-full flex-col gap-6 pb-6">

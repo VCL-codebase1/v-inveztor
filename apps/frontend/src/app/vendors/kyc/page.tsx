@@ -1,6 +1,6 @@
-import { KycView } from "@/components/vendor/sections/KycView";
+import { KycView } from '@/components/vendor/sections/KycView';
 
-export const metadata = { title: "KYC | V-Inveztor Vendor" };
+export const metadata = { title: 'KYC | V-Inveztor Vendor' };
 
 export default function VendorKycPage() {
   return <KycView />;

@@ -1,4 +1,4 @@
-import { Button } from "@/components/ui/Button";
+import { Button } from '@/components/ui/Button';
 
 export function CreditGauge({ value = 550 }: { value?: number }) {
   const min = 0;
@@ -36,20 +36,13 @@ export function CreditGauge({ value = 550 }: { value?: number }) {
           strokeLinecap="round"
         />
         {[
-          [52, 128, "200"],
-          [92, 62, "400"],
-          [160, 28, "600"],
-          [228, 62, "800"],
-          [268, 128, "1000"],
+          [52, 128, '200'],
+          [92, 62, '400'],
+          [160, 28, '600'],
+          [228, 62, '800'],
+          [268, 128, '1000'],
         ].map(([x, y, label]) => (
-          <text
-            key={String(label)}
-            x={x}
-            y={y}
-            fill="#d5e0ea"
-            fontSize="11"
-            textAnchor="middle"
-          >
+          <text key={String(label)} x={x} y={y} fill="#d5e0ea" fontSize="11" textAnchor="middle">
             {label}
           </text>
         ))}

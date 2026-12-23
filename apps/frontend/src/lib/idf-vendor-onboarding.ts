@@ -1,4 +1,4 @@
-export const ONBOARDING_STORAGE_KEY = "idf-vendor-onboarding";
+export const ONBOARDING_STORAGE_KEY = 'idf-vendor-onboarding';
 
 export type UploadedFileName = string;
 
@@ -90,14 +90,14 @@ export function createId() {
 export function emptyDirector(id = createId()): Director {
   return {
     id,
-    ninFile: "",
-    utilityFile: "",
-    fullName: "",
-    position: "",
-    email: "",
-    phone: "",
-    bvn: "",
-    pep: "",
+    ninFile: '',
+    utilityFile: '',
+    fullName: '',
+    position: '',
+    email: '',
+    phone: '',
+    bvn: '',
+    pep: '',
     authorisedSignatory: false,
   };
 }
@@ -105,43 +105,43 @@ export function emptyDirector(id = createId()): Director {
 export function emptyShareholder(id = createId()): Shareholder {
   return {
     id,
-    fullName: "",
-    shareholding: "",
-    email: "",
-    phone: "",
-    bvn: "",
-    pep: "",
+    fullName: '',
+    shareholding: '',
+    email: '',
+    phone: '',
+    bvn: '',
+    pep: '',
   };
 }
 
 export function emptyContact(id = createId()): ContactPerson {
   return {
     id,
-    directorId: "",
-    title: "",
-    fullName: "",
-    position: "",
-    phone: "",
-    email: "",
-    address: "",
-    nipost: "",
+    directorId: '',
+    title: '',
+    fullName: '',
+    position: '',
+    phone: '',
+    email: '',
+    address: '',
+    nipost: '',
   };
 }
 
 export function emptyGuarantor(id = createId()): Guarantor {
   return {
     id,
-    ninFile: "",
-    utilityFile: "",
-    companyName: "",
-    companyAddress: "",
-    companyNipost: "",
-    fullName: "",
-    relationship: "",
-    phone: "",
-    email: "",
-    residentialAddress: "",
-    nipost: "",
+    ninFile: '',
+    utilityFile: '',
+    companyName: '',
+    companyAddress: '',
+    companyNipost: '',
+    fullName: '',
+    relationship: '',
+    phone: '',
+    email: '',
+    residentialAddress: '',
+    nipost: '',
   };
 }
 
@@ -149,39 +149,39 @@ export function emptyDraft(): VendorOnboardingDraft {
   return {
     step: 1,
     submitted: false,
-    legalName: "",
-    tradingName: "",
-    industry: "Distribution & FMCG",
-    businessEmail: "",
-    registeredAddress: "",
-    cacFile: "",
-    memorandumFile: "",
-    statusReportFile: "",
-    annualReturnsFile: "",
-    cacNumber: "",
-    tin: "",
-    vatNumber: "",
-    utilityBillFile: "",
-    operationalAddress: "",
+    legalName: '',
+    tradingName: '',
+    industry: 'Distribution & FMCG',
+    businessEmail: '',
+    registeredAddress: '',
+    cacFile: '',
+    memorandumFile: '',
+    statusReportFile: '',
+    annualReturnsFile: '',
+    cacNumber: '',
+    tin: '',
+    vatNumber: '',
+    utilityBillFile: '',
+    operationalAddress: '',
     sameAsRegistered: false,
-    nipost: "",
-    directors: [emptyDirector("director-1")],
-    shareholders: [emptyShareholder("shareholder-1")],
-    contacts: [emptyContact("contact-1")],
-    bankName: "",
-    accountNumber: "",
-    accountName: "",
+    nipost: '',
+    directors: [emptyDirector('director-1')],
+    shareholders: [emptyShareholder('shareholder-1')],
+    contacts: [emptyContact('contact-1')],
+    bankName: '',
+    accountNumber: '',
+    accountName: '',
     accountVerified: false,
-    guarantors: [emptyGuarantor("guarantor-1"), emptyGuarantor("guarantor-2")],
-    pin: "",
-    confirmPin: "",
+    guarantors: [emptyGuarantor('guarantor-1'), emptyGuarantor('guarantor-2')],
+    pin: '',
+    confirmPin: '',
   };
 }
 
 export function isWeakPin(pin: string) {
   if (!/^\d{4}$/.test(pin)) return true;
   if (/^(\d)\1{3}$/.test(pin)) return true;
-  const digits = pin.split("").map(Number);
+  const digits = pin.split('').map(Number);
   const ascending = digits.every((digit, index) =>
     index === 0 ? true : digit === digits[index - 1]! + 1,
   );
@@ -192,7 +192,7 @@ export function isWeakPin(pin: string) {
 }
 
 export function loadDraft(): VendorOnboardingDraft | null {
-  if (typeof window === "undefined") return null;
+  if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(ONBOARDING_STORAGE_KEY);
     if (!raw) return null;

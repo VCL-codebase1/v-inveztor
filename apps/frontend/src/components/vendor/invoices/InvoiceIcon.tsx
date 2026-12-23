@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 interface InvoiceIconProps {
   className?: string;
@@ -11,10 +11,10 @@ interface InvoiceIconProps {
 }
 
 export function InvoiceIcon({
-  className = "",
+  className = '',
   width = 40,
   height = 40,
-  stroke = "#0D2242",
+  stroke = '#0D2242',
   strokeWidth = 2,
 }: InvoiceIconProps) {
   return (

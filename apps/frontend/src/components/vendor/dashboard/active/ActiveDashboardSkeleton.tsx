@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 export function ActiveDashboardSkeleton() {
   return (
@@ -20,7 +20,7 @@ export function ActiveDashboardSkeleton() {
           {[1, 2, 3, 4].map((i) => (
             <div
               key={i}
-              className={`space-y-1.5 ${i < 4 ? "md:border-r md:border-white/20 md:pr-4" : ""}`}
+              className={`space-y-1.5 ${i < 4 ? 'md:border-r md:border-white/20 md:pr-4' : ''}`}
             >
               <div className="h-6 w-12 rounded bg-white/40" />
               <div className="h-3 w-24 rounded bg-white/30" />
@@ -71,7 +71,10 @@ export function ActiveDashboardSkeleton() {
             <div className="h-4 w-48 rounded bg-slate-200 dark:bg-slate-800" />
             <div className="space-y-3 pt-1">
               {[1, 2].map((i) => (
-                <div key={i} className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
+                <div
+                  key={i}
+                  className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800"
+                >
                   <div className="space-y-1.5 flex-1 max-w-sm">
                     <div className="h-3.5 w-44 rounded bg-slate-200 dark:bg-slate-800" />
                     <div className="h-2.5 w-32 rounded bg-slate-100 dark:bg-slate-800" />
@@ -90,7 +93,10 @@ export function ActiveDashboardSkeleton() {
             </div>
             <div className="space-y-3">
               {[1, 2, 3, 4, 5].map((i) => (
-                <div key={i} className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800">
+                <div
+                  key={i}
+                  className="flex items-center justify-between py-2 border-t border-slate-100 dark:border-slate-800"
+                >
                   <div className="h-3 w-20 rounded bg-slate-200 dark:bg-slate-800" />
                   <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-800" />
                   <div className="h-3 w-24 rounded bg-slate-200 dark:bg-slate-800" />
@@ -108,7 +114,10 @@ export function ActiveDashboardSkeleton() {
             <div className="h-4 w-32 rounded bg-slate-200 dark:bg-slate-800" />
             <div className="space-y-3">
               {[1, 2].map((i) => (
-                <div key={i} className="space-y-1.5 py-1.5 border-t border-slate-100 dark:border-slate-800">
+                <div
+                  key={i}
+                  className="space-y-1.5 py-1.5 border-t border-slate-100 dark:border-slate-800"
+                >
                   <div className="h-3 w-36 rounded bg-slate-200 dark:bg-slate-800" />
                   <div className="h-2.5 w-48 rounded bg-slate-100 dark:bg-slate-800" />
                 </div>
@@ -121,7 +130,10 @@ export function ActiveDashboardSkeleton() {
             <div className="h-4 w-36 rounded bg-slate-200 dark:bg-slate-800" />
             <div className="space-y-3">
               {[1, 2].map((i) => (
-                <div key={i} className="space-y-1.5 py-1.5 border-t border-slate-100 dark:border-slate-800">
+                <div
+                  key={i}
+                  className="space-y-1.5 py-1.5 border-t border-slate-100 dark:border-slate-800"
+                >
                   <div className="h-3 w-32 rounded bg-slate-200 dark:bg-slate-800" />
                   <div className="h-2.5 w-24 rounded bg-slate-100 dark:bg-slate-800" />
                 </div>
@@ -135,4 +147,3 @@ export function ActiveDashboardSkeleton() {
 }
 
 export default ActiveDashboardSkeleton;
-

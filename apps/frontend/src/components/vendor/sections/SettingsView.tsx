@@ -1,25 +1,51 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { toast } from "@/lib/portal/toast";
-import { cn } from "@/lib/cn";
-import { SectionCard, formatDateTime } from "./SectionUi";
+import { useState } from 'react';
+import { toast } from '@/lib/portal/toast';
+import { cn } from '@/lib/cn';
+import { SectionCard, formatDateTime } from './SectionUi';
 
 const PREFERENCES = [
-  { id: "bids", label: "New bids on my invoices", hint: "Email and in-app" },
-  { id: "principal", label: "Principal confirmations and rejections", hint: "Email and in-app" },
-  { id: "payments", label: "Disbursements and repayments", hint: "Email, SMS and in-app" },
-  { id: "compliance", label: "Compliance and document reviews", hint: "Email" },
-  { id: "product", label: "Product news", hint: "Email" },
+  { id: 'bids', label: 'New bids on my invoices', hint: 'Email and in-app' },
+  { id: 'principal', label: 'Principal confirmations and rejections', hint: 'Email and in-app' },
+  { id: 'payments', label: 'Disbursements and repayments', hint: 'Email, SMS and in-app' },
+  { id: 'compliance', label: 'Compliance and document reviews', hint: 'Email' },
+  { id: 'product', label: 'Product news', hint: 'Email' },
 ];
 
 const SESSIONS = [
-  { id: "s1", device: "Chrome on macOS", location: "Lagos, NG", lastActive: "2026-12-23T11:30:00Z", current: true },
-  { id: "s2", device: "Safari on iPhone", location: "Lagos, NG", lastActive: "2026-12-22T19:04:00Z", current: false },
-  { id: "s3", device: "Edge on Windows", location: "Abuja, NG", lastActive: "2026-12-15T08:22:00Z", current: false },
+  {
+    id: 's1',
+    device: 'Chrome on macOS',
+    location: 'Lagos, NG',
+    lastActive: '2026-12-23T11:30:00Z',
+    current: true,
+  },
+  {
+    id: 's2',
+    device: 'Safari on iPhone',
+    location: 'Lagos, NG',
+    lastActive: '2026-12-22T19:04:00Z',
+    current: false,
+  },
+  {
+    id: 's3',
+    device: 'Edge on Windows',
+    location: 'Abuja, NG',
+    lastActive: '2026-12-15T08:22:00Z',
+    current: false,
+  },
 ];
 
-function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+function Toggle({
+  on,
+  onChange,
+  label,
+}: {
+  on: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+}) {
   return (
     <button
       type="button"
@@ -27,15 +53,29 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       aria-checked={on}
       aria-label={label}
       onClick={() => onChange(!on)}
-      className={cn("relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors", on ? "bg-[#4DB69D]" : "bg-slate-300 dark:bg-slate-700")}
+      className={cn(
+        'relative h-6 w-11 shrink-0 cursor-pointer rounded-full transition-colors',
+        on ? 'bg-[#4DB69D]' : 'bg-slate-300 dark:bg-slate-700',
+      )}
     >
-      <span className={cn("absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all", on ? "left-[22px]" : "left-0.5")} />
+      <span
+        className={cn(
+          'absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all',
+          on ? 'left-[22px]' : 'left-0.5',
+        )}
+      />
     </button>
   );
 }
 
 export function SettingsView() {
-  const [prefs, setPrefs] = useState<Record<string, boolean>>({ bids: true, principal: true, payments: true, compliance: true, product: false });
+  const [prefs, setPrefs] = useState<Record<string, boolean>>({
+    bids: true,
+    principal: true,
+    payments: true,
+    compliance: true,
+    product: false,
+  });
   const [twoFactor, setTwoFactor] = useState(true);
   const [sessions, setSessions] = useState(SESSIONS);
 
@@ -45,21 +85,25 @@ export function SettingsView() {
         <ul className="divide-y divide-slate-100 dark:divide-slate-800">
           <li className="flex items-center justify-between gap-4 px-5 py-3.5">
             <div>
-              <p className="text-xs font-bold text-[#0B1526] dark:text-white">Two-factor authentication</p>
-              <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">Authenticator app · required for withdrawals</p>
+              <p className="text-xs font-bold text-[#0B1526] dark:text-white">
+                Two-factor authentication
+              </p>
+              <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
+                Authenticator app · required for withdrawals
+              </p>
             </div>
             <Toggle
               on={twoFactor}
               label="Two-factor authentication"
               onChange={(v) => {
                 setTwoFactor(v);
-                toast.info(v ? "Two-factor turned on" : "Two-factor turned off");
+                toast.info(v ? 'Two-factor turned on' : 'Two-factor turned off');
               }}
             />
           </li>
           {[
-            { label: "Password", hint: "Last changed 12 Oct 2026", action: "Change" },
-            { label: "Transaction PIN", hint: "Used to approve payouts", action: "Reset" },
+            { label: 'Password', hint: 'Last changed 12 Oct 2026', action: 'Change' },
+            { label: 'Transaction PIN', hint: 'Used to approve payouts', action: 'Reset' },
           ].map((row) => (
             <li key={row.label} className="flex items-center justify-between gap-4 px-5 py-3.5">
               <div>
@@ -86,7 +130,11 @@ export function SettingsView() {
                 <p className="text-xs font-bold text-[#0B1526] dark:text-white">{p.label}</p>
                 <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">{p.hint}</p>
               </div>
-              <Toggle on={prefs[p.id] ?? false} label={p.label} onChange={(v) => setPrefs((prev) => ({ ...prev, [p.id]: v }))} />
+              <Toggle
+                on={prefs[p.id] ?? false}
+                label={p.label}
+                onChange={(v) => setPrefs((prev) => ({ ...prev, [p.id]: v }))}
+              />
             </li>
           ))}
         </ul>
@@ -99,7 +147,11 @@ export function SettingsView() {
               <div>
                 <p className="text-xs font-bold text-[#0B1526] dark:text-white">
                   {s.device}
-                  {s.current ? <span className="ml-2 text-[11px] font-semibold text-[#16A34A]">This device</span> : null}
+                  {s.current ? (
+                    <span className="ml-2 text-[11px] font-semibold text-[#16A34A]">
+                      This device
+                    </span>
+                  ) : null}
                 </p>
                 <p className="mt-0.5 text-[11px] text-[#64748B] dark:text-slate-400">
                   {s.location} · last active {formatDateTime(s.lastActive)}

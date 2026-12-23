@@ -1,13 +1,13 @@
-"use client";
+'use client';
 
-import { useMemo, useState } from "react";
-import { toast } from "@/lib/portal/toast";
-import { UNLOCK_ALL_NAV_FOR_UI_REVIEW } from "@/lib/vendor-portal/nav";
-import { useVendorPortal, vendorPortalActions } from "@/lib/vendor-portal/store";
-import { AddPrincipalModal } from "./AddPrincipalModal";
-import { PrincipalsEmptyState } from "./PrincipalsEmptyState";
-import { PrincipalsHeroBanner } from "./PrincipalsHeroBanner";
-import { PrincipalsListTable } from "./PrincipalsListTable";
+import { useMemo, useState } from 'react';
+import { toast } from '@/lib/portal/toast';
+import { UNLOCK_ALL_NAV_FOR_UI_REVIEW } from '@/lib/vendor-portal/nav';
+import { useVendorPortal, vendorPortalActions } from '@/lib/vendor-portal/store';
+import { AddPrincipalModal } from './AddPrincipalModal';
+import { PrincipalsEmptyState } from './PrincipalsEmptyState';
+import { PrincipalsHeroBanner } from './PrincipalsHeroBanner';
+import { PrincipalsListTable } from './PrincipalsListTable';
 
 export function VendorPrincipalsView() {
   const { principals, invoices, isVerified } = useVendorPortal();
@@ -23,7 +23,9 @@ export function VendorPrincipalsView() {
             inv.principalName.trim().toLowerCase() === p.name.trim().toLowerCase(),
         );
         const approvedTrades = mine.filter((inv) =>
-          ["approved_by_principal", "live_auction", "active", "funded", "settled"].includes(inv.status),
+          ['approved_by_principal', 'live_auction', 'active', 'funded', 'settled'].includes(
+            inv.status,
+          ),
         ).length;
         return {
           ...p,
@@ -34,11 +36,11 @@ export function VendorPrincipalsView() {
     [principals, invoices],
   );
 
-  const approvedCount = principals.filter((p) => p.status === "approved").length;
+  const approvedCount = principals.filter((p) => p.status === 'approved').length;
 
   const handleAdd = () => {
     if (!isVerified && !UNLOCK_ALL_NAV_FOR_UI_REVIEW) {
-      toast.info("Your account review must be approved by compliance before adding principals.");
+      toast.info('Your account review must be approved by compliance before adding principals.');
       return;
     }
     setAddOpen(true);
@@ -49,14 +51,17 @@ export function VendorPrincipalsView() {
       <PrincipalsHeroBanner totalCount={principals.length} approvedCount={approvedCount} />
 
       {principals.length === 0 ? (
-        <PrincipalsEmptyState onAddPrincipal={handleAdd} isVerified={isVerified || UNLOCK_ALL_NAV_FOR_UI_REVIEW} />
+        <PrincipalsEmptyState
+          onAddPrincipal={handleAdd}
+          isVerified={isVerified || UNLOCK_ALL_NAV_FOR_UI_REVIEW}
+        />
       ) : (
         <PrincipalsListTable
           principals={enriched}
           onAddPrincipalClick={handleAdd}
           onResendInvite={(item) => {
             vendorPortalActions.resendPrincipalInvite(item.id);
-            toast.success("Invite sent successfully");
+            toast.success('Invite sent successfully');
           }}
         />
       )}

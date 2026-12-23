@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { redirect } from 'next/navigation';
 
 export default function VendorsIndexPage() {
-  redirect("/vendors/dashboard");
+  redirect('/vendors/dashboard');
 }

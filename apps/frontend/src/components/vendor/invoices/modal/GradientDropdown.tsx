@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef } from 'react';
 
 export interface DropdownOption {
   label: string;
@@ -16,7 +16,7 @@ interface GradientDropdownProps {
 
 export function GradientDropdown({
   value,
-  placeholder = "Select an option...",
+  placeholder = 'Select an option...',
   options,
   onChange,
 }: GradientDropdownProps) {
@@ -25,18 +25,15 @@ export function GradientDropdown({
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(e.target as Node)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
         setOpen(false);
       }
     }
     if (open) {
-      document.addEventListener("mousedown", handleClickOutside);
+      document.addEventListener('mousedown', handleClickOutside);
     }
     return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [open]);
 
@@ -56,17 +53,9 @@ export function GradientDropdown({
             text-xs font-semibold text-[#0B1526] dark:text-slate-100 flex items-center
             justify-between cursor-pointer focus:outline-none"
         >
-          <span className="truncate">
-            {selectedOption ? selectedOption.label : placeholder}
-          </span>
+          <span className="truncate">{selectedOption ? selectedOption.label : placeholder}</span>
           <span className="flex flex-col items-center justify-center text-[#0B1526] dark:text-slate-300 ml-2 leading-none">
-            <svg
-              width="8"
-              height="5"
-              viewBox="0 0 10 6"
-              fill="currentColor"
-              className="mb-0.5"
-            >
+            <svg width="8" height="5" viewBox="0 0 10 6" fill="currentColor" className="mb-0.5">
               <path d="M5 0L10 6H0L5 0Z" />
             </svg>
             <svg width="8" height="5" viewBox="0 0 10 6" fill="currentColor">
@@ -95,8 +84,8 @@ export function GradientDropdown({
                 className={`w-full px-3 py-1.5 rounded-lg text-left text-xs
                   flex items-center gap-2 transition-colors cursor-pointer ${
                     isSelected
-                      ? "bg-portal-navy text-white font-semibold"
-                      : "text-[#0B1526] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
+                      ? 'bg-portal-navy text-white font-semibold'
+                      : 'text-[#0B1526] dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 font-medium'
                   }`}
               >
                 <span className="w-3.5 inline-flex items-center justify-center shrink-0">

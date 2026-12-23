@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import React from "react";
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
-import { formatDdMmYyyy } from "@/lib/vendor-portal/format";
+import React from 'react';
+import type { InvoiceItem } from '@/lib/vendor-portal/types';
+import { formatDdMmYyyy } from '@/lib/vendor-portal/format';
 
 interface InvoiceDetailHeaderCardsProps {
   invoice: InvoiceItem | null;
@@ -11,8 +11,8 @@ interface InvoiceDetailHeaderCardsProps {
 }
 
 function resolveStatusBadge(status?: string) {
-  const s = (status || "").toLowerCase();
-  if (s === "approved_by_principal" || s === "approved") {
+  const s = (status || '').toLowerCase();
+  if (s === 'approved_by_principal' || s === 'approved') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -23,7 +23,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "live_auction" || s === "published") {
+  if (s === 'live_auction' || s === 'published') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -34,7 +34,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "funded") {
+  if (s === 'funded') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -45,7 +45,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "active") {
+  if (s === 'active') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -56,7 +56,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "matured") {
+  if (s === 'matured') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -67,7 +67,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "overdue" || s === "defaulted") {
+  if (s === 'overdue' || s === 'defaulted') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -78,7 +78,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "settled" || s === "repaid") {
+  if (s === 'settled' || s === 'repaid') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -89,7 +89,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "rejected_by_principal" || s === "nqft") {
+  if (s === 'rejected_by_principal' || s === 'nqft') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -100,7 +100,7 @@ function resolveStatusBadge(status?: string) {
       </span>
     );
   }
-  if (s === "withdrawn") {
+  if (s === 'withdrawn') {
     return (
       <span
         className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs
@@ -127,7 +127,7 @@ export function InvoiceDetailHeaderCards({
   invoiceAmount,
   displayStatus,
 }: InvoiceDetailHeaderCardsProps) {
-  const dueDateStr = invoice?.dueDate ? formatDdMmYyyy(invoice.dueDate) : "";
+  const dueDateStr = invoice?.dueDate ? formatDdMmYyyy(invoice.dueDate) : '';
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -139,14 +139,14 @@ export function InvoiceDetailHeaderCards({
         <div className="h-1.5 w-full bg-portal-navy" />
         <div className="p-5 sm:p-6">
           <span className="text-xs font-semibold text-slate-400 block mb-1">
-            {invoice?.invoiceNumber || "—"}
+            {invoice?.invoiceNumber || '—'}
           </span>
           <div className="text-2xl sm:text-3xl font-extrabold text-[#0B1526] dark:text-white tracking-tight font-mono">
-            ₦{invoiceAmount.toLocaleString("en-NG")}
+            ₦{invoiceAmount.toLocaleString('en-NG')}
           </div>
           <p className="text-xs text-[#10B981] dark:text-emerald-400 mt-2 font-medium">
-            {invoice?.principalName || "Corporate Principal"}
-            {dueDateStr && dueDateStr !== "—" ? ` · due ${dueDateStr}` : ""}
+            {invoice?.principalName || 'Corporate Principal'}
+            {dueDateStr && dueDateStr !== '—' ? ` · due ${dueDateStr}` : ''}
           </p>
         </div>
       </div>
@@ -159,13 +159,9 @@ export function InvoiceDetailHeaderCards({
       >
         <div className="h-1.5 w-full bg-portal-navy" />
         <div className="p-5 sm:p-6 flex-1 flex flex-col justify-between gap-2">
-          <span className="text-xs font-semibold text-slate-400 block">
-            Status
-          </span>
+          <span className="text-xs font-semibold text-slate-400 block">Status</span>
           <div>{resolveStatusBadge(displayStatus || invoice?.status)}</div>
-          <p className="text-xs text-slate-400 dark:text-slate-500">
-            Moving through the lifecycle
-          </p>
+          <p className="text-xs text-slate-400 dark:text-slate-500">Moving through the lifecycle</p>
         </div>
       </div>
     </div>

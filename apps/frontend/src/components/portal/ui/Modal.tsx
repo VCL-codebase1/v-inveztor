@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import { useEffect, useId, type ReactNode } from "react";
-import { cn } from "@/lib/cn";
+import { useEffect, useId, type ReactNode } from 'react';
+import { cn } from '@/lib/cn';
 
 export interface ModalProps {
   open: boolean;
@@ -20,7 +20,7 @@ export interface ModalProps {
    * `dialog` is the large rounded card used by the vendor onboarding flows
    * (Space Grotesk heading, no close button, light backdrop).
    */
-  variant?: "default" | "dialog";
+  variant?: 'default' | 'dialog';
 }
 
 /**
@@ -37,22 +37,22 @@ export function Modal({
   persistent = false,
   className,
   bodyClassName,
-  variant = "default",
+  variant = 'default',
 }: ModalProps) {
   const titleId = useId();
-  const isDialog = variant === "dialog";
+  const isDialog = variant === 'dialog';
 
   useEffect(() => {
     if (!open) return;
     const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !persistent) onClose();
+      if (e.key === 'Escape' && !persistent) onClose();
     };
-    window.addEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
     return () => {
       document.body.style.overflow = prev;
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener('keydown', onKey);
     };
   }, [open, persistent, onClose]);
 
@@ -65,8 +65,8 @@ export function Modal({
     >
       <div
         className={cn(
-          "absolute inset-0",
-          isDialog ? "bg-black/25" : "bg-slate-950/55 backdrop-blur-[2px]",
+          'absolute inset-0',
+          isDialog ? 'bg-black/25' : 'bg-slate-950/55 backdrop-blur-[2px]',
         )}
         onClick={persistent ? undefined : onClose}
         aria-hidden="true"
@@ -77,25 +77,26 @@ export function Modal({
         aria-labelledby={title ? titleId : undefined}
         style={{ maxWidth: width }}
         className={cn(
-          "animate-portal-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden bg-white dark:border dark:border-white/10 dark:bg-slate-900",
+          'animate-portal-pop relative flex max-h-[92dvh] w-full flex-col overflow-hidden bg-white dark:border dark:border-white/10 dark:bg-slate-900',
           isDialog
-            ? "rounded-t-[32px] shadow-[0_24px_60px_-12px_rgba(13,34,66,0.35)] sm:rounded-[40px]"
-            : "rounded-t-3xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] sm:rounded-3xl",
+            ? 'rounded-t-[32px] shadow-[0_24px_60px_-12px_rgba(13,34,66,0.35)] sm:rounded-[40px]'
+            : 'rounded-t-3xl shadow-[0_25px_60px_-15px_rgba(0,0,0,0.3)] sm:rounded-3xl',
           className,
         )}
       >
         {(title || !hideClose) && (
           <div
             className={cn(
-              "flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-7 sm:pt-6",
-              isDialog && "px-6 pt-7 pb-0 sm:px-[31px] sm:pt-[30px]",
+              'flex shrink-0 items-start justify-between gap-4 px-5 pt-5 pb-3 sm:px-7 sm:pt-6',
+              isDialog && 'px-6 pt-7 pb-0 sm:px-[31px] sm:pt-[30px]',
             )}
           >
             <div
               id={titleId}
               className={cn(
-                "min-w-0 text-base font-bold text-[#0B1526] dark:text-white",
-                isDialog && "font-grotesk text-[24px] leading-8 tracking-[-0.02em] text-[#1F1F1F] dark:text-white",
+                'min-w-0 text-base font-bold text-[#0B1526] dark:text-white',
+                isDialog &&
+                  'font-grotesk text-[24px] leading-8 tracking-[-0.02em] text-[#1F1F1F] dark:text-white',
               )}
             >
               {title}
@@ -125,8 +126,8 @@ export function Modal({
         )}
         <div
           className={cn(
-            "custom-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-7 sm:pb-7",
-            isDialog && "px-6 pt-2 pb-7 sm:px-[31px] sm:pb-[34px]",
+            'custom-scrollbar min-h-0 flex-1 overflow-y-auto px-5 pb-5 sm:px-7 sm:pb-7',
+            isDialog && 'px-6 pt-2 pb-7 sm:px-[31px] sm:pb-[34px]',
             bodyClassName,
           )}
         >
@@ -153,8 +154,8 @@ export function ConfirmDialog({
   open,
   title,
   description,
-  okText = "Confirm",
-  cancelText = "Cancel",
+  okText = 'Confirm',
+  cancelText = 'Cancel',
   danger = false,
   onConfirm,
   onClose,
@@ -182,10 +183,8 @@ export function ConfirmDialog({
               onClose();
             }}
             className={cn(
-              "cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors",
-              danger
-                ? "bg-[#EF4444] hover:bg-[#DC2626]"
-                : "bg-[#0D2242] hover:bg-[#16305C]",
+              'cursor-pointer rounded-xl px-4 py-2 text-sm font-semibold text-white transition-colors',
+              danger ? 'bg-[#EF4444] hover:bg-[#DC2626]' : 'bg-[#0D2242] hover:bg-[#16305C]',
             )}
           >
             {okText}

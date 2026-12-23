@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
-import { toast } from "@/lib/portal/toast";
-import { useVendorPortal } from "@/lib/vendor-portal/store";
-import { SubmitInvoiceModal } from "./SubmitInvoiceModal";
+import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { toast } from '@/lib/portal/toast';
+import { useVendorPortal } from '@/lib/vendor-portal/store';
+import { SubmitInvoiceModal } from './SubmitInvoiceModal';
 
 interface SubmitInvoiceContextValue {
   /** True once the vendor is verified and has added a principal + reviewed accounts. */
@@ -27,21 +27,20 @@ export function SubmitInvoiceProvider({ children }: { children: ReactNode }) {
   const { isVerified, onboarding } = useVendorPortal();
   const [open, setOpen] = useState(false);
 
-  const canSubmit =
-    isVerified && onboarding.action2Completed && onboarding.action3Completed;
+  const canSubmit = isVerified && onboarding.action2Completed && onboarding.action3Completed;
 
   const openSubmitInvoice = useCallback(() => {
     if (!isVerified) {
-      toast.info("Your account is under review. Invoices unlock upon compliance approval.");
+      toast.info('Your account is under review. Invoices unlock upon compliance approval.');
       return;
     }
     if (!onboarding.action2Completed) {
-      toast.info("Please add at least one principal before submitting an invoice.");
+      toast.info('Please add at least one principal before submitting an invoice.');
       return;
     }
     if (!onboarding.action3Completed) {
       toast.info(
-        "Please mark your accounts & wallet as reviewed on the Dashboard before submitting an invoice.",
+        'Please mark your accounts & wallet as reviewed on the Dashboard before submitting an invoice.',
       );
       return;
     }
@@ -55,22 +54,12 @@ export function SubmitInvoiceProvider({ children }: { children: ReactNode }) {
     [canSubmit, openSubmitInvoice, open, closeSubmitInvoice],
   );
 
-  return (
-    <SubmitInvoiceContext.Provider value={value}>
-      {children}
-    </SubmitInvoiceContext.Provider>
-  );
+  return <SubmitInvoiceContext.Provider value={value}>{children}</SubmitInvoiceContext.Provider>;
 }
 
 /** Renders the modal. Mount inside the portal shell so it inherits scope + theme. */
 export function SubmitInvoiceHost() {
   const { open, closeSubmitInvoice } = useSubmitInvoice();
   const { principals } = useVendorPortal();
-  return (
-    <SubmitInvoiceModal
-      open={open}
-      onClose={closeSubmitInvoice}
-      principals={principals}
-    />
-  );
+  return <SubmitInvoiceModal open={open} onClose={closeSubmitInvoice} principals={principals} />;
 }

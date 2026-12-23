@@ -1,36 +1,36 @@
-"use client";
+'use client';
 
-import { FormEvent, useMemo, useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { Field, Input, Select } from "@/components/ui/Field";
+import { FormEvent, useMemo, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { Field, Input, Select } from '@/components/ui/Field';
 
 const suggestions: Record<string, string> = {
-  "Working capital": "Working Capital Financing",
-  "Equipment or assets": "Equipment Financing",
-  "Invoices or receivables": "Invoice Discounting / Factoring",
-  "Purchase orders": "LPO / PO Financing",
-  Rent: "Rent Financing",
-  "Salary advance": "Salary Advance",
+  'Working capital': 'Working Capital Financing',
+  'Equipment or assets': 'Equipment Financing',
+  'Invoices or receivables': 'Invoice Discounting / Factoring',
+  'Purchase orders': 'LPO / PO Financing',
+  Rent: 'Rent Financing',
+  'Salary advance': 'Salary Advance',
 };
 
-const finderLabel = "text-[0.68rem] tracking-[0.06em] text-text-muted uppercase";
+const finderLabel = 'text-[0.68rem] tracking-[0.06em] text-text-muted uppercase';
 
 export function FundingFinder() {
-  const [who, setWho] = useState("Small or medium-sized business");
-  const [need, setNeed] = useState("Working capital");
-  const [amount, setAmount] = useState("");
-  const [duration, setDuration] = useState("Not sure yet");
+  const [who, setWho] = useState('Small or medium-sized business');
+  const [need, setNeed] = useState('Working capital');
+  const [amount, setAmount] = useState('');
+  const [duration, setDuration] = useState('Not sure yet');
   const [result, setResult] = useState<string | null>(null);
 
-  const formatted = useMemo(() => amount.replace(/[^\d]/g, ""), [amount]);
+  const formatted = useMemo(() => amount.replace(/[^\d]/g, ''), [amount]);
 
   function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const product = suggestions[need] ?? "Working Capital Financing";
+    const product = suggestions[need] ?? 'Working Capital Financing';
     const amountLabel = formatted
-      ? `₦${Number(formatted).toLocaleString("en-NG")}`
-      : "your requested amount";
+      ? `₦${Number(formatted).toLocaleString('en-NG')}`
+      : 'your requested amount';
     setResult(
       `${product} is an indicative match for ${who.toLowerCase()} seeking ${amountLabel} over ${duration.toLowerCase()}. This is a product match, not a funding approval.`,
     );
@@ -57,8 +57,8 @@ export function FundingFinder() {
               finance?
             </h2>
             <p className="mt-3.5 max-w-md text-md leading-snug text-[#1b3d48]">
-              Tell us a little about your funding needs. We&apos;ll suggest relevant
-              financing instruments to help you explore your options.
+              Tell us a little about your funding needs. We&apos;ll suggest relevant financing
+              instruments to help you explore your options.
             </p>
             <p className="mt-3.5 max-w-md text-sm leading-snug text-[#1b3d48] opacity-85">
               Your result is an indicative product match, not a funding approval.
@@ -96,17 +96,20 @@ export function FundingFinder() {
               />
             </Field>
             <Field label="Preferred duration" labelClassName={finderLabel}>
-              <Select
-                value={duration}
-                onChange={(event) => setDuration(event.target.value)}
-              >
+              <Select value={duration} onChange={(event) => setDuration(event.target.value)}>
                 <option>Not sure yet</option>
                 <option>Up to 3 months</option>
                 <option>3 to 12 months</option>
                 <option>More than 12 months</option>
               </Select>
             </Field>
-            <Button type="submit" size="lg" block arrow className="col-span-full max-sm:whitespace-normal">
+            <Button
+              type="submit"
+              size="lg"
+              block
+              arrow
+              className="col-span-full max-sm:whitespace-normal"
+            >
               Find my financing options
             </Button>
             {result ? (

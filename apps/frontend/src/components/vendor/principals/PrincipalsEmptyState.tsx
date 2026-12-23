@@ -1,23 +1,18 @@
-"use client";
+'use client';
 
-import React from "react";
-import { toast } from "@/lib/portal/toast";
-import { BuildingIcon } from "./BuildingIcon";
+import React from 'react';
+import { toast } from '@/lib/portal/toast';
+import { BuildingIcon } from './BuildingIcon';
 
 export interface PrincipalsEmptyStateProps {
   onAddPrincipal: () => void;
   isVerified: boolean;
 }
 
-export function PrincipalsEmptyState({
-  onAddPrincipal,
-  isVerified,
-}: PrincipalsEmptyStateProps) {
+export function PrincipalsEmptyState({ onAddPrincipal, isVerified }: PrincipalsEmptyStateProps) {
   const handleButtonClick = () => {
     if (!isVerified) {
-      toast.info(
-        "Your account review must be approved by compliance before adding principals.",
-      );
+      toast.info('Your account review must be approved by compliance before adding principals.');
       return;
     }
     onAddPrincipal();
@@ -37,8 +32,8 @@ export function PrincipalsEmptyState({
 
       {/* Description */}
       <p className="text-xs sm:text-sm text-[#64748B] dark:text-slate-400 mt-2 max-w-md leading-relaxed">
-        Principals are the large companies that owe you money. Add one, and once
-        it is approved you can raise invoices against it.
+        Principals are the large companies that owe you money. Add one, and once it is approved you
+        can raise invoices against it.
       </p>
 
       {/* CTA Button */}

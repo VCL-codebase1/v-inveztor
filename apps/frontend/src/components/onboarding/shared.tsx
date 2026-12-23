@@ -1,57 +1,47 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import {
-  useRef,
-  type ChangeEvent,
-  type ReactNode,
-} from "react";
-import { Logo } from "@/components/ui/Logo";
-import { cn } from "@/lib/cn";
-import { isWeakPin } from "@/lib/idf-vendor-onboarding";
+import Link from 'next/link';
+import { useRef, type ChangeEvent, type ReactNode } from 'react';
+import { Logo } from '@/components/ui/Logo';
+import { cn } from '@/lib/cn';
+import { isWeakPin } from '@/lib/idf-vendor-onboarding';
 
 export const MAX_FILE_BYTES = 10 * 1024 * 1024;
-export const ALLOWED_TYPES = ["application/pdf", "image/jpeg", "image/png"];
+export const ALLOWED_TYPES = ['application/pdf', 'image/jpeg', 'image/png'];
 
 export const fieldClass =
-  "h-11 w-full rounded-[0.625rem] border-[1.5px] border-[#0d2242] bg-[#f4f4f4] px-3.5 text-[0.88rem] text-[#0b1526] outline-none placeholder:text-[#8a96a8] focus:border-[#00be9b] focus:bg-white focus:shadow-[0_0_0_3px_rgba(0,190,155,0.16)]";
+  'h-11 w-full rounded-[0.625rem] border-[1.5px] border-[#0d2242] bg-[#f4f4f4] px-3.5 text-[0.88rem] text-[#0b1526] outline-none placeholder:text-[#8a96a8] focus:border-[#00be9b] focus:bg-white focus:shadow-[0_0_0_3px_rgba(0,190,155,0.16)]';
 
 export const INDUSTRIES = [
-  "Distribution & FMCG",
-  "Manufacturing",
-  "Agriculture",
-  "Technology",
-  "Healthcare",
-  "Logistics",
-  "Construction",
-  "Retail",
-  "Other",
+  'Distribution & FMCG',
+  'Manufacturing',
+  'Agriculture',
+  'Technology',
+  'Healthcare',
+  'Logistics',
+  'Construction',
+  'Retail',
+  'Other',
 ] as const;
 
 export const INDIVIDUAL_FUND_SOURCES = [
-  "Salary",
-  "Business income",
-  "Savings",
-  "Investment proceeds",
-  "Inheritance",
-  "Other",
+  'Salary',
+  'Business income',
+  'Savings',
+  'Investment proceeds',
+  'Inheritance',
+  'Other',
 ] as const;
 
 export const CORPORATE_FUND_SOURCES = [
-  "Company reserves",
-  "Funds investors",
-  "Pension contributions",
-  "Retained earnings",
-  "Other",
+  'Company reserves',
+  'Funds investors',
+  'Pension contributions',
+  'Retained earnings',
+  'Other',
 ] as const;
 
-export function OnboardingField({
-  label,
-  children,
-}: {
-  label: string;
-  children: ReactNode;
-}) {
+export function OnboardingField({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex flex-col gap-1.5">
       <span className="text-[0.8rem] font-bold text-[#0b1526]">{label}</span>
@@ -60,13 +50,7 @@ export function OnboardingField({
   );
 }
 
-export function VerifyBanner({
-  title,
-  copy,
-}: {
-  title: string;
-  copy: string;
-}) {
+export function VerifyBanner({ title, copy }: { title: string; copy: string }) {
   return (
     <div className="rounded-[0.75rem] border border-dashed border-[#edbc00] bg-[#f2f0e2] px-4 py-3.5">
       <p className="text-[0.86rem] font-semibold text-[#0d2242]">{title}</p>
@@ -96,11 +80,11 @@ export function FileUpload({
 
   function handleFile(file: File | undefined) {
     if (!file) {
-      onChange("");
+      onChange('');
       return;
     }
     if (!ALLOWED_TYPES.includes(file.type) || file.size > MAX_FILE_BYTES) {
-      onChange("");
+      onChange('');
       return;
     }
     onChange(file.name);
@@ -113,7 +97,13 @@ export function FileUpload({
       onClick={() => inputRef.current?.click()}
     >
       <span className="grid size-[2.375rem] shrink-0 place-items-center rounded-[0.625rem] bg-[#edf2fa] text-[#0d2242]">
-        <svg viewBox="0 0 20 20" className="size-4" fill="none" stroke="currentColor" strokeWidth="1.6">
+        <svg
+          viewBox="0 0 20 20"
+          className="size-4"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        >
           <path d="M6 3.5h5.2L15 7.3V16.5H6z" />
           <path d="M11.2 3.5V7.3H15" />
         </svg>
@@ -123,9 +113,7 @@ export function FileUpload({
           {value || title}
         </span>
         <span className="block text-[0.7rem] text-[#8a96a8]">{hint}</span>
-        {value ? (
-          <span className="mt-2 block h-1 w-full rounded-full bg-[#e1e8f3]" />
-        ) : null}
+        {value ? <span className="mt-2 block h-1 w-full rounded-full bg-[#e1e8f3]" /> : null}
       </span>
       <input
         ref={inputRef}
@@ -148,12 +136,12 @@ export function PinBoxes({
   onChange: (value: string) => void;
 }) {
   const refs = useRef<Array<HTMLInputElement | null>>([]);
-  const digits = value.padEnd(4, " ").slice(0, 4).split("");
+  const digits = value.padEnd(4, ' ').slice(0, 4).split('');
 
   function setDigit(index: number, digit: string) {
-    const next = value.split("");
+    const next = value.split('');
     next[index] = digit;
-    const joined = next.join("").replace(/\s/g, "").slice(0, 4);
+    const joined = next.join('').replace(/\s/g, '').slice(0, 4);
     onChange(joined);
     if (digit && index < 3) refs.current[index + 1]?.focus();
   }
@@ -169,14 +157,14 @@ export function PinBoxes({
           inputMode="numeric"
           maxLength={1}
           value={digit.trim()}
-          type={hidden ? "password" : "text"}
+          type={hidden ? 'password' : 'text'}
           className="aspect-square min-h-11 w-full min-w-0 max-w-[2.75rem] flex-1 rounded-[0.7rem] border-[1.5px] border-[#0d2242]/55 bg-white text-center text-[1.05rem] font-semibold text-[#0d2242] outline-none focus:border-[#00be9b] sm:max-w-[3.15rem] sm:text-[1.15rem]"
           onChange={(event) => {
-            const next = event.target.value.replace(/\D/g, "").slice(-1);
+            const next = event.target.value.replace(/\D/g, '').slice(-1);
             setDigit(index, next);
           }}
           onKeyDown={(event) => {
-            if (event.key === "Backspace" && !value[index] && index > 0) {
+            if (event.key === 'Backspace' && !value[index] && index > 0) {
               refs.current[index - 1]?.focus();
             }
           }}
@@ -186,13 +174,7 @@ export function PinBoxes({
   );
 }
 
-export function Progress({
-  step,
-  total,
-}: {
-  step: number;
-  total: number;
-}) {
+export function Progress({ step, total }: { step: number; total: number }) {
   const pct = Math.min(100, (step / total) * 100);
   return (
     <div className="relative h-[0.32rem] overflow-visible rounded-full bg-[#d7e3f7]">
@@ -227,7 +209,12 @@ export function ActionRow({
   return (
     <div className="mt-6">
       {error ? <p className="mb-3 text-[0.8rem] text-[#c2410c]">{error}</p> : null}
-      <div className={cn("flex flex-col-reverse gap-3 sm:flex-row sm:items-center", step === 1 && "justify-stretch")}>
+      <div
+        className={cn(
+          'flex flex-col-reverse gap-3 sm:flex-row sm:items-center',
+          step === 1 && 'justify-stretch',
+        )}
+      >
         {step > 1 ? (
           <button
             type="button"
@@ -343,7 +330,9 @@ export function StepShell({
   return (
     <div className="mx-auto flex w-full max-w-[25rem] flex-col sm:max-w-[28rem]">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2 text-[0.8rem] text-[#6b7785] sm:mb-5 sm:gap-4">
-        <span>Step {step} of {totalSteps}</span>
+        <span>
+          Step {step} of {totalSteps}
+        </span>
         <button
           type="button"
           className="min-h-11 cursor-pointer border-0 bg-transparent px-0 py-2 text-[0.8rem] font-semibold text-[#0d2242]"
@@ -416,7 +405,7 @@ export function StepPin({
         className="inline-flex min-h-11 w-fit cursor-pointer items-center border-0 bg-transparent p-0 text-[0.8rem] font-semibold text-[#2f6fbf]"
         onClick={() => setHidePin(!hidePin)}
       >
-        {hidePin ? "Show PIN" : "Hide PIN"}
+        {hidePin ? 'Show PIN' : 'Hide PIN'}
       </button>
       <div className="rounded-[0.8rem] border border-dashed border-[#b7c3cf] px-3.5 py-3 text-[0.74rem] leading-snug text-[#5d6b78]">
         🔒 Never share your PIN. V-1 IDF staff will never ask for it by phone, email or chat.
@@ -469,7 +458,7 @@ export function StepBankFields({
       </OnboardingField>
       <OnboardingField label="Account name">
         <input
-          className={cn(fieldClass, "bg-[#edf2fa]")}
+          className={cn(fieldClass, 'bg-[#edf2fa]')}
           placeholder="Appears automatically once the details are correct"
           value={accountName}
           readOnly
@@ -485,8 +474,8 @@ export function StepBankFields({
 export function StepReviewList({
   items,
   onEdit,
-  title = "Review & submit",
-  subtitle = "Check everything before sending for verification",
+  title = 'Review & submit',
+  subtitle = 'Check everything before sending for verification',
   agreement,
   agreed,
   onAgree,
@@ -550,7 +539,7 @@ export function SubmittedView({
   bullets,
   minInvestment,
   onLogin,
-  ctaLabel = "Login",
+  ctaLabel = 'Login',
 }: {
   copy: string;
   bullets?: string[];
@@ -600,16 +589,12 @@ export function SubmittedView({
   );
 }
 
-export function resolveAccountName(
-  bankName: string,
-  accountNumber: string,
-  fallbackName: string,
-) {
-  const digits = accountNumber.replace(/\D/g, "").slice(0, 10);
+export function resolveAccountName(bankName: string, accountNumber: string, fallbackName: string) {
+  const digits = accountNumber.replace(/\D/g, '').slice(0, 10);
   const verified = bankName.trim().length > 1 && digits.length === 10;
   return {
     accountNumber: digits,
-    accountName: verified ? fallbackName.trim() || "Verified account holder" : "",
+    accountName: verified ? fallbackName.trim() || 'Verified account holder' : '',
     accountVerified: verified,
   };
 }

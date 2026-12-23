@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import React from "react";
+import React from 'react';
 
 interface InvoiceDocumentsSectionProps {
   invoiceFile: File | null;
@@ -18,9 +18,7 @@ export function InvoiceDocumentsSection({
   return (
     <div className="space-y-3 pt-1">
       <div>
-        <h4 className="text-xs font-bold text-[#0D2242] dark:text-[#4DB69D]">
-          Documents
-        </h4>
+        <h4 className="text-xs font-bold text-[#0D2242] dark:text-[#4DB69D]">Documents</h4>
         <p className="text-[11px] text-[#64748B] dark:text-slate-400 mt-0.5">
           The package the principal will check against
         </p>
@@ -55,7 +53,7 @@ export function InvoiceDocumentsSection({
               />
             </label>
             <span className="text-xs text-[#64748B] dark:text-slate-400 truncate max-w-xs">
-              {invoiceFile ? invoiceFile.name : "No file selected"}
+              {invoiceFile ? invoiceFile.name : 'No file selected'}
             </span>
           </div>
         </div>
@@ -90,7 +88,7 @@ export function InvoiceDocumentsSection({
               />
             </label>
             <span className="text-xs text-[#64748B] dark:text-slate-400 truncate max-w-xs">
-              {deliveryNoteFile ? deliveryNoteFile.name : "No file selected"}
+              {deliveryNoteFile ? deliveryNoteFile.name : 'No file selected'}
             </span>
           </div>
         </div>

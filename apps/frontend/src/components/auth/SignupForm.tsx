@@ -1,37 +1,25 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { useRouter } from "next/navigation";
-import {
-  FormEvent,
-  KeyboardEvent,
-  MutableRefObject,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
-import { Button } from "@/components/ui/Button";
-import { Field, FieldError, Input, Select } from "@/components/ui/Field";
-import { AUTH_COPY } from "@/lib/auth-copy";
-import { cn } from "@/lib/cn";
-import { ApiError } from "@/lib/api/client";
-import { authService } from "@/lib/api/services/auth";
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
+import { FormEvent, KeyboardEvent, MutableRefObject, useMemo, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { Field, FieldError, Input, Select } from '@/components/ui/Field';
+import { AUTH_COPY } from '@/lib/auth-copy';
+import { cn } from '@/lib/cn';
+import { ApiError } from '@/lib/api/client';
+import { authService } from '@/lib/api/services/auth';
 
-type Mode = "signup" | "signin";
-type ResetView = "request" | "confirm";
-type IdType = "bvn" | "nin";
+type Mode = 'signup' | 'signin';
+type ResetView = 'request' | 'confirm';
+type IdType = 'bvn' | 'nin';
 type Errors = Partial<Record<string, string>>;
 
 const OTP_LENGTH = 6;
 
 /** Contract: password minLength 12 (RegisterRequest / PasswordResetConfirmRequest). */
 function isStrongPassword(value: string) {
-  return (
-    value.length >= 12 &&
-    /[A-Z]/.test(value) &&
-    /[a-z]/.test(value) &&
-    /\d/.test(value)
-  );
+  return value.length >= 12 && /[A-Z]/.test(value) && /[a-z]/.test(value) && /\d/.test(value);
 }
 
 function isEmail(value: string) {
@@ -39,24 +27,24 @@ function isEmail(value: string) {
 }
 
 function isPhone(value: string) {
-  return value.replace(/\D/g, "").length >= 10;
+  return value.replace(/\D/g, '').length >= 10;
 }
 
 /** Contract: phoneNumber is E.164. Local Nigerian numbers (0803...) default to +234. */
 function toE164(value: string) {
   const trimmed = value.trim();
-  if (trimmed.startsWith("+")) return `+${trimmed.replace(/\D/g, "")}`;
-  const digits = trimmed.replace(/\D/g, "");
-  if (digits.startsWith("234")) return `+${digits}`;
-  return `+234${digits.replace(/^0/, "")}`;
+  if (trimmed.startsWith('+')) return `+${trimmed.replace(/\D/g, '')}`;
+  const digits = trimmed.replace(/\D/g, '');
+  if (digits.startsWith('234')) return `+${digits}`;
+  return `+234${digits.replace(/^0/, '')}`;
 }
 
 /** Contract `details[].field` -> form field key. */
 const FIELD_MAP: Record<string, string> = {
-  phoneNumber: "phone",
-  token: "otp",
-  newPassword: "newPassword",
-  identifier: "email",
+  phoneNumber: 'phone',
+  token: 'otp',
+  newPassword: 'newPassword',
+  identifier: 'email',
 };
 
 function describeError(error: unknown) {
@@ -67,9 +55,9 @@ function describeError(error: unknown) {
     }
     const form =
       error.status === 409
-        ? "An account with these details already exists. Try signing in."
+        ? 'An account with these details already exists. Try signing in.'
         : error.status === 429
-          ? "Too many attempts. Please wait a moment and try again."
+          ? 'Too many attempts. Please wait a moment and try again.'
           : error.isRetryable
             ? error.message
             : Object.keys(fields).length
@@ -77,14 +65,14 @@ function describeError(error: unknown) {
               : error.message;
     return { ...fields, form } as Errors;
   }
-  return { form: "Something went wrong. Please try again." } as Errors;
+  return { form: 'Something went wrong. Please try again.' } as Errors;
 }
 
 const authLink =
-  "inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 font-semibold text-brand no-underline";
+  'inline-flex min-h-11 cursor-pointer items-center border-0 bg-transparent p-0 font-semibold text-brand no-underline';
 
 const otpBoxClass =
-  "aspect-square min-h-11 w-full rounded-[var(--radius-input)] border border-[#1f8f86] bg-[#0d2138] text-center text-[1.05rem] font-semibold text-white outline-none focus:outline-2 focus:outline-brand-bar focus:outline-offset-px";
+  'aspect-square min-h-11 w-full rounded-[var(--radius-input)] border border-[#1f8f86] bg-[#0d2138] text-center text-[1.05rem] font-semibold text-white outline-none focus:outline-2 focus:outline-brand-bar focus:outline-offset-px';
 
 function OtpBoxes({
   otp,
@@ -111,10 +99,10 @@ function OtpBoxes({
           ref={(node) => {
             otpRefs.current[index] = node;
           }}
-          className={cn(otpBoxClass, !digit && "border-[#1a4a55] bg-[#10243c]")}
+          className={cn(otpBoxClass, !digit && 'border-[#1a4a55] bg-[#10243c]')}
           type="text"
           inputMode="numeric"
-          autoComplete={index === 0 ? "one-time-code" : "off"}
+          autoComplete={index === 0 ? 'one-time-code' : 'off'}
           maxLength={1}
           value={digit}
           aria-label={`Digit ${index + 1}`}
@@ -122,7 +110,7 @@ function OtpBoxes({
           onKeyDown={(event) => onKeyDown(index, event)}
           onPaste={(event) => {
             event.preventDefault();
-            onPaste(event.clipboardData.getData("text"));
+            onPaste(event.clipboardData.getData('text'));
           }}
         />
       ))}
@@ -130,7 +118,7 @@ function OtpBoxes({
   );
 }
 
-export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
+export function SignupForm({ initialMode = 'signup' }: { initialMode?: Mode }) {
   const router = useRouter();
   const [mode] = useState<Mode>(initialMode);
   const [resetView, setResetView] = useState<ResetView | null>(null);
@@ -138,26 +126,26 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   const [errors, setErrors] = useState<Errors>({});
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
-  const [idType, setIdType] = useState<IdType>("bvn");
-  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(""));
+  const [idType, setIdType] = useState<IdType>('bvn');
+  const [otp, setOtp] = useState<string[]>(Array(OTP_LENGTH).fill(''));
   const otpRefs = useRef<Array<HTMLInputElement | null>>([]);
   const [form, setForm] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirm: "",
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirm: '',
     terms: false,
     rememberMe: false,
-    identityNumber: "",
-    pep: "",
+    identityNumber: '',
+    pep: '',
     screening: false,
-    newPassword: "",
+    newPassword: '',
   });
 
   const progress = useMemo(() => [1, 2, 3].map((item) => item <= step), [step]);
-  const otpValue = otp.join("");
+  const otpValue = otp.join('');
   const otpComplete = /^\d{6}$/.test(otpValue);
   const identifier = form.email.trim();
 
@@ -167,33 +155,32 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   }
 
   function resetOtp() {
-    setOtp(Array(OTP_LENGTH).fill(""));
+    setOtp(Array(OTP_LENGTH).fill(''));
   }
 
   function goToSignIn() {
     setResetView(null);
     setErrors({});
     resetOtp();
-    if (mode !== "signin") router.push("/login");
+    if (mode !== 'signin') router.push('/login');
   }
 
   function validateStepOne() {
     const next: Errors = {};
-    if (!form.firstName.trim()) next.firstName = "Enter your first name.";
-    if (!form.lastName.trim()) next.lastName = "Enter your last name.";
+    if (!form.firstName.trim()) next.firstName = 'Enter your first name.';
+    if (!form.lastName.trim()) next.lastName = 'Enter your last name.';
     if (!isEmail(form.email)) {
-      next.email = "Enter a valid email.";
+      next.email = 'Enter a valid email.';
     }
-    if (form.phone && form.phone.replace(/\D/g, "").length < 10) {
-      next.phone = "Enter a valid phone number.";
+    if (form.phone && form.phone.replace(/\D/g, '').length < 10) {
+      next.phone = 'Enter a valid phone number.';
     }
     if (!isStrongPassword(form.password)) {
-      next.password =
-        "Use at least 12 characters, with upper case, lower case and a number.";
+      next.password = 'Use at least 12 characters, with upper case, lower case and a number.';
     }
-    if (form.confirm !== form.password) next.confirm = "Passwords do not match.";
+    if (form.confirm !== form.password) next.confirm = 'Passwords do not match.';
     if (!form.terms) {
-      next.terms = "Agree to the Terms of Service and Privacy Policy.";
+      next.terms = 'Agree to the Terms of Service and Privacy Policy.';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -202,7 +189,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   function validateOtp() {
     const next: Errors = {};
     if (!otpComplete) {
-      next.otp = "Enter the 6-digit code sent to your email.";
+      next.otp = 'Enter the 6-digit code sent to your email.';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -210,16 +197,16 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
 
   function validateIdentity() {
     const next: Errors = {};
-    const digits = form.identityNumber.replace(/\D/g, "");
+    const digits = form.identityNumber.replace(/\D/g, '');
     if (digits.length !== 11) {
       next.identityNumber =
-        idType === "bvn"
-          ? "Enter your 11-digit Bank Verification Number."
-          : "Enter your 11-digit National Identification Number.";
+        idType === 'bvn'
+          ? 'Enter your 11-digit Bank Verification Number.'
+          : 'Enter your 11-digit National Identification Number.';
     }
-    if (!form.pep) next.pep = "Select a PEP status.";
+    if (!form.pep) next.pep = 'Select a PEP status.';
     if (!form.screening) {
-      next.screening = "Agree to sanctions and PEP screening.";
+      next.screening = 'Agree to sanctions and PEP screening.';
     }
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -241,7 +228,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
     if (!isEmail(form.email)) return;
     await run(async () => {
       await authService.resendVerification(form.email.trim());
-      setNotice("We sent you a new code.");
+      setNotice('We sent you a new code.');
     });
   }
 
@@ -249,26 +236,25 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
     event.preventDefault();
     if (submitting) return;
 
-    if (resetView === "request") {
+    if (resetView === 'request') {
       const next: Errors = {};
-      if (!isEmail(form.email)) next.email = "Enter a valid email.";
+      if (!isEmail(form.email)) next.email = 'Enter a valid email.';
       setErrors(next);
       if (Object.keys(next).length) return;
       await run(async () => {
         await authService.requestPasswordReset(form.email.trim());
         resetOtp();
-        setResetView("confirm");
+        setResetView('confirm');
       });
       return;
     }
 
-    if (resetView === "confirm") {
+    if (resetView === 'confirm') {
       const next: Errors = {};
-      if (!otpComplete) next.otp = "Enter the 6-digit code we sent.";
-      if (!form.newPassword) next.newPassword = "Enter your new password.";
+      if (!otpComplete) next.otp = 'Enter the 6-digit code we sent.';
+      if (!form.newPassword) next.newPassword = 'Enter your new password.';
       else if (!isStrongPassword(form.newPassword)) {
-        next.newPassword =
-          "Use at least 12 characters, with upper case, lower case and a number.";
+        next.newPassword = 'Use at least 12 characters, with upper case, lower case and a number.';
       }
       setErrors(next);
       if (Object.keys(next).length) return;
@@ -279,14 +265,14 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
       return;
     }
 
-    if (mode === "signin") {
+    if (mode === 'signin') {
       const next: Errors = {};
       if (!isEmail(identifier) && !isPhone(identifier)) {
-        next.email = "Enter a valid email or phone number.";
+        next.email = 'Enter a valid email or phone number.';
       }
-      if (!form.password) next.password = "Enter your password.";
+      if (!form.password) next.password = 'Enter your password.';
       if (!form.terms) {
-        next.terms = "Agree to the Terms of Service and Privacy Policy.";
+        next.terms = 'Agree to the Terms of Service and Privacy Policy.';
       }
       setErrors(next);
       if (Object.keys(next).length) return;
@@ -296,7 +282,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           isEmail(identifier) ? identifier : toE164(identifier),
           form.password,
         );
-        router.push("/products");
+        router.push('/products');
       });
       return;
     }
@@ -332,12 +318,12 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
       if (!validateIdentity()) return;
       // TODO(contract): BVN/NIN capture has no endpoint. Identity verification is
       // submitVerification with uploaded documentIds; blocked on a product decision.
-      router.push("/login");
+      router.push('/login');
     }
   }
 
   function handleOtpChange(index: number, value: string) {
-    const digit = value.replace(/\D/g, "").slice(-1);
+    const digit = value.replace(/\D/g, '').slice(-1);
     const next = [...otp];
     next[index] = digit;
     setOtp(next);
@@ -347,50 +333,53 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
   }
 
   function handleOtpKeyDown(index: number, event: KeyboardEvent<HTMLInputElement>) {
-    if (event.key === "Backspace" && !otp[index] && index > 0) {
+    if (event.key === 'Backspace' && !otp[index] && index > 0) {
       otpRefs.current[index - 1]?.focus();
     }
   }
 
   function handleOtpPaste(value: string) {
-    const digits = value.replace(/\D/g, "").slice(0, OTP_LENGTH).split("");
+    const digits = value.replace(/\D/g, '').slice(0, OTP_LENGTH).split('');
     if (!digits.length) return;
     const next = Array(OTP_LENGTH)
-      .fill("")
-      .map((_, index) => digits[index] ?? "");
+      .fill('')
+      .map((_, index) => digits[index] ?? '');
     setOtp(next);
     const focusAt = Math.min(digits.length, OTP_LENGTH - 1);
     otpRefs.current[focusAt]?.focus();
   }
 
   const signupTitle =
-    step === 1
-      ? "Create your account"
-      : step === 2
-        ? "Verify your email"
-        : "Confirm your identity";
+    step === 1 ? 'Create your account' : step === 2 ? 'Verify your email' : 'Confirm your identity';
 
   const signupSub =
     step === 1
       ? "Step 1 of 3. You'll choose how to use each product later."
       : step === 2
-        ? `Step 2 of 3. Enter the 6-digit code we sent to ${form.email || "your email"}`
-        : "Step 3 of 3. One check unlocks every product.";
+        ? `Step 2 of 3. Enter the 6-digit code we sent to ${form.email || 'your email'}`
+        : 'Step 3 of 3. One check unlocks every product.';
 
-  const tabIsSignIn = mode === "signin";
+  const tabIsSignIn = mode === 'signin';
 
-  let title = mode === "signin" ? AUTH_COPY.signInTitle : signupTitle;
-  let subtitle = mode === "signin" ? AUTH_COPY.signInSubtitle : signupSub;
-  let cta: string = mode === "signin" ? AUTH_COPY.signInCta : step === 1 ? "Create account" : step === 2 ? "Verify email" : "Verify identity";
+  let title = mode === 'signin' ? AUTH_COPY.signInTitle : signupTitle;
+  let subtitle = mode === 'signin' ? AUTH_COPY.signInSubtitle : signupSub;
+  let cta: string =
+    mode === 'signin'
+      ? AUTH_COPY.signInCta
+      : step === 1
+        ? 'Create account'
+        : step === 2
+          ? 'Verify email'
+          : 'Verify identity';
   let ctaDisabled = false;
 
-  if (resetView === "request") {
+  if (resetView === 'request') {
     title = AUTH_COPY.resetTitle;
     subtitle = AUTH_COPY.resetSubtitle;
     cta = AUTH_COPY.sendResetCode;
   }
 
-  if (resetView === "confirm") {
+  if (resetView === 'confirm') {
     title = AUTH_COPY.newPasswordTitle;
     subtitle = AUTH_COPY.newPasswordSubtitle;
     cta = AUTH_COPY.resetPasswordCta;
@@ -409,8 +398,8 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           role="tab"
           aria-selected={!tabIsSignIn}
           className={cn(
-            "inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline",
-            !tabIsSignIn && "bg-brand text-[#04131a]",
+            'inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline',
+            !tabIsSignIn && 'bg-brand text-[#04131a]',
           )}
         >
           {AUTH_COPY.createAccountTab}
@@ -420,20 +409,20 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           role="tab"
           aria-selected={tabIsSignIn}
           className={cn(
-            "inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline",
-            tabIsSignIn && "bg-brand text-[#04131a]",
+            'inline-flex min-h-11 items-center justify-center rounded-full text-sm font-semibold text-white/88 no-underline',
+            tabIsSignIn && 'bg-brand text-[#04131a]',
           )}
         >
           {AUTH_COPY.signInTab}
         </Link>
       </div>
 
-      {mode === "signup" && !resetView ? (
+      {mode === 'signup' && !resetView ? (
         <div className="my-4 grid w-full grid-cols-3 gap-1.5" aria-hidden="true">
           {progress.map((active, index) => (
             <span
               key={index}
-              className={cn("h-0.5 rounded-full bg-white/82", active && "bg-brand")}
+              className={cn('h-0.5 rounded-full bg-white/82', active && 'bg-brand')}
             />
           ))}
         </div>
@@ -442,12 +431,10 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
       )}
 
       <h2 className="text-[1.2rem] font-bold text-white">{title}</h2>
-      <p className="mt-1.5 max-w-sm text-sm leading-snug text-text-muted/92">
-        {subtitle}
-      </p>
+      <p className="mt-1.5 max-w-sm text-sm leading-snug text-text-muted/92">{subtitle}</p>
 
       <form className="mt-4 grid gap-3.5" onSubmit={onSubmit} noValidate>
-        {mode === "signup" && step === 1 && !resetView ? (
+        {mode === 'signup' && step === 1 && !resetView ? (
           <>
             <div className="grid grid-cols-2 gap-3 max-md:grid-cols-1">
               <Field label="First name" error={errors.firstName}>
@@ -455,7 +442,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                   value={form.firstName}
                   placeholder="Enter first name"
                   autoComplete="given-name"
-                  onChange={(event) => update("firstName", event.target.value)}
+                  onChange={(event) => update('firstName', event.target.value)}
                 />
               </Field>
               <Field label="Last name" error={errors.lastName}>
@@ -463,7 +450,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                   value={form.lastName}
                   placeholder="Enter last name"
                   autoComplete="family-name"
-                  onChange={(event) => update("lastName", event.target.value)}
+                  onChange={(event) => update('lastName', event.target.value)}
                 />
               </Field>
             </div>
@@ -473,7 +460,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.email}
                 placeholder="Enter your email"
                 autoComplete="email"
-                onChange={(event) => update("email", event.target.value)}
+                onChange={(event) => update('email', event.target.value)}
               />
             </Field>
             <Field label="Phone number (optional)" error={errors.phone}>
@@ -482,7 +469,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.phone}
                 placeholder="Enter your phone number"
                 autoComplete="tel"
-                onChange={(event) => update("phone", event.target.value)}
+                onChange={(event) => update('phone', event.target.value)}
               />
             </Field>
             <Field label="Enter password" error={errors.password}>
@@ -491,7 +478,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.password}
                 placeholder="Enter your password"
                 autoComplete="new-password"
-                onChange={(event) => update("password", event.target.value)}
+                onChange={(event) => update('password', event.target.value)}
               />
             </Field>
             <Field label="Confirm password" error={errors.confirm}>
@@ -500,7 +487,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.confirm}
                 placeholder="Confirm your password"
                 autoComplete="new-password"
-                onChange={(event) => update("confirm", event.target.value)}
+                onChange={(event) => update('confirm', event.target.value)}
               />
             </Field>
             <label className="flex min-h-11 items-start gap-2.5 text-xs leading-snug text-text-soft">
@@ -508,7 +495,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 type="checkbox"
                 className="mt-0.5 accent-brand-bar"
                 checked={form.terms}
-                onChange={(event) => update("terms", event.target.checked)}
+                onChange={(event) => update('terms', event.target.checked)}
               />
               <span>{AUTH_COPY.terms}</span>
             </label>
@@ -516,7 +503,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           </>
         ) : null}
 
-        {mode === "signup" && step === 2 && !resetView ? (
+        {mode === 'signup' && step === 2 && !resetView ? (
           <>
             <OtpBoxes
               otp={otp}
@@ -527,33 +514,28 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
             />
             {errors.otp ? <FieldError>{errors.otp}</FieldError> : null}
             <p className="text-sm text-white/82">
-              Didn&apos;t get it?{" "}
-              <button
-                type="button"
-                className={authLink}
-                disabled={submitting}
-                onClick={resendCode}
-              >
+              Didn&apos;t get it?{' '}
+              <button type="button" className={authLink} disabled={submitting} onClick={resendCode}>
                 Resend code
               </button>
             </p>
           </>
         ) : null}
 
-        {mode === "signup" && step === 3 && !resetView ? (
+        {mode === 'signup' && step === 3 && !resetView ? (
           <>
             <div className="grid grid-cols-2 gap-2.5" role="group" aria-label="Identity document">
-              {(["bvn", "nin"] as const).map((type) => (
+              {(['bvn', 'nin'] as const).map((type) => (
                 <button
                   key={type}
                   type="button"
                   className={cn(
-                    "min-h-11 cursor-pointer rounded-[var(--radius-input)] border border-white/18 bg-[#0d2138] font-semibold text-white/78",
-                    idType === type && "border-brand bg-brand/6 text-brand",
+                    'min-h-11 cursor-pointer rounded-[var(--radius-input)] border border-white/18 bg-[#0d2138] font-semibold text-white/78',
+                    idType === type && 'border-brand bg-brand/6 text-brand',
                   )}
                   onClick={() => {
                     setIdType(type);
-                    update("identityNumber", "");
+                    update('identityNumber', '');
                     setErrors((current) => ({ ...current, identityNumber: undefined }));
                   }}
                 >
@@ -563,9 +545,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
             </div>
             <Field
               label={
-                idType === "bvn"
-                  ? "Bank Verification Number"
-                  : "National Identification Number"
+                idType === 'bvn' ? 'Bank Verification Number' : 'National Identification Number'
               }
               error={errors.identityNumber}
             >
@@ -575,10 +555,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 placeholder="11 digits"
                 maxLength={11}
                 onChange={(event) =>
-                  update(
-                    "identityNumber",
-                    event.target.value.replace(/\D/g, "").slice(0, 11),
-                  )
+                  update('identityNumber', event.target.value.replace(/\D/g, '').slice(0, 11))
                 }
               />
             </Field>
@@ -586,10 +563,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
               label="Are you, or a close family member or associate, a politically exposed person (PEP)?"
               error={errors.pep}
             >
-              <Select
-                value={form.pep}
-                onChange={(event) => update("pep", event.target.value)}
-              >
+              <Select value={form.pep} onChange={(event) => update('pep', event.target.value)}>
                 <option value="">Select</option>
                 <option value="no">No</option>
                 <option value="yes">Yes</option>
@@ -600,22 +574,22 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 type="checkbox"
                 className="mt-0.5 accent-brand-bar"
                 checked={form.screening}
-                onChange={(event) => update("screening", event.target.checked)}
+                onChange={(event) => update('screening', event.target.checked)}
               />
               <span>
-                I agree to my details being screened against sanctions and PEP
-                lists, as the law requires.
+                I agree to my details being screened against sanctions and PEP lists, as the law
+                requires.
               </span>
             </label>
             {errors.screening ? <FieldError>{errors.screening}</FieldError> : null}
             <p className="text-[0.68rem] leading-snug text-text-muted/78">
-              Used only to confirm who you are, over an encrypted connection. We
-              never ask for your PIN, card details or one-time codes here.
+              Used only to confirm who you are, over an encrypted connection. We never ask for your
+              PIN, card details or one-time codes here.
             </p>
           </>
         ) : null}
 
-        {mode === "signin" && !resetView ? (
+        {mode === 'signin' && !resetView ? (
           <>
             <Field label={AUTH_COPY.identifierLabel} error={errors.email}>
               <Input
@@ -623,7 +597,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.email}
                 placeholder={AUTH_COPY.identifierPlaceholder}
                 autoComplete="username"
-                onChange={(event) => update("email", event.target.value)}
+                onChange={(event) => update('email', event.target.value)}
               />
             </Field>
             <Field label={AUTH_COPY.passwordLabel} error={errors.password}>
@@ -632,7 +606,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.password}
                 placeholder={AUTH_COPY.passwordPlaceholder}
                 autoComplete="current-password"
-                onChange={(event) => update("password", event.target.value)}
+                onChange={(event) => update('password', event.target.value)}
               />
             </Field>
             <div className="flex flex-wrap items-center justify-between gap-3">
@@ -641,7 +615,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                   type="checkbox"
                   className="accent-brand-bar"
                   checked={form.rememberMe}
-                  onChange={(event) => update("rememberMe", event.target.checked)}
+                  onChange={(event) => update('rememberMe', event.target.checked)}
                 />
                 <span>{AUTH_COPY.rememberMe}</span>
               </label>
@@ -649,7 +623,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 type="button"
                 className={authLink}
                 onClick={() => {
-                  setResetView("request");
+                  setResetView('request');
                   setErrors({});
                   resetOtp();
                 }}
@@ -662,7 +636,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 type="checkbox"
                 className="mt-0.5 accent-brand-bar"
                 checked={form.terms}
-                onChange={(event) => update("terms", event.target.checked)}
+                onChange={(event) => update('terms', event.target.checked)}
               />
               <span>{AUTH_COPY.terms}</span>
             </label>
@@ -670,19 +644,19 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
           </>
         ) : null}
 
-        {resetView === "request" ? (
+        {resetView === 'request' ? (
           <Field label={AUTH_COPY.emailLabel} error={errors.email}>
             <Input
               type="email"
               value={form.email}
               placeholder={AUTH_COPY.emailPlaceholder}
               autoComplete="email"
-              onChange={(event) => update("email", event.target.value)}
+              onChange={(event) => update('email', event.target.value)}
             />
           </Field>
         ) : null}
 
-        {resetView === "confirm" ? (
+        {resetView === 'confirm' ? (
           <>
             <OtpBoxes
               otp={otp}
@@ -698,7 +672,7 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
                 value={form.newPassword}
                 placeholder={AUTH_COPY.newPasswordPlaceholder}
                 autoComplete="new-password"
-                onChange={(event) => update("newPassword", event.target.value)}
+                onChange={(event) => update('newPassword', event.target.value)}
               />
             </Field>
           </>
@@ -727,18 +701,18 @@ export function SignupForm({ initialMode = "signup" }: { initialMode?: Mode }) {
         </Button>
       </form>
 
-      {mode === "signup" && step === 1 && !resetView ? (
+      {mode === 'signup' && step === 1 && !resetView ? (
         <p className="mt-4 text-center text-sm text-white/84">
-          Already have an account?{" "}
+          Already have an account?{' '}
           <Link href="/login" className={authLink}>
             Sign in
           </Link>
         </p>
       ) : null}
 
-      {mode === "signin" && !resetView ? (
+      {mode === 'signin' && !resetView ? (
         <p className="mt-4 text-center text-sm text-white/84">
-          {AUTH_COPY.noAccount}{" "}
+          {AUTH_COPY.noAccount}{' '}
           <Link href="/signup" className={authLink}>
             {AUTH_COPY.signUpLink}
           </Link>

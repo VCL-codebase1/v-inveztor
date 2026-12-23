@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import React from "react";
-import { cn } from "@/lib/cn";
+import React from 'react';
+import { cn } from '@/lib/cn';
 
-export type ChecklistStepState = "done" | "in_review" | "pending";
-export type ChecklistActionVariant = "primary" | "secondary" | "faded";
+export type ChecklistStepState = 'done' | 'in_review' | 'pending';
+export type ChecklistActionVariant = 'primary' | 'secondary' | 'faded';
 
 export interface ChecklistActionItemProps {
   title: string;
@@ -18,15 +18,15 @@ export interface ChecklistActionItemProps {
 }
 
 const BUTTON_BASE =
-  "h-[38px] w-[118px] shrink-0 rounded-xl text-[13px] font-bold whitespace-nowrap transition-all";
+  'h-[38px] w-[118px] shrink-0 rounded-xl text-[13px] font-bold whitespace-nowrap transition-all';
 
 const BUTTON_VARIANTS: Record<ChecklistActionVariant, string> = {
   primary:
-    "cursor-pointer bg-portal-navy text-white shadow-[0_8px_18px_rgba(80,170,240,0.32)] hover:bg-[#16305C] active:scale-[0.98]",
+    'cursor-pointer bg-portal-navy text-white shadow-[0_8px_18px_rgba(80,170,240,0.32)] hover:bg-[#16305C] active:scale-[0.98]',
   secondary:
-    "cursor-pointer bg-white text-[#0D2242] shadow-[0_8px_18px_rgba(80,170,240,0.28)] hover:bg-slate-50 active:scale-[0.98]",
+    'cursor-pointer bg-white text-[#0D2242] shadow-[0_8px_18px_rgba(80,170,240,0.28)] hover:bg-slate-50 active:scale-[0.98]',
   faded:
-    "cursor-pointer bg-white text-[#A9BADB] shadow-[0_8px_18px_rgba(80,170,240,0.22)] hover:bg-slate-50",
+    'cursor-pointer bg-white text-[#A9BADB] shadow-[0_8px_18px_rgba(80,170,240,0.22)] hover:bg-slate-50',
 };
 
 function DocIcon({ className }: { className?: string }) {
@@ -56,23 +56,23 @@ export function ChecklistActionItem({
   isLoading = false,
   hasTopBorder = false,
   actionLabel,
-  actionVariant = "primary",
+  actionVariant = 'primary',
   onActionClick,
 }: ChecklistActionItemProps) {
   return (
     <div
       className={cn(
-        "flex h-auto min-h-[63.7px] items-center justify-between gap-3 px-4 sm:pr-5",
-        hasTopBorder && "border-t border-[#EEF1F7] dark:border-slate-800",
+        'flex h-auto min-h-[63.7px] items-center justify-between gap-3 px-4 sm:pr-5',
+        hasTopBorder && 'border-t border-[#EEF1F7] dark:border-slate-800',
       )}
     >
       <div className="flex min-w-0 flex-1 items-center gap-4 sm:gap-[33px]">
         <div
           className={cn(
-            "flex h-[35px] w-[35px] shrink-0 items-center justify-center rounded-full transition-colors",
-            state === "done" && "bg-portal-navy text-white",
-            state === "in_review" && "border-[3px] border-[#0D2242] bg-white text-[#0D2242]",
-            state === "pending" && "border border-[#28313A] bg-white text-[#0D2242]",
+            'flex h-[35px] w-[35px] shrink-0 items-center justify-center rounded-full transition-colors',
+            state === 'done' && 'bg-portal-navy text-white',
+            state === 'in_review' && 'border-[3px] border-[#0D2242] bg-white text-[#0D2242]',
+            state === 'pending' && 'border border-[#28313A] bg-white text-[#0D2242]',
           )}
         >
           <DocIcon />

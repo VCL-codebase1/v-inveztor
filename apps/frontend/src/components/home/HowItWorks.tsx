@@ -1,12 +1,15 @@
-import Image from "next/image";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { GlassCard } from "@/components/ui/GlassCard";
-import { steps } from "@/lib/content";
+import Image from 'next/image';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { GlassCard } from '@/components/ui/GlassCard';
+import { steps } from '@/lib/content';
 
 export function HowItWorks() {
   return (
-    <section className="relative overflow-hidden bg-surface py-[var(--section-y)]" aria-labelledby="how-title">
+    <section
+      className="relative overflow-hidden bg-surface py-[var(--section-y)]"
+      aria-labelledby="how-title"
+    >
       <Image
         src="/icons/ellipse-136.svg"
         alt=""
@@ -26,8 +29,8 @@ export function HowItWorks() {
             </h2>
           </div>
           <p className="max-w-sm justify-self-end text-md leading-normal text-text-muted max-nav:justify-self-start">
-            Move through a guided process designed to support verification,
-            assessment and financier matchmaking.
+            Move through a guided process designed to support verification, assessment and financier
+            matchmaking.
           </p>
         </div>
         <div className="grid grid-cols-3 gap-4 max-nav:grid-cols-2 max-md:grid-cols-1">

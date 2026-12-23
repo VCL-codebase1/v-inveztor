@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { useState } from "react";
-import { DashCard } from "@/components/dashboard/DashCard";
-import { Pill, PillButton } from "@/components/ui/Pill";
+import { useState } from 'react';
+import { DashCard } from '@/components/dashboard/DashCard';
+import { Pill, PillButton } from '@/components/ui/Pill';
 
 export default function DashboardSessionsPage() {
   const [androidSignedOut, setAndroidSignedOut] = useState(false);

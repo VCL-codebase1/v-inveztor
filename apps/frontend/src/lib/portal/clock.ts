@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore } from 'react';
 
 /*
   Client-only clock helpers.
@@ -12,16 +12,16 @@ import { useSyncExternalStore } from "react";
 const noopSubscribe = () => () => {};
 
 function todayLabel(): string {
-  return new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
+  return new Intl.DateTimeFormat('en-GB', {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
   }).format(new Date());
 }
 
 export function useTodayLabel(): string {
-  return useSyncExternalStore(noopSubscribe, todayLabel, () => "");
+  return useSyncExternalStore(noopSubscribe, todayLabel, () => '');
 }
 
 function recentMonths(count: number): string {
@@ -29,19 +29,19 @@ function recentMonths(count: number): string {
   const out: string[] = [];
   for (let i = count - 1; i >= 0; i--) {
     const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-    out.push(d.toLocaleDateString("en-US", { month: "short" }));
+    out.push(d.toLocaleDateString('en-US', { month: 'short' }));
   }
-  return out.join(",");
+  return out.join(',');
 }
 
-const PLACEHOLDER_MONTHS = ["", "", "", "", "", "", "", ""];
+const PLACEHOLDER_MONTHS = ['', '', '', '', '', '', '', ''];
 
 /** The last `count` month labels ending on the current month (8 by default). */
 export function useRecentMonths(count = 8): string[] {
   const joined = useSyncExternalStore(
     noopSubscribe,
     () => recentMonths(count),
-    () => "",
+    () => '',
   );
-  return joined ? joined.split(",") : PLACEHOLDER_MONTHS.slice(0, count);
+  return joined ? joined.split(',') : PLACEHOLDER_MONTHS.slice(0, count);
 }

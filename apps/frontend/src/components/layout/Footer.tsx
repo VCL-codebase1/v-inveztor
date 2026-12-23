@@ -1,36 +1,36 @@
-import Link from "next/link";
-import { Container } from "@/components/ui/Container";
-import { Logo } from "@/components/ui/Logo";
+import Link from 'next/link';
+import { Container } from '@/components/ui/Container';
+import { Logo } from '@/components/ui/Logo';
 
 const columns = [
   {
-    title: "Financing",
+    title: 'Financing',
     links: [
-      ["Business Financing", "/financing-solutions"],
-      ["Personal Financing", "/financing-solutions"],
-      ["Asset Financing", "/financing-solutions"],
-      ["Venture Funds", "/venture-funds"],
-      ["Zurix AI", "/creditcheck"],
+      ['Business Financing', '/financing-solutions'],
+      ['Personal Financing', '/financing-solutions'],
+      ['Asset Financing', '/financing-solutions'],
+      ['Venture Funds', '/venture-funds'],
+      ['Zurix AI', '/creditcheck'],
     ],
   },
   {
-    title: "Company",
+    title: 'Company',
     links: [
-      ["About Us", "/resources"],
-      ["Our Technology", "/resources"],
-      ["Partnerships", "/resources"],
-      ["Careers", "/resources"],
-      ["Contact Us", "/resources"],
+      ['About Us', '/resources'],
+      ['Our Technology', '/resources'],
+      ['Partnerships', '/resources'],
+      ['Careers', '/resources'],
+      ['Contact Us', '/resources'],
     ],
   },
   {
-    title: "Legal & support",
+    title: 'Legal & support',
     links: [
-      ["Privacy Policy", "/privacy"],
-      ["Terms & Conditions", "/terms"],
-      ["Risk Disclosure", "/risk"],
-      ["Complaints Management", "/complaints"],
-      ["Help Centre", "/help"],
+      ['Privacy Policy', '/privacy'],
+      ['Terms & Conditions', '/terms'],
+      ['Risk Disclosure', '/risk'],
+      ['Complaints Management', '/complaints'],
+      ['Help Centre', '/help'],
     ],
   },
 ] as const;

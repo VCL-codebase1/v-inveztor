@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import React from "react";
-import { GradientDropdown, type DropdownOption } from "./GradientDropdown";
+import React from 'react';
+import { GradientDropdown, type DropdownOption } from './GradientDropdown';
 
 interface PrincipalTermsSectionProps {
   selectedPrincipalId: string;
@@ -39,8 +39,8 @@ export function PrincipalTermsSection({
           value={selectedPrincipalId}
           placeholder={
             principalsCount > 0
-              ? "Select approved principal..."
-              : "No approved principals added yet"
+              ? 'Select approved principal...'
+              : 'No approved principals added yet'
           }
           options={principalOptions}
           onChange={onPrincipalIdChange}
@@ -65,7 +65,7 @@ export function PrincipalTermsSection({
           border border-[#D5DEEC] dark:border-[#1B3A63]/50
           text-[#0D2242] dark:text-[#4DB69D] text-xs font-medium"
       >
-        Fixed discount rate for this term:{" "}
+        Fixed discount rate for this term:{' '}
         <strong className="font-bold">{discountRatePercent}%</strong>
       </div>
     </div>

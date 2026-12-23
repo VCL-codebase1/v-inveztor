@@ -1,7 +1,7 @@
-import Image from "next/image";
-import { Button } from "@/components/ui/Button";
-import { Container } from "@/components/ui/Container";
-import { CreditGauge } from "@/components/ui/CreditGauge";
+import Image from 'next/image';
+import { Button } from '@/components/ui/Button';
+import { Container } from '@/components/ui/Container';
+import { CreditGauge } from '@/components/ui/CreditGauge';
 
 export function VeriChek() {
   return (
@@ -20,8 +20,16 @@ export function VeriChek() {
       <Container className="relative z-2 grid grid-cols-2 items-center gap-[clamp(1.75rem,4vw,3.5rem)] py-[clamp(3.5rem,7vw,5.5rem)] max-nav:grid-cols-1">
         <div className="max-w-[31rem] max-md:max-w-none">
           <div className="mb-3.5 flex items-center gap-2.5">
-            <Image src="/images/zurix-ai.png" alt="" width={67} height={59} className="h-[2.4rem] w-auto" />
-            <p className="text-[1.5rem] leading-none font-bold tracking-[-0.02em] text-white">Zurix AI</p>
+            <Image
+              src="/images/zurix-ai.png"
+              alt=""
+              width={67}
+              height={59}
+              className="h-[2.4rem] w-auto"
+            />
+            <p className="text-[1.5rem] leading-none font-bold tracking-[-0.02em] text-white">
+              Zurix AI
+            </p>
           </div>
           <p className="type-eyebrow">Financial intelligence</p>
           <h2 id="insight-title" className="type-display mt-2.5 text-[#5bc8af]">
@@ -32,9 +40,9 @@ export function VeriChek() {
             insight.
           </h2>
           <p className="mt-4 text-md leading-normal text-white/90">
-            Zurix AI is an integrated automated credit assessment and financial
-            intelligence engine that enables SMEs, corporates and financiers to
-            evaluate financial health, creditworthiness and borrowing capacity.
+            Zurix AI is an integrated automated credit assessment and financial intelligence engine
+            that enables SMEs, corporates and financiers to evaluate financial health,
+            creditworthiness and borrowing capacity.
           </p>
           <div className="my-6 mb-6 flex flex-wrap gap-6 max-sm:gap-4">
             <div>

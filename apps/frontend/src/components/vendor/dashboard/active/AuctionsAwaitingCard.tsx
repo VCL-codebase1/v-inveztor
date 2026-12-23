@@ -1,11 +1,11 @@
-"use client";
+'use client';
 
-import React, { useEffect, useState } from "react";
-import Link from "next/link";
-import { PORTAL_CARD, PORTAL_CARD_TITLE } from "@/components/portal/ui/card";
-import { cn } from "@/lib/cn";
-import type { InvoiceItem } from "@/lib/vendor-portal/types";
-import { formatNaira } from "./types";
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { PORTAL_CARD, PORTAL_CARD_TITLE } from '@/components/portal/ui/card';
+import { cn } from '@/lib/cn';
+import type { InvoiceItem } from '@/lib/vendor-portal/types';
+import { formatNaira } from './types';
 
 interface AuctionsAwaitingCardProps {
   invoices: InvoiceItem[];
@@ -13,7 +13,7 @@ interface AuctionsAwaitingCardProps {
 }
 
 function pad(n: number) {
-  return String(n).padStart(2, "0");
+  return String(n).padStart(2, '0');
 }
 
 function formatClock(totalSeconds: number) {
@@ -33,19 +33,19 @@ function AuctionStatus({ bids, closesInSeconds }: { bids: number; closesInSecond
     return () => window.clearInterval(id);
   }, [closesInSeconds]);
 
-  const bidLabel = `${bids} bid${bids === 1 ? "" : "s"}`;
+  const bidLabel = `${bids} bid${bids === 1 ? '' : 's'}`;
   return (
     <>
-      {bidLabel} · {left > 0 ? `Closes in ${formatClock(left)}` : "Bidding closed"}
+      {bidLabel} · {left > 0 ? `Closes in ${formatClock(left)}` : 'Bidding closed'}
     </>
   );
 }
 
 export function AuctionsAwaitingCard({ invoices, className }: AuctionsAwaitingCardProps) {
-  const auctions = invoices.filter((inv) => inv.status === "live_auction");
+  const auctions = invoices.filter((inv) => inv.status === 'live_auction');
 
   return (
-    <div className={cn(PORTAL_CARD, "w-full overflow-hidden", className)}>
+    <div className={cn(PORTAL_CARD, 'w-full overflow-hidden', className)}>
       <div className="flex h-[46.7px] items-center px-[17.6px]">
         <h3 className={PORTAL_CARD_TITLE}>Auctions awaiting your decision</h3>
       </div>
@@ -56,7 +56,7 @@ export function AuctionsAwaitingCard({ invoices, className }: AuctionsAwaitingCa
         </p>
       ) : (
         auctions.map((auction) => {
-          const amount = parseFloat(auction.amountInNaira || "0") || 0;
+          const amount = parseFloat(auction.amountInNaira || '0') || 0;
           return (
             <div
               key={auction.id}
