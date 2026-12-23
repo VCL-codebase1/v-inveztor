@@ -28,7 +28,9 @@ runs:
       run: |
         response="$(mktemp)"
         trap 'rm -f "$response"' EXIT
-        curl --fail --silent --show-error --retry 5 --max-time 10 "$STAGING_URL/" >/dev/null
+        bash infrastructure/scripts/verify-frontend-ui.sh "$STAGING_URL"
+        code="$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$STAGING_URL/api/v1/health/ready")"
+        [[ "$code" == 404 ]]
         code="$(curl --silent --show-error --max-time 10 -o "$response" -w '%{http_code}' "$STAGING_URL/api/v1/users/me")"
         [[ "$code" == 401 ]]
         jq -e '.success == false and .error.code == "UNAUTHORIZED"' "$response" >/dev/null

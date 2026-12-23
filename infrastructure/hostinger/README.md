@@ -56,4 +56,18 @@ install -m 0755 infrastructure/hostinger/scripts/staging-ssh.sh /usr/local/sbin/
 
 The VPS exports the requested commit, builds SHA-tagged web, API, and migration images, applies migrations and starts the containers. The root-owned Compose file on the VPS defines the services and host ports. Changes to that file or the Caddy configuration go through an explicit host update. This workflow checks infrastructure health and the protected profile endpoint. Run the Sprint 1 browser and email acceptance tests separately until staging has test accounts and a mail delivery worker.
 
+### Switch an existing staging host to the frontend workspace
+
+The staging web service uses `apps/frontend/Dockerfile` while keeping the existing service name, loopback port and Caddy route. Promote a reviewed staging revision that contains the frontend Dockerfile and the Compose update.
+
+A VPS administrator must install that revision’s `infrastructure/hostinger/compose.yaml` into `/etc/inveztor/staging-stack/compose.yaml` before the new staging deployment job runs, or rerun the deployment job after installing it. From a checkout of the reviewed candidate, validate and install it as root.
+
+```bash
+STAGING_SOURCE="$PWD" docker compose --env-file /etc/inveztor/staging.env \
+  -f infrastructure/hostinger/compose.yaml config --quiet
+install -m 0644 infrastructure/hostinger/compose.yaml /etc/inveztor/staging-stack/compose.yaml
+```
+
+The deployment builds the new image before replacing the web container. Existing Caddy routing, database volume, and staging runtime flags continue to apply. The HTTPS smoke check verifies the new landing page, sign-in page and a static asset alongside the protected API.
+
 A failed image build leaves the running containers in place. If startup fails after a migration, review the workflow and VPS logs and check database compatibility before promoting a reviewed revert from `dev` into `staging`. Use forward-compatible migrations so the prior application image can be restored with the current database schema.
