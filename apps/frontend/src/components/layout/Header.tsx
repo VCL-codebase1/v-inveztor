@@ -73,7 +73,7 @@ export function Header() {
             </button>
           </div>
         </Container>
-        <div className={cn('border-t border-white/8 bg-navy max-nav:block', !open && 'hidden')}>
+        <div className={cn('hidden border-t border-white/8 bg-navy', open && 'max-nav:block')}>
           <Container>
             <nav
               id="mobile-nav"
