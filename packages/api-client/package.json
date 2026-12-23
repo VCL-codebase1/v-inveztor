@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./sign-in": "./src/sign-in.ts"
+    "./sign-in": "./src/sign-in.ts",
+    "./registration": "./src/registration.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"
