@@ -15,7 +15,8 @@ export function AccountShell({
     | 'organization-details'
     | 'verification'
     | 'submit-verification'
-    | 'verification-details';
+    | 'verification-details'
+    | 'verification-upload-intent';
   title: string;
   children: ReactNode;
 }) {
@@ -58,7 +59,9 @@ export function AccountShell({
             aria-current={
               currentPage === 'verification'
                 ? 'page'
-                : currentPage === 'submit-verification' || currentPage === 'verification-details'
+                : currentPage === 'submit-verification' ||
+                    currentPage === 'verification-details' ||
+                    currentPage === 'verification-upload-intent'
                   ? 'location'
                   : undefined
             }
