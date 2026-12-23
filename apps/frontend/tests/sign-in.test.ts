@@ -16,7 +16,6 @@ vi.mock('next/navigation', () => ({
 }));
 
 import { signIn } from '../src/components/auth/sign-in-action';
-import { accountDestination } from '../src/lib/sign-in-destination';
 
 function credentials(email = ' person@example.test ') {
   const form = new FormData();
@@ -27,7 +26,6 @@ function credentials(email = ' person@example.test ') {
 
 beforeEach(() => {
   vi.stubEnv('API_BASE_URL', 'http://127.0.0.1:3001/api/v1');
-  vi.stubEnv('ACCOUNT_WEB_ORIGIN', 'http://127.0.0.1:3000');
   setCookie.mockReset();
 });
 
@@ -54,7 +52,7 @@ test('signs in via the contract and hands host-only cookies to the existing prof
   });
   vi.stubGlobal('fetch', fetch);
 
-  await expect(signIn({}, credentials())).rejects.toThrow('http://127.0.0.1:3000/profile');
+  await expect(signIn({}, credentials())).rejects.toThrow('/profile');
   const options = { path: '/', httpOnly: true, sameSite: 'lax', secure: true };
   expect(setCookie).toHaveBeenNthCalledWith(1, '__Host-inveztor-access', 'fixture-access', {
     ...options,
@@ -96,16 +94,4 @@ test('handles rate limiting and transport errors without changing the session', 
     error: 'The service is unavailable. Try again.',
   });
   expect(setCookie).not.toHaveBeenCalled();
-});
-
-test('leaves the profile same-origin for production or a mismatched local hostname', () => {
-  expect(accountDestination('/profile', 'public.example.test', 'https://other.example.test')).toBe(
-    '/profile',
-  );
-  expect(accountDestination('/profile', 'localhost:3002', 'http://127.0.0.1:3000')).toBe(
-    '/profile',
-  );
-  expect(accountDestination('/forgot-password', '127.0.0.1:3002', 'http://127.0.0.1:3000')).toBe(
-    'http://127.0.0.1:3000/forgot-password',
-  );
 });

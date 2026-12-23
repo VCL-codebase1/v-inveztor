@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@v-inveztor/account": "workspace:*",
     "@v-inveztor/api-client": "workspace:*",
     "@v-inveztor/contracts": "workspace:*",
     "clsx": "2.1.1",

@@ -2,7 +2,7 @@ import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
-  transpilePackages: ['@v-inveztor/api-client'],
+  transpilePackages: ['@v-inveztor/api-client', '@v-inveztor/account'],
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,

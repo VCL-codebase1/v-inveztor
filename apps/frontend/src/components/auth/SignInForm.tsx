@@ -49,7 +49,7 @@ export function SignInForm() {
             required
           />
         </Field>
-        <a href="/login/recovery" className="justify-self-end text-sm text-brand underline">
+        <a href="/forgot-password" className="justify-self-end text-sm text-brand underline">
           {AUTH_COPY.forgotPassword}
         </a>
         {state.error && (

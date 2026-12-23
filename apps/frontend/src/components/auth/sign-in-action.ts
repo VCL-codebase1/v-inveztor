@@ -11,11 +11,10 @@ export async function signIn(
   const result = await authenticateAccount(form, identityClient);
   if (result.error) return { error: result.error };
 
-  let destination: string;
   try {
-    destination = await storeAccountSession(result.session);
+    await storeAccountSession(result.session);
   } catch {
     return { error: signInUnavailable };
   }
-  redirect(destination);
+  redirect('/profile');
 }
