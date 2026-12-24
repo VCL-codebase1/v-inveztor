@@ -33,8 +33,8 @@ export const pathCards = [
   {
     title: "I'm building a business",
     body: 'Build your business profile and explore pathways to funding and investment readiness.',
-    cta: 'Explore VFUNDS',
-    href: '/venture-funds',
+    cta: 'Check your credit profile',
+    href: '/creditcheck',
     icon: 'business',
   },
 ] as const;
