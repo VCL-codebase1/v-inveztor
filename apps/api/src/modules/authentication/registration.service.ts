@@ -35,7 +35,7 @@ export class RegistrationService {
       const created = await this.database.createRegisteredAccount({
         user,
         passwordHash,
-        session: session.record,
+        session: { ...session.record, last_seen_at: now, user_agent: null, ip_address: null },
         requestId,
       });
       if (!created) throw new ConflictException();

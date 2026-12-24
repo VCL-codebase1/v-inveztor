@@ -1,14 +1,280 @@
 {
-  "getCurrentUser": [200, 400, 401, 403, 429, 500],
-  "getHealth": [200, 400],
-  "getReadiness": [200, 400, 503],
-  "login": [200, 400, 401, 403, 429, 500],
-  "logout": [204, 400, 401, 403, 429, 500],
-  "refreshSession": [200, 400, 401, 403, 429, 500],
-  "registerAccount": [201, 400, 403, 409, 429, 500],
-  "requestPasswordReset": [202, 400, 403, 429, 500],
-  "resendVerification": [202, 400, 403, 429, 500],
-  "resetPassword": [200, 400, 401, 403, 429, 500],
-  "updateCurrentUser": [200, 400, 401, 403, 422, 429, 500],
-  "verifyEmail": [200, 400, 401, 403, 429, 500]
+  "attachPurchaseOrderDocument": [201, 400, 401, 403, 404, 409, 422, 429, 500],
+  "attachInvoiceDocument": [
+    201,
+    400,
+    401,
+    403,
+    404,
+    409,
+    422
+  ],
+  "createCreditAssessment": [
+    202,
+    400,
+    401,
+    403,
+    409
+  ],
+  "createDocumentUploadIntent": [
+    201,
+    400,
+    401,
+    403,
+    409
+  ],
+  "createFinancingApplication": [201, 400, 401, 403, 404, 409, 422, 429, 500],
+  "createInvoice": [
+    201,
+    400,
+    401,
+    403,
+    404,
+    409,
+    422
+  ],
+  "createInvoiceBid": [201, 400, 401, 403, 404, 409, 422, 429, 500],
+  "createOrganization": [
+    201,
+    400,
+    401,
+    403,
+    409
+  ],
+  "createPurchaseOrder": [201, 400, 401, 403, 404, 409, 422, 429, 500],
+  "getBid": [200, 400, 401, 403, 404, 429],
+  "getCreditAssessment": [
+    200,
+    401,
+    403,
+    404
+  ],
+  "getCurrentUser": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "getFinancingApplication": [200, 400, 401, 403, 404, 429, 500],
+  "getInvestmentOpportunity": [200, 400, 401, 403, 404, 429, 500],
+  "createInvestmentCommitment": [201, 400, 401, 403, 404, 409, 422, 429, 500],
+  "listInvestmentCommitments": [200, 400, 401, 403, 429, 500],
+  "getInvestmentCommitment": [200, 400, 401, 403, 404, 429, 500],
+  "listTransactions": [200, 400, 401, 403, 429, 500],
+  "getHealth": [
+    200,
+    400
+  ],
+  "getInvoice": [
+    200,
+    400,
+    401,
+    403,
+    404
+  ],
+  "getOrganization": [
+    200,
+    401,
+    403,
+    404
+  ],
+  "getPurchaseOrder": [200, 400, 401, 403, 404, 429, 500],
+  "getReadiness": [
+    200,
+    400,
+    503
+  ],
+  "getVerificationSubmission": [
+    200,
+    401,
+    403,
+    404
+  ],
+  "inviteOrganizationMember": [
+    201,
+    400,
+    401,
+    403,
+    404,
+    409
+  ],
+  "listCreditAssessments": [
+    200,
+    401,
+    403
+  ],
+  "listFinancingApplications": [200, 400, 401, 403, 429, 500],
+  "listFinancingProducts": [200, 400, 401, 403, 429, 500],
+  "listInvestmentOpportunities": [200, 400, 401, 403, 429, 500],
+  "listInvoiceBids": [200, 400, 401, 403, 404],
+  "listInvoiceDocuments": [
+    200,
+    400,
+    401,
+    403,
+    404
+  ],
+  "listInvoices": [
+    200,
+    400,
+    401,
+    403
+  ],
+  "listMySessions": [
+    200,
+    400,
+    401,
+    403
+  ],
+  "listOrganizationMembers": [
+    200,
+    401,
+    403,
+    404
+  ],
+  "listOrganizations": [
+    200,
+    401,
+    403
+  ],
+  "listPurchaseOrders": [200, 400, 401, 403, 429, 500],
+  "listVerificationSubmissions": [
+    200,
+    401,
+    403
+  ],
+  "login": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "logout": [
+    204,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "refreshSession": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "registerAccount": [
+    201,
+    400,
+    403,
+    409,
+    429,
+    500
+  ],
+  "removeOrganizationMember": [
+    204,
+    401,
+    403,
+    404,
+    409
+  ],
+  "requestPasswordReset": [
+    202,
+    400,
+    403,
+    429,
+    500
+  ],
+  "resendVerification": [
+    202,
+    400,
+    403,
+    429,
+    500
+  ],
+  "resetPassword": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "revokeMySession": [
+    204,
+    400,
+    401,
+    403,
+    404,
+    409
+  ],
+  "submitFinancingApplication": [202, 400, 401, 403, 404, 409, 422, 429, 500],
+  "submitInvoice": [
+    202,
+    400,
+    401,
+    403,
+    404,
+    409
+  ],
+  "submitPurchaseOrder": [202, 400, 401, 403, 404, 409, 422, 429, 500],
+  "submitVerification": [
+    202,
+    400,
+    401,
+    403,
+    409,
+    422
+  ],
+  "updateCurrentUser": [
+    200,
+    400,
+    401,
+    403,
+    422,
+    429,
+    500
+  ],
+  "updateInvoice": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    409,
+    422
+  ],
+  "updateOrganization": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    409
+  ],
+  "updateOrganizationMember": [
+    200,
+    400,
+    401,
+    403,
+    404,
+    409
+  ],
+  "updatePurchaseOrder": [200, 400, 401, 403, 404, 409, 422, 429, 500],
+  "verifyEmail": [
+    200,
+    400,
+    401,
+    403,
+    429,
+    500
+  ],
+  "withdrawBid": [200, 400, 401, 403, 404, 409, 429, 500],
+  "withdrawFinancingApplication": [200, 400, 401, 403, 404, 409, 429, 500]
 }

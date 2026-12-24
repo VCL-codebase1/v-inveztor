@@ -1,0 +1,39 @@
+.account-workspace {
+  .account-shell {
+    min-height: 100dvh;
+    background-color: var(--color-navy);
+  }
+
+  .account-sidebar {
+    background-color: var(--color-navy-panel);
+  }
+
+  .account-header h1 {
+    font-weight: 650;
+  }
+
+  :where(.account-main) h2 {
+    font-size: 1.25rem;
+    font-weight: 650;
+  }
+
+  .account-main a {
+    text-decoration: underline;
+  }
+
+  :where(.account-main) p,
+  :where(.account-main) dl,
+  :where(.account-main) section + section {
+    margin-block: 1rem;
+  }
+
+  :where(.account-main) button,
+  :where(.account-main) fieldset {
+    padding: 0.75rem;
+  }
+
+  :where(.account-main) fieldset {
+    border: 1px solid #8294b4;
+    border-radius: 0.5rem;
+  }
+}

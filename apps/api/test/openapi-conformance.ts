@@ -108,7 +108,10 @@ export function expectRegisteredContractRoutes(app: INestApplication) {
 export function expectRuntimeCoverage() {
   expect(Array.from(verified.keys()).sort()).toEqual(Object.keys(coverage).sort());
   for (const [operationId, statuses] of Object.entries(coverage)) {
-    expect(Array.from(verified.get(operationId) ?? []).sort()).toEqual([...statuses].sort());
+    expect({ operationId, actual: Array.from(verified.get(operationId) ?? []).sort() }).toEqual({
+      operationId,
+      actual: [...statuses].sort(),
+    });
     expect(statuses.some((status) => status >= 200 && status < 300)).toBe(true);
   }
 }
