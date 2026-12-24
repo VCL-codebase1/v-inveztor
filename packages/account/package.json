@@ -47,6 +47,7 @@
     "./routes/verification/new/page": "./src/routes/verification/new/page.tsx",
     "./routes/verification/page": "./src/routes/verification/page.tsx",
     "./routes/verification/upload-intents/page": "./src/routes/verification/upload-intents/page.tsx",
+    "./features/invoices/queries": "./src/features/invoices/queries.ts",
     "./routes/invoices/page": "./src/routes/invoices/page.tsx",
     "./routes/invoices/[invoiceId]/page": "./src/routes/invoices/[invoiceId]/page.tsx",
     "./styles.css": "./src/styles.css"
