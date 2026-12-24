@@ -64,28 +64,39 @@
   }
 
   .identity-layout button,
-  .account-shell button {
+  .account-shell button,
+  .identity-form button,
+  .sign-out-form button {
+    min-height: 2.75rem;
+    padding: 0.6rem 1rem;
     border: 1px solid #74d1b6;
     border-radius: 0.55rem;
     background: #74d1b6;
     color: #102322;
     font-weight: 700;
+    cursor: pointer;
   }
 
   .identity-layout button:disabled,
-  .account-shell button:disabled {
+  .account-shell button:disabled,
+  .identity-form button:disabled,
+  .sign-out-form button:disabled {
     opacity: 0.6;
     cursor: default;
   }
 
   .identity-layout .identity-secondary,
-  .account-shell .identity-secondary {
+  .account-shell .identity-secondary,
+  .identity-form .identity-secondary,
+  .sign-out-form .identity-secondary {
     background: transparent;
     color: #d6faed;
   }
 
   .identity-layout :focus-visible,
-  .account-shell :focus-visible {
+  .account-shell :focus-visible,
+  .identity-form :focus-visible,
+  .sign-out-form :focus-visible {
     outline-color: #8fe7d1;
   }
 
