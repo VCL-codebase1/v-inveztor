@@ -1,1 +1,20 @@
-[]
+[
+  {
+    "target": "dev",
+    "baseBundleSha256": "c4d1ba473b85e9d22a45acfe5fe4fe2ea0201fded760ff0d7b90a1f7be9946e9",
+    "candidateBundleSha256": "80f7e5ef1685ea26d4ad1780f62d628bab9026712fe6419fd349e36f1bed85dc",
+    "plan": "docs/decisions/007-s4-bid-organization-selection.md"
+  },
+  {
+    "target": "dev",
+    "baseBundleSha256": "80f7e5ef1685ea26d4ad1780f62d628bab9026712fe6419fd349e36f1bed85dc",
+    "candidateBundleSha256": "0c5fc63c24f2dc9ce64a792d6b9bcbec42451bca1437e549a1df13d333c9bdd8",
+    "plan": "docs/decisions/026-s6-create-investment-commitment-rules.md"
+  },
+  {
+    "target": "staging",
+    "baseBundleSha256": "c4d1ba473b85e9d22a45acfe5fe4fe2ea0201fded760ff0d7b90a1f7be9946e9",
+    "candidateBundleSha256": "0c5fc63c24f2dc9ce64a792d6b9bcbec42451bca1437e549a1df13d333c9bdd8",
+    "plan": "docs/decisions/030-staging-closed-testing-compatibility.md"
+  }
+]

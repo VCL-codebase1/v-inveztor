@@ -5,7 +5,7 @@ const nextConfig: NextConfig = {
   output: 'standalone',
   outputFileTracingRoot: path.resolve(__dirname, '../..'),
   turbopack: { root: path.resolve(__dirname, '../..') },
-  transpilePackages: ['@v-inveztor/api-client'],
+  transpilePackages: ['@v-inveztor/api-client', '@v-inveztor/account'],
   poweredByHeader: false,
   agentRules: false,
   experimental: { agentUpgrade: false },

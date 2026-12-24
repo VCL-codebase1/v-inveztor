@@ -1,0 +1,8 @@
+/out/
+/build
+.vercel
+.tmp-*.png
+
+# Local reference material for the FE port (never committed)
+/V1-TFP
+/inveztor-openapi-contract-pack-v1

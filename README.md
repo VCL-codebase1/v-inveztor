@@ -1,6 +1,6 @@
 # V-Inveztor
 
-V-Inveztor is VethanCon Technologies' financing marketplace. This workspace provides the web shell, API bootstrap, PostgreSQL lifecycle, and the approved V1 API contract. The API serves liveness and readiness, and supports Sprint 1 account registration, login, session refresh, logout, password reset intake and confirmation, and email verification in local development. The contract keeps all 72 operations available for implementation planning and client generation.
+V-Inveztor is VethanCon Technologies' financing marketplace. This workspace provides the web shell, API bootstrap, PostgreSQL lifecycle, and the approved V1 API contract. The API currently serves the two foundation operations, `GET /api/v1/health` and `GET /api/v1/health/ready`. The contract keeps all 72 operations available for implementation planning and client generation.
 
 ## Prerequisites
 
@@ -10,9 +10,15 @@ V-Inveztor is VethanCon Technologies' financing marketplace. This workspace prov
 
 ## Start locally
 
-For frontend work without NestJS or PostgreSQL, follow the [contract mock quickstart](docs/api/README.md#develop-against-the-contract).
+`v-inveztor` is a pnpm + Turborepo monorepo with three apps:
 
-Clone the team Git repository, enter its checkout, and run:
+- **`apps/frontend`** (`@v-inveztor/frontend`) — Public marketing site, onboarding, and account portal on `http://127.0.0.1:3002`
+- **`apps/web`** (`@v-inveztor/web`) — Web shell on `http://localhost:3000`
+- **`apps/api`** (`@v-inveztor/api`) — NestJS API on `http://127.0.0.1:3001`
+
+### 1. First-time setup
+
+Clone the repository, enter its root directory, and run:
 
 ```sh
 npm install --global pnpm@10.34.9
@@ -21,13 +27,47 @@ cp -n .env.example .env
 cp -n apps/api/.env.example apps/api/.env
 cp -n apps/api/.env.test.example apps/api/.env.test
 cp -n apps/web/.env.example apps/web/.env.local
-pnpm docker:up
-pnpm db:migrate
-pnpm db:seed
-pnpm dev
+cp -n apps/frontend/.env.example apps/frontend/.env.local
 ```
 
-Open [the web app](http://localhost:3000/). The shell displays the result of a server-side call to the API. Start the apps separately with `pnpm dev:web` and `pnpm dev:api`.
+### 2. Starting the apps
+
+You can run the full monorepo or start only the app(s) you need from the repository root:
+
+- **Frontend only (UI / landing page work without API or Postgres):**
+
+  ```sh
+  pnpm dev:frontend
+  ```
+
+  Open [http://127.0.0.1:3002](http://127.0.0.1:3002).
+  _(For frontend work against a mocked API contract without NestJS or PostgreSQL, see the [contract mock quickstart](docs/api/README.md#develop-against-the-contract).)_
+
+- **Frontend + API together (recommended for full-stack FE work):**
+
+  ```sh
+  pnpm docker:up
+  pnpm db:migrate
+  pnpm db:seed
+  pnpm dev:api
+  ```
+
+  And in a second terminal:
+
+  ```sh
+  pnpm dev:frontend
+  ```
+
+  Ensure `API_BASE_URL=http://127.0.0.1:3001/api/v1` is set in `apps/frontend/.env.local`.
+
+- **Entire monorepo (`web`, `frontend`, and `api` at once):**
+  ```sh
+  pnpm docker:up
+  pnpm db:migrate
+  pnpm db:seed
+  pnpm dev
+  ```
+  Open [the public frontend](http://127.0.0.1:3002/) or [the web shell](http://localhost:3000/). You can also start `apps/web` alone with `pnpm dev:web`.
 
 ```sh
 curl -fsS http://127.0.0.1:3001/api/v1/health
@@ -62,6 +102,7 @@ Use `pnpm format` to apply formatting and `pnpm openapi:generate` to rebuild the
 
 ## Project guides
 
+- [Agent instructions (mandatory)](AGENTS.md) and [AI-agent governance](docs/engineering/ai-agent-governance.md)
 - [Documentation index](docs/README.md) and [architecture](docs/architecture/README.md)
 - [Development and environment](docs/development/README.md) and [testing](docs/development/testing.md)
 - [Database and migrations](docs/database/README.md)

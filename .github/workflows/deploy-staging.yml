@@ -1,85 +1,53 @@
 name: Promote to staging
-run-name: Promote ${{ inputs.commit }} to staging
-
 on:
   workflow_dispatch:
-    inputs:
-      commit:
-        description: Full commit SHA from dev with passing push CI
-        required: true
-        type: string
 
 permissions:
   contents: read
   actions: read
-
-concurrency:
-  group: inveztor-staging-deployment
-  cancel-in-progress: false
 
 jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
-      - name: Check promotion authority
+      - name: Check branch and retry authority
         env:
           REF: ${{ github.ref }}
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
-          if [[ "$REF" != refs/heads/dev || "$ACTOR" != micha-tech || "$TRIGGERING_ACTOR" != micha-tech ]]; then
-            echo 'Staging promotion must be dispatched from dev by micha-tech.' >&2
+          if [[ "$REF" != refs/heads/staging ]]; then
+            echo 'Use the protected staging branch to deploy to staging.' >&2
+            exit 1
+          fi
+          if [[ "$ACTOR" != micha-tech || "$TRIGGERING_ACTOR" != micha-tech ]]; then
+            echo 'Only micha-tech may dispatch or rerun a manual staging deployment.' >&2
             exit 1
           fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          fetch-depth: 0
           persist-credentials: false
-      - name: Verify candidate and required dev checks
+      - name: Verify required staging checks before a manual retry
         env:
-          CANDIDATE: ${{ inputs.commit }}
           GH_TOKEN: ${{ github.token }}
-        run: bash infrastructure/hostinger/scripts/verify-staging-candidate.sh "$CANDIDATE"
+        run: bash infrastructure/hostinger/scripts/verify-staging-candidate.sh "$GITHUB_SHA"
 
   deploy:
     needs: verify
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    concurrency:
+      group: inveztor-staging-deployment
+      cancel-in-progress: false
     environment:
       name: staging
       url: https://inveztor-staging.vcglengineering.tech
     steps:
-      - name: Deploy approved revision
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deploy-staging
         env:
-          CANDIDATE: ${{ inputs.commit }}
           DEPLOY_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
           HOST_KEY: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}
-        run: |
-          [[ "$CANDIDATE" =~ ^[0-9a-f]{40}$ ]]
-          if [[ -z "$DEPLOY_KEY" || -z "$HOST_KEY" ]]; then
-            echo 'Configure the SSH key and verified host key in the staging environment.' >&2
-            exit 1
-          fi
-          umask 077
-          ssh_dir="$(mktemp -d)"
-          trap 'rm -rf "$ssh_dir"' EXIT
-          printf '%s\n' "$DEPLOY_KEY" >"$ssh_dir/key"
-          printf '%s\n' "$HOST_KEY" >"$ssh_dir/known_hosts"
-          ssh -i "$ssh_dir/key" -o IdentitiesOnly=yes -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$ssh_dir/known_hosts" \
-            -o ConnectTimeout=15 -o ServerAliveInterval=20 -o ClearAllForwardings=yes \
-            inveztor-deploy@76.13.62.161 "deploy $CANDIDATE"
-
-      - name: Verify staging over HTTPS
-        env:
-          CANDIDATE: ${{ inputs.commit }}
-          STAGING_URL: https://inveztor-staging.vcglengineering.tech
-        run: |
-          response="$(mktemp)"
-          trap 'rm -f "$response"' EXIT
-          curl --fail --silent --show-error --retry 5 --max-time 10 "$STAGING_URL/" >/dev/null
-          code="$(curl --silent --show-error --max-time 10 -o "$response" -w '%{http_code}' "$STAGING_URL/api/v1/users/me")"
-          [[ "$code" == 401 ]]
-          jq -e '.success == false and .error.code == "UNAUTHORIZED"' "$response" >/dev/null
-          printf 'Deployed and verified commit `%s`.\n' "$CANDIDATE" >>"$GITHUB_STEP_SUMMARY"

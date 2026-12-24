@@ -7,6 +7,21 @@ import { join } from 'node:path';
 const bundlePath = 'contracts/generated/openapi.json';
 const bootstrapPath = 'contracts/governance/bootstrap-release.json';
 const approvalPath = 'contracts/governance/compatibility-approvals.json';
+const stagingPolicyBase = 'c68b28e49ce34edccb725ee732f54c2475da828a';
+const stagingPolicyBranch = 'release/staging-policy-baseline';
+const stagingPolicyPlan = 'docs/decisions/030-staging-closed-testing-compatibility.md';
+// Approved one-time security baseline bump: patch CVE-2026-150246 in the staging
+// runtime images using the exact fix already reviewed and merged on dev.
+const stagingSecurityPatch = 'infrastructure/docker/prepare-node-runtime.sh';
+const stagingSecurityRevision = '8a4f55e3c249eeeb380fb8b356b8a6a2819b775a';
+const stagingPolicyPaths = new Set([
+  approvalPath,
+  stagingPolicyPlan,
+  stagingSecurityPatch,
+  '.github/workflows/ci.yml',
+  'scripts/contract-gate.mjs',
+  'infrastructure/hostinger/scripts/verify-staging-candidate.sh',
+]);
 const initialPolicyRevision = 'a6ba88cdb40ceefa17553ffcdcb200a8686718d2';
 const pristineRevisions = new Set([
   initialPolicyRevision,
@@ -18,6 +33,46 @@ const readGitFile = (sha, path) => {
   assert.match(sha, /^[a-f0-9]{40}$/);
   return execFileSync('git', ['show', `${sha}:${path}`], { maxBuffer: 16 * 1024 * 1024 });
 };
+
+function verifyStagingPolicyChange(base, candidate) {
+  assert.equal(base, stagingPolicyBase, 'Unexpected base for the staging policy change');
+  const paths = execFileSync('git', ['diff', '--no-renames', '--name-only', '-z', base, 'HEAD'], {
+    encoding: 'utf8',
+  })
+    .split('\0')
+    .filter(Boolean);
+  assert.ok(
+    paths.includes(approvalPath) &&
+      paths.includes(stagingPolicyPlan) &&
+      paths.includes(stagingSecurityPatch) &&
+      paths.every((path) => stagingPolicyPaths.has(path)),
+    'Staging policy changes may only install the approved record, plan, runtime security patch, and workflow wiring',
+  );
+  assert.deepEqual(
+    readFileSync(stagingSecurityPatch),
+    readGitFile(stagingSecurityRevision, stagingSecurityPatch),
+    'Staging policy runtime security patch must match the approved dev fix byte-for-byte',
+  );
+  const baselineBundle = readGitFile(base, bundlePath);
+  assert.deepEqual(
+    readFileSync(candidate),
+    baselineBundle,
+    'Staging policy bundle must be unchanged',
+  );
+  assert.deepEqual(
+    readJson(approvalPath),
+    [
+      ...JSON.parse(readGitFile(base, approvalPath)),
+      {
+        target: 'staging',
+        baseBundleSha256: digest(baselineBundle),
+        candidateBundleSha256: '0c5fc63c24f2dc9ce64a792d6b9bcbec42451bca1437e549a1df13d333c9bdd8',
+        plan: stagingPolicyPlan,
+      },
+    ],
+    'Unexpected staging compatibility record',
+  );
+}
 
 function githubPages(path) {
   return JSON.parse(
@@ -52,6 +107,27 @@ function productionBaseline(repository) {
   return null;
 }
 
+function verifyStagedRelease(repository, sha) {
+  assert.match(repository, /^[\w.-]+\/[\w.-]+$/);
+  assert.match(sha, /^[a-f0-9]{40}$/);
+  const tree = (revision) =>
+    execFileSync('git', ['rev-parse', `${revision}^{tree}`], { encoding: 'utf8' }).trim();
+  assert.equal(tree('HEAD'), tree(sha), 'The proposed release tree differs from staging');
+
+  const endpoint = `repos/${repository}/deployments`;
+  const [deployment] = githubPages(
+    `${endpoint}?environment=staging&ref=staging&sha=${sha}&per_page=100`,
+  );
+  assert.equal(deployment?.sha, sha, 'The exact staging revision must have a deployment record');
+  const [status] = githubPages(`${endpoint}/${deployment.id}/statuses?per_page=100`);
+  assert.equal(status?.environment, 'staging', 'Unexpected staging deployment environment');
+  assert.equal(
+    status?.state,
+    'success',
+    'The exact staging deployment must pass its health checks',
+  );
+}
+
 function compare(base, candidate, output, label, target, approvals, policyRevision, expected) {
   const bytes = readGitFile(base, bundlePath);
   const before = JSON.parse(bytes);
@@ -78,11 +154,13 @@ function compare(base, candidate, output, label, target, approvals, policyRevisi
   const endpointDiff = run('diff', 'markdown').trim();
   const breaking = JSON.parse(run('breaking', 'json'));
   assert.ok(Array.isArray(breaking), 'Unexpected oasdiff breaking result');
+  // Integration approvals must be committed before the change. Their baseline bundle can
+  // stay identical while the approval itself creates a new protected branch commit.
   const approval = approvals.find(
     (entry) =>
       entry.target === target &&
-      entry.baseCommit === base &&
-      entry.candidateBundleSha256 === candidateDigest,
+      entry.candidateBundleSha256 === candidateDigest &&
+      (target === 'main' ? entry.baseCommit === base : entry.baseBundleSha256 === baseDigest),
   );
   if (breaking.length && approval) {
     assert.match(approval.plan, /^docs\/decisions\/[a-z0-9-]+\.md$/);
@@ -139,23 +217,38 @@ let base = localBase;
 let label = 'target branch';
 let expected;
 let policyRevision = localBase;
+let deployStaging = false;
 
 if (process.env.GITHUB_EVENT_PATH) {
   const event = readJson(process.env.GITHUB_EVENT_PATH);
   const pr = event.pull_request;
   target = pr?.base.ref ?? process.env.GITHUB_REF_NAME;
-  assert.ok(['dev', 'main'].includes(target), 'Unexpected contract gate branch');
+  assert.ok(['dev', 'staging', 'main'].includes(target), 'Unexpected contract gate branch');
   policyRevision = pr?.base.sha ?? event.before;
-  if (pr && target === 'main') {
+  if (pr && target !== 'dev') {
+    const source = target === 'staging' ? 'dev' : 'staging';
+    const stagingPolicy = target === 'staging' && pr.head.ref === stagingPolicyBranch;
     assert.ok(
-      pr.head.ref === 'dev' && pr.head.repo.full_name === pr.base.repo.full_name,
-      'Production release PRs must originate from this repository’s dev branch',
+      (pr.head.ref === source || stagingPolicy) &&
+        pr.head.repo.full_name === pr.base.repo.full_name,
+      `PRs into ${target} must originate from this repository’s ${source} branch or approved policy branch`,
     );
+    if (stagingPolicy) verifyStagingPolicyChange(policyRevision, candidate);
+    if (target === 'main') verifyStagedRelease(process.env.GITHUB_REPOSITORY, pr.head.sha);
   }
   if (!policyRevision || /^0+$/.test(policyRevision)) {
     policyRevision = execFileSync('git', ['merge-base', 'HEAD', 'origin/main'], {
       encoding: 'utf8',
     }).trim();
+  }
+  if (!pr && target === 'staging') {
+    const policyOnly =
+      policyRevision === stagingPolicyBase &&
+      execFileSync('git', ['diff', '--name-only', policyRevision, 'HEAD', '--', approvalPath], {
+        encoding: 'utf8',
+      }).trim() === approvalPath;
+    if (policyOnly) verifyStagingPolicyChange(policyRevision, candidate);
+    deployStaging = !policyOnly;
   }
   base = policyRevision;
   if (target === 'main') {
@@ -185,3 +278,7 @@ const approvals = pristineRevisions.has(policyRevision)
   : JSON.parse(readGitFile(policyRevision, approvalPath));
 assert.ok(Array.isArray(approvals), 'Compatibility approvals must be a list');
 compare(base, candidate, output, label, target, approvals, policyRevision, expected);
+
+if (process.env.GITHUB_OUTPUT) {
+  appendFileSync(process.env.GITHUB_OUTPUT, `deploy_staging=${deployStaging}\n`);
+}

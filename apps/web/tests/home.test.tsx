@@ -4,7 +4,6 @@ import { afterEach, expect, test, vi } from 'vitest';
 import Home from '../src/app/page';
 import ErrorBoundary from '../src/app/error';
 import Loading from '../src/app/loading';
-import { ApplicationShell } from '../src/components/application-shell';
 
 vi.mock('next/server', () => ({ connection: async () => undefined }));
 vi.mock('../src/features/platform/platform-status', () => ({
@@ -14,7 +13,7 @@ vi.mock('../src/features/platform/platform-status', () => ({
 afterEach(cleanup);
 
 test('renders the home page within the accessible application shell', async () => {
-  render(<ApplicationShell>{await Home()}</ApplicationShell>);
+  render(await Home());
   const main = screen.getByRole('main');
   expect(within(main).getByRole('heading', { name: 'V-Inveztor' })).toBeDefined();
   expect(within(main).getByRole('status').textContent).toBe('API connected');

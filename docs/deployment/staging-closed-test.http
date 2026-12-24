@@ -1,0 +1,29 @@
+# Supply variables in your local HTTP client configuration.
+# Use synthetic records only after the staging deployment has passed health checks.
+@baseUrl = https://inveztor-staging.vcglengineering.tech/api/v1
+
+### Place a bid for the selected investor organization
+POST {{baseUrl}}/invoices/{{invoiceId}}/bids
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Idempotency-Key: {{bidIdempotencyKey}}
+
+{
+  "organizationId": "{{investorOrganizationId}}",
+  "offeredAmount": "{{offeredAmount}}",
+  "currency": "{{invoiceCurrency}}",
+  "discountRate": "{{discountRate}}"
+}
+
+### Create an investment commitment for the selected investor organization
+POST {{baseUrl}}/investment-opportunities/{{opportunityId}}/commitments
+Authorization: Bearer {{accessToken}}
+Content-Type: application/json
+Idempotency-Key: {{commitmentIdempotencyKey}}
+
+{
+  "investorOrganizationId": "{{investorOrganizationId}}",
+  "amount": "{{commitmentAmount}}",
+  "currency": "{{opportunityCurrency}}",
+  "acknowledgedDisclosureVersion": "{{disclosureVersion}}"
+}

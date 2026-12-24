@@ -2,9 +2,9 @@ name: CI
 
 on:
   pull_request:
-    branches: [dev, main]
+    branches: [dev, staging, main]
   push:
-    branches: [dev, main]
+    branches: [dev, staging, main]
 
 permissions:
   contents: read
@@ -71,6 +71,8 @@ jobs:
   contract:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    outputs:
+      deploy_staging: ${{ steps.compatibility.outputs.deploy_staging }}
     permissions:
       contents: read
       deployments: read
@@ -84,6 +86,7 @@ jobs:
       - run: pnpm openapi:check
       - run: pnpm openapi:mock:check
       - name: Produce API change report and enforce compatibility
+        id: compatibility
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -135,6 +138,19 @@ jobs:
           mkdir -p "$RUNNER_TEMP/performance"
           "$RUNNER_TEMP/inveztor-bin/k6" run \
             --summary-export="$RUNNER_TEMP/performance/k6.json" infrastructure/performance/smoke.js
+      - name: Prepare authenticated business-load fixture
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        env:
+          K6_FIXTURE_PATH: ${{ runner.temp }}/k6-fixture.json
+        run: node infrastructure/performance/prepare-business-fixture.mjs
+      - name: Enforce authenticated business performance thresholds
+        if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
+        env:
+          K6_FIXTURE_PATH: ${{ runner.temp }}/k6-fixture.json
+        run: |
+          "$RUNNER_TEMP/inveztor-bin/k6" run \
+            --summary-export="$RUNNER_TEMP/performance/k6-business.json" \
+            infrastructure/performance/business.js
       - name: Enforce the homepage asset budget
         if: ${{ !cancelled() && steps.containers.outcome == 'success' }}
         shell: bash
@@ -158,3 +174,27 @@ jobs:
       - name: Clean up
         if: always()
         run: docker compose -f docker-compose.yml -f infrastructure/docker/compose.apps.yml down
+
+  deploy-staging:
+    if: >-
+      github.event_name == 'push' && github.ref == 'refs/heads/staging' &&
+      needs.contract.outputs.deploy_staging == 'true'
+    needs: [quality, contract, dependency-audit, integration-and-containers]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    concurrency:
+      group: inveztor-staging-deployment
+      cancel-in-progress: false
+    environment:
+      name: staging
+      url: https://inveztor-staging.vcglengineering.tech
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/deploy-staging
+        env:
+          DEPLOY_KEY: ${{ secrets.STAGING_SSH_PRIVATE_KEY }}
+          HOST_KEY: ${{ secrets.STAGING_SSH_KNOWN_HOSTS }}

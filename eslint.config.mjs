@@ -10,6 +10,7 @@ export default defineConfig([
     '**/next-env.d.ts',
     '**/generated/**',
     'apps/web/**',
+    'apps/frontend/**',
   ]),
   {
     files: ['**/*.mjs'],
