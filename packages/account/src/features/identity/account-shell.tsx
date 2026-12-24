@@ -9,6 +9,8 @@ export function AccountShell({
 }: {
   currentPage:
     | 'credit-assessments'
+    | 'invoices'
+    | 'invoice-details'
     | 'profile'
     | 'sessions'
     | 'organizations'
@@ -84,6 +86,19 @@ export function AccountShell({
             }
           >
             Credit assessments
+          </Link>
+          <Link
+            href="/invoices"
+            prefetch={false}
+            aria-current={
+              currentPage === 'invoices'
+                ? 'page'
+                : currentPage === 'invoice-details'
+                  ? 'location'
+                  : undefined
+            }
+          >
+            Invoices
           </Link>
         </nav>
       </aside>
