@@ -214,9 +214,11 @@ export function PrincipalProfileView() {
         open={emailModalOpen}
         onClose={() => setEmailModalOpen(false)}
         title="Change confirmation email"
-        subtitle="Invoice reminders and confirmation requests are sent to this address."
       >
         <div className="space-y-4">
+          <p className="text-xs text-[#64748B] dark:text-slate-400">
+            Invoice reminders and confirmation requests are sent to this address.
+          </p>
           <label className="block text-xs font-semibold text-[#0B1526] dark:text-white">
             Shared confirmation mailbox
             <input
@@ -250,9 +252,11 @@ export function PrincipalProfileView() {
         open={inviteOpen}
         onClose={() => setInviteOpen(false)}
         title="Invite colleague"
-        subtitle="Add an authorised team member to your principal account."
       >
         <div className="space-y-3">
+          <p className="text-xs text-[#64748B] dark:text-slate-400">
+            Add an authorised team member to your principal account.
+          </p>
           <label className="block text-xs font-semibold text-[#0B1526] dark:text-white">
             Full name
             <input

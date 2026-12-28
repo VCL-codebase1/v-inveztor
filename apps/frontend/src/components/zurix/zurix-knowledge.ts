@@ -180,6 +180,46 @@ const VENDOR_PAGE_LABELS: Record<string, string> = {
   settings: 'your settings',
 };
 
+const PRINCIPAL_PORTAL: ZurixContext = {
+  label: 'your principal portal',
+  suggestions: [
+    'What am I confirming?',
+    'What if invoice details do not match?',
+    'Where do I pay obligations?',
+  ],
+  faq: [
+    {
+      match: /\b(confirm|confirming|100%)/i,
+      answer:
+        'When you confirm an invoice, you acknowledge 100% of the invoice amount against the purchase order and delivery note. It then becomes eligible for financing review.',
+    },
+    {
+      match: /\b(match|mismatch|discrepancy|reject|clarif)/i,
+      answer:
+        'If details do not match your purchase order or delivery note, ask for clarification or reject the invoice with a clear reason. Rejected invoices are blocked from financing.',
+    },
+    {
+      match: /\b(pay|where|account|instruction|obligation)/i,
+      answer:
+        'Always settle confirmed obligations into the designated V-1 TFP Collections account listed in your Profile and Obligations payment instructions.',
+    },
+  ],
+};
+
+const PRINCIPAL_PAGE_LABELS: Record<string, string> = {
+  dashboard: 'your principal dashboard',
+  profile: 'your company profile',
+  kyc: 'KYC & verification',
+  'to-confirm': 'invoices to confirm',
+  history: 'confirmation history',
+  vendors: 'your vendors',
+  obligations: 'your obligations',
+  documents: 'your documents',
+  notifications: 'your notifications',
+  support: 'the support page',
+  settings: 'your settings',
+};
+
 export function resolveContext(pathname: string | null): ZurixContext {
   const path = pathname ?? '';
 
@@ -195,6 +235,13 @@ export function resolveContext(pathname: string | null): ZurixContext {
     return {
       ...VENDOR_PORTAL,
       label: VENDOR_PAGE_LABELS[page] ?? VENDOR_PORTAL.label,
+    };
+  }
+  if (path.startsWith('/principals')) {
+    const page = path.split('/')[2] ?? 'dashboard';
+    return {
+      ...PRINCIPAL_PORTAL,
+      label: PRINCIPAL_PAGE_LABELS[page] ?? PRINCIPAL_PORTAL.label,
     };
   }
   return MARKETPLACE_DASHBOARD;

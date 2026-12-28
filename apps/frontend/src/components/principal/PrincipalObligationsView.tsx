@@ -181,10 +181,12 @@ export function PrincipalObligationsView() {
         open={Boolean(paying)}
         onClose={() => setPaying(null)}
         title={paying ? `Payment instructions · ${paying.invoiceNumber}` : ''}
-        subtitle={paying ? `${paying.vendorName} · ${formatNaira(paying.amount)}` : ''}
       >
         {paying && (
           <div className="space-y-4">
+            <p className="text-xs text-[#64748B] dark:text-slate-400">
+              {paying.vendorName} · {formatNaira(paying.amount)}
+            </p>
             <div className="rounded-xl border border-[#E6EAF2] bg-[#F8FAFC] p-4 text-xs dark:border-slate-800 dark:bg-slate-950/60">
               <p className="font-semibold text-[#0B1526] dark:text-white">
                 Designated collection account

@@ -190,10 +190,12 @@ export function InvoiceReviewModal({
       open={Boolean(invoice)}
       onClose={resetAndClose}
       title={`Review ${invoice.invoiceNumber}`}
-      subtitle={`${invoice.vendorName} · 100% principal confirmation required`}
-      maxWidth="max-w-lg"
+      width={540}
     >
       <div className="space-y-4">
+        <p className="text-xs text-[#64748B] dark:text-slate-400">
+          {invoice.vendorName} · 100% principal confirmation required
+        </p>
         <div className="grid grid-cols-2 gap-3 rounded-xl border border-[#E6EAF2] bg-[#F8FAFC] p-4 dark:border-slate-800 dark:bg-slate-950/60">
           <div>
             <p className="text-[11px] font-medium text-[#64748B]">Invoice amount</p>

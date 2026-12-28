@@ -95,9 +95,11 @@ export function PrincipalKycView() {
         open={changeOpen}
         onClose={() => setChangeOpen(false)}
         title="Request a KYC change"
-        subtitle="Compliance will review your update within 1–2 business days."
       >
         <div className="space-y-4">
+          <p className="text-xs text-[#64748B] dark:text-slate-400">
+            Compliance will review your update within 1–2 business days.
+          </p>
           <label className="block text-xs font-semibold text-[#0B1526] dark:text-white">
             What needs to be updated?
             <textarea

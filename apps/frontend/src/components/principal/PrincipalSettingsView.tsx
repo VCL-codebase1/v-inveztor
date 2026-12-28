@@ -221,8 +221,10 @@ export function PrincipalSettingsView() {
         open={passwordOpen}
         onClose={() => setPasswordOpen(false)}
         title="Change password"
-        subtitle="We will email a password reset link to your registered signatory."
       >
+        <p className="text-xs text-[#64748B] dark:text-slate-400">
+          We will email a password reset link to your registered signatory.
+        </p>
         <div className="flex justify-end gap-2 pt-2">
           <button
             type="button"

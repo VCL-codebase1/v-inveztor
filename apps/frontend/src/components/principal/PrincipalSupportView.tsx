@@ -147,9 +147,11 @@ export function PrincipalSupportView() {
         open={ticketModalOpen}
         onClose={() => setTicketModalOpen(false)}
         title="Open support ticket"
-        subtitle="We reply to your registered confirmation email on business days."
       >
         <div className="space-y-3">
+          <p className="text-xs text-[#64748B] dark:text-slate-400">
+            We reply to your registered confirmation email on business days.
+          </p>
           <label className="block text-xs font-semibold text-[#0B1526] dark:text-white">
             Subject
             <input

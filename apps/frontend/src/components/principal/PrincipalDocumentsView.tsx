@@ -181,9 +181,11 @@ export function PrincipalDocumentsView() {
         open={uploadOpen}
         onClose={() => setUploadOpen(false)}
         title="Upload document"
-        subtitle="Supporting files are scanned before compliance review."
       >
         <div className="space-y-3">
+          <p className="text-xs text-[#64748B] dark:text-slate-400">
+            Supporting files are scanned before compliance review.
+          </p>
           <label className="block text-xs font-semibold text-[#0B1526] dark:text-white">
             Document name
             <input
@@ -226,10 +228,10 @@ export function PrincipalDocumentsView() {
         open={Boolean(viewingDoc)}
         onClose={() => setViewingDoc(null)}
         title={viewingDoc?.title ?? ''}
-        subtitle={viewingDoc?.subtitle}
       >
         {viewingDoc && (
           <div className="space-y-4">
+            <p className="text-xs text-[#64748B] dark:text-slate-400">{viewingDoc.subtitle}</p>
             <div className="rounded-xl border border-[#E6EAF2] bg-[#F8FAFC] p-4 text-xs dark:border-slate-800 dark:bg-slate-950/60">
               <p className="font-mono font-semibold text-[#0B1526] dark:text-white">
                 {viewingDoc.fileName}
@@ -256,10 +258,10 @@ export function PrincipalDocumentsView() {
         open={Boolean(reviewingAgr)}
         onClose={() => setReviewingAgr(null)}
         title={reviewingAgr?.title ?? ''}
-        subtitle={reviewingAgr?.subtitle}
       >
         {reviewingAgr && (
           <div className="space-y-4">
+            <p className="text-xs text-[#64748B] dark:text-slate-400">{reviewingAgr.subtitle}</p>
             <p className="text-xs leading-relaxed text-[#334155] dark:text-slate-300">
               {reviewingAgr.summary}
             </p>
