@@ -1,0 +1,286 @@
+'use client';
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import Image from 'next/image';
+import { useRouter, usePathname } from 'next/navigation';
+import { PortalShell } from '../portal/PortalShell';
+import { ProductHeader, ProductSidebar } from '../portal/ProductNavigation';
+import * as Icons from '../portal/PortalSidebarIcons';
+import { ZurixChat } from '../zurix/ZurixChat';
+import { buyers, money, type OrderRow } from './orders';
+
+const links = [
+  ['dashboard', 'Dashboard', Icons.DashboardNavIcon],
+  ['profile', 'Profile', Icons.ProfileNavIcon],
+  ['kyc', 'KYC', Icons.KycNavIcon],
+  ['principals', 'Principals', Icons.PrincipalsNavIcon],
+  ['purchase-orders', 'Purchase Orders', Icons.InvoicesNavIcon, 'Trading'],
+  ['bidding', 'Bidding', Icons.BiddingNavIcon],
+  ['financing', 'Financing', Icons.FinancingNavIcon],
+  [
+    'disputes',
+    'Disputes',
+    () => (
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2"
+        fill="none"
+        strokeLinejoin="round"
+      >
+        <path d="M12 3 2 21h20ZM12 9v6m0 2v2" />
+      </svg>
+    ),
+  ],
+  ['wallet', 'Accounts & wallet', Icons.AccountsNavIcon, 'Money'],
+  ['transactions', 'Transactions', Icons.TransactionsNavIcon],
+  [
+    'reports',
+    'Report',
+    () => (
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        stroke="currentColor"
+        strokeWidth="2"
+        opacity=".5"
+      >
+        <path d="M2 20h20M5 20V9m6 11V3m6 17v-8" />
+      </svg>
+    ),
+    'General',
+  ],
+  ['documents', 'Documents', Icons.DocumentsNavIcon],
+  ['notifications', 'Notifications', Icons.NotificationsNavIcon],
+  ['support', 'Support', Icons.SupportNavIcon],
+  ['settings', 'Settings', Icons.SettingsNavIcon],
+] as const;
+const nav = links.map(([key, label, Icon, group]) => ({
+  key,
+  label,
+  group,
+  icon: <Icon />,
+  href: '/lpo/' + key,
+}));
+const initial = [
+  ...buyers
+    .slice(0, 3)
+    .map((name, i) => ({ name, status: 'Approved', note: 'Active · ' + [9, 5, 4][i] + ' trades' })),
+  {
+    name: 'Greenfield Brewers Plc',
+    status: 'Under review',
+    note: 'KYC submitted · compliance reviewing',
+  },
+  {
+    name: 'Apex Oil & Gas',
+    status: 'Invited',
+    note: 'Invite sent to procurement@apexoil.com · expires in 2 days',
+  },
+];
+type Preview = {
+  empty: boolean;
+  base: string;
+  principals: typeof initial;
+  setPrincipals: (items: typeof initial) => void;
+  approved: string[];
+
+  drafts: OrderRow[];
+  read: number[];
+  mark: (ids: number[]) => void;
+  newOrder: () => void;
+  icon: ReactNode;
+};
+const Context = createContext<Preview | null>(null);
+export function usePreview() {
+  const ctx = useContext(Context);
+  if (!ctx) throw Error('Missing LPO shell');
+  return ctx;
+}
+export function LpoShell({ children }: { children: ReactNode }) {
+  const path = usePathname();
+  const empty = path === '/lpo/empty' || path.startsWith('/lpo/empty/');
+  return (
+    <PreviewShell key={String(empty)} empty={empty} path={path}>
+      {children}
+    </PreviewShell>
+  );
+}
+function PreviewShell({
+  empty,
+  path,
+  children,
+}: {
+  empty: boolean;
+  path: string;
+  children: ReactNode;
+}) {
+  const router = useRouter();
+  const base = empty ? '/lpo/empty' : '/lpo';
+  const [principals, setPrincipals] = useState(empty ? [] : initial);
+  const approved = principals.filter((p) => p.status === 'Approved').map((p) => p.name);
+  const apiMode = path === '/lpo/purchase-orders/api';
+  const current =
+    nav.find(
+      (item) => item.href === (apiMode ? '/lpo/purchase-orders' : '/lpo' + path.slice(base.length)),
+    ) ?? nav[0]!;
+  const [read, mark] = useState<number[]>([]);
+  const [drafts, setDrafts] = useState<OrderRow[]>([]);
+  const [dismissed, dismiss] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const newOrder = () =>
+    approved.length ? dialog.current?.showModal() : router.push(base + '/principals');
+  const brand = (
+    <Link
+      href="/products"
+      className="grid h-[41px] w-[90px] place-items-center rounded-[7px] bg-white"
+    >
+      <Image src="/images/products/lpo.svg" width={50} height={14} alt="LPO · All products" />
+    </Link>
+  );
+  const title =
+    (
+      {
+        kyc: 'KYC & verification',
+        reports: 'Reports',
+        'purchase-orders': 'Purchase orders',
+      } as Record<string, string>
+    )[current.key] ?? current.label;
+  const count = (empty ? 1 : 8) - read.length;
+  return (
+    <Context.Provider
+      value={{
+        empty,
+        base,
+        principals,
+        setPrincipals,
+        approved,
+        drafts,
+        read,
+        mark,
+        newOrder,
+        icon: current.icon,
+      }}
+    >
+      <div className="lpo" data-empty={empty} data-page={current.key}>
+        <PortalShell
+          key={path}
+          initials={apiMode ? 'V' : 'NR'}
+          brand={brand}
+          contentClassName="lp-content"
+          renderSidebar={(opts) => (
+            <ProductSidebar
+              brand={brand}
+              onClose={opts?.onClose}
+              active={base + '/' + current.key}
+              items={nav.map((item) => ({
+                ...item,
+                href: base + '/' + item.key,
+                badge: !apiMode && item.key === 'notifications' ? Math.min(3, count) : 0,
+              }))}
+              account={
+                apiMode ? (
+                  <Link href="/profile">V-Inveztor Account →</Link>
+                ) : (
+                  <Link
+                    href={base + '/profile'}
+                    className="flex items-center gap-[10px] rounded-xl bg-[#e0f5eb] p-3 text-[13px] leading-4 font-semibold text-[#0d2242]"
+                  >
+                    <span className="grid size-8 place-items-center rounded-full bg-white text-[11px]">
+                      NR
+                    </span>
+                    <span>
+                      Nkiru Retail Ltd
+                      <br />
+                      <span className="text-[12px] font-normal">Vendor</span>
+                    </span>
+                  </Link>
+                )
+              }
+            />
+          )}
+          header={
+            <ProductHeader
+              title={title}
+              notifications={apiMode ? undefined : { href: base + '/notifications', count }}
+            >
+              {apiMode ? (
+                <Link href="/lpo/purchase-orders">Return to preview</Link>
+              ) : (
+                <button className="lp-primary" onClick={newOrder}>
+                  + New PO application
+                </button>
+              )}
+            </ProductHeader>
+          }
+        >
+          {children}
+        </PortalShell>
+        <dialog ref={dialog}>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              const data = new FormData(e.currentTarget);
+              const number = 'Draft ' + (drafts.length + 1);
+              setDrafts([
+                {
+                  id: number,
+                  number,
+                  buyer: String(data.get('buyer')),
+                  supplier: String(data.get('supplier')),
+                  amount: money(String(data.get('amount'))),
+                  due: String(data.get('due')).split('-').reverse().join('/'),
+                  status: 'Draft',
+                },
+                ...drafts,
+              ]);
+              e.currentTarget.reset();
+              dialog.current?.close();
+            }}
+          >
+            <h2>New PO application</h2>
+            <p>Preview only. Drafts appear in Purchase Orders until you reload.</p>
+            <label>
+              Principal
+              <select name="buyer">
+                {approved.map((b) => (
+                  <option key={b}>{b}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Supplier
+              <input required name="supplier" />
+            </label>
+            <label>
+              Order value (₦)
+              <input required name="amount" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" />
+            </label>
+            <label>
+              Delivery due
+              <input required name="due" type="date" />
+            </label>
+            <button className="lp-primary">Save local draft</button>
+            <button type="button" onClick={() => dialog.current?.close()}>
+              Cancel
+            </button>
+          </form>
+        </dialog>
+        {!empty && !dismissed && ['dashboard', 'profile'].includes(current.key) && (
+          <div className="lp-tip">
+            <button aria-label="Dismiss" className="float-right" onClick={() => dismiss(true)}>
+              ×
+            </button>
+            <b>Hi, I’m ZurixAI</b>
+            <br />
+            Ask me about fees, documents
+            <br /> or bidding.
+          </div>
+        )}
+        <ZurixChat placement="portal" />
+      </div>
+    </Context.Provider>
+  );
+}

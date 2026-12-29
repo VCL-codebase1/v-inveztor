@@ -17,10 +17,11 @@ export const DASHBOARD_PRODUCTS: DashboardProduct[] = [
   },
   {
     id: 'lpo',
-    name: 'L/PO',
-    logo: '/images/products/lpo.png',
+    name: 'LPO Financing',
+    logo: '/images/products/lpo.svg',
     description: 'Finance purchase orders before delivery, or fund them.',
-    available: false,
+    available: true,
+    href: '/lpo',
   },
   {
     id: 'quirent',

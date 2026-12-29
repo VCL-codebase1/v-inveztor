@@ -47,6 +47,7 @@ export default function DashboardHomePage() {
   const [financierOpen, setFinancierOpen] = useState(false);
 
   function handleProductClick(product: DashboardProduct) {
+    if (product.href) return router.push(product.href);
     if (product.id === 'idf') {
       setIdfOpen(true);
       return;

@@ -1,0 +1,333 @@
+import Link from 'next/link';
+import { useState } from 'react';
+import { usePreview } from './Shell';
+import { EmptyIcon, Badge, Card, Filters, Hero, Modal, Row, Stats, Table } from './Ui';
+
+const categories = ['All', 'Purchase orders', 'Bidding', 'Money', 'Disputes', 'Account'];
+const messages: [string, string, number][] = [
+  ['Financier D awarded PO-0038', 'Lowest eligible financing cost · funding due within 6 hours', 2],
+  ['Late payment: PO-0031 is 7 days overdue', 'Daily notice 7 · late fee ₦8,280 accrued so far', 3],
+  [
+    '2 funding rounds have closed',
+    'PO-0041, PO-0038 · awarded to the lowest eligible financing cost',
+    2,
+  ],
+  ['PO-0044 needs supporting documents', 'buyer requested clarification', 1],
+  ['PO-0039 rejected', 'Duplicate PO reference', 1],
+  ['Withdrawal failed', 'Ref WDR-4412 · no money left your account', 3],
+  ['Dispute DSP-0007 is under review', '48-hour clock running · 31h left', 4],
+  ['Bid received on PO-0041', 'Financier C · ₦1,380,000', 2],
+  ['PO-0041 is live for bidding', 'Closes in 04:12:30', 2],
+  ['Wallet credited: ₦1,883,070', 'PO-0043 disbursement · funds in your Operational Account', 3],
+  ['Payment received from buyer', 'PO-0029 · ABC Distribution', 3],
+  ['Funds moved to the settlement account', 'PO-0029', 3],
+  ['PO-0029 settled', 'Transaction closed', 1],
+  ['PO-0036 matures in 6 days', '₦2,100,000 expected from Delta Logistics', 3],
+  ['buyer confirmed PO-0043', 'ABC Distribution · 100% confirmed', 1],
+  [
+    'Your application is under review',
+    'We will notify you by email and SMS when it is approved',
+    5,
+  ],
+  ['Documents received', 'Compliance has your CAC documents, NIN and utility bill', 5],
+  ['Greenfield Brewers Plc is under review', 'buyer onboarding', 5],
+  ['Your account was verified', 'Welcome to V-Inveztor L/PO', 5],
+];
+const populatedUnread = [0, 1, 2, 3, 4, 5, 6, 15];
+export function Notifications() {
+  const [category, set] = useState('All');
+  const { read, mark, empty } = usePreview();
+  const inbox = empty ? messages.slice(-1) : messages;
+  const unread = empty ? [0] : populatedUnread;
+  return (
+    <>
+      <Hero
+        title="Notifications"
+        description="Everything that needs your attention, newest first."
+        tags={[unread.length - read.length + ' unread', inbox.length + ' total']}
+      />
+      <Filters options={categories} value={category} onChange={set} />
+      <Card
+        title="Notifications"
+        action={<button onClick={() => mark(unread)}>Mark all read</button>}
+      >
+        {category !== 'All' && !inbox.some(([, , c]) => categories[c] === category) && (
+          <p className="lp-none">No notifications in this category.</p>
+        )}
+        {inbox.map(([name, note, c], i) => {
+          const fresh = unread.includes(i) && !read.includes(i);
+          return (
+            (category === 'All' || category === categories[c]) && (
+              <button
+                key={name}
+                className="lp-row lp-message"
+                data-unread={fresh}
+                disabled={!fresh}
+                onClick={() => mark([...read, i])}
+              >
+                <span>
+                  <strong>{name}</strong>
+                  <small>
+                    {note} · {categories[c]}
+                  </small>
+                </span>
+              </button>
+            )
+          );
+        })}
+      </Card>
+    </>
+  );
+}
+const settings = [
+  'Email',
+  'SMS',
+  'In-app',
+  'Purchase order status and confirmations',
+  'Bidding and funding round alerts',
+  'Payments and wallet credits',
+  'Late payment and default notices',
+  'Dispute updates',
+  'Failed transactions',
+  'Maturity reminders',
+];
+export function Settings() {
+  const [off, set] = useState<string[]>([]);
+  return (
+    <>
+      <Hero
+        title="Settings"
+        description="Control how and when we reach you, and keep your account secure."
+        tags={[
+          'PIN protected',
+          settings.slice(0, 2).filter((s) => !off.includes(s)).length + ' channels on',
+        ]}
+      />
+      <Card title="Notifications">
+        {settings.map((label) => (
+          <Row
+            title={label}
+            key={label}
+            action={
+              <button
+                className="lp-switch"
+                role="switch"
+                aria-label={label}
+                aria-checked={!off.includes(label)}
+                onClick={() =>
+                  set(off.includes(label) ? off.filter((x) => x !== label) : [...off, label])
+                }
+              />
+            }
+          />
+        ))}
+      </Card>
+      <Card title="Security">
+        <Row
+          title="Password"
+          action={
+            <Link className="lp-outline" href="/forgot-password">
+              Change
+            </Link>
+          }
+        >
+          Last changed 40 days ago
+        </Row>
+        <Row
+          title="Transaction PIN"
+          action={
+            <Modal title="Transaction PIN" label="Change PIN">
+              PIN changes are unavailable in this preview.
+            </Modal>
+          }
+        >
+          Required for withdrawals and transfers
+        </Row>
+      </Card>
+      <Card title="Login & session security">
+        <Row
+          title="Managed in V-Inveztor Account"
+          action={
+            <Link prefetch={false} className="lp-primary" href="/profile">
+              Open Account
+            </Link>
+          }
+        >
+          Two-factor authentication, password, active sessions and sign-out are shared by every
+          V-Inveztor product, so you manage them in one place.
+        </Row>
+      </Card>
+    </>
+  );
+}
+export function Disputes() {
+  const { empty } = usePreview();
+  const [rows, set] = useState<[string, string, string, string, string, string][]>(
+    empty
+      ? []
+      : [
+          ['DSP-0007', 'PO-0039', 'Purchase order', '01/10/2026 09:15', '31h left', 'Under review'],
+          ['DSP-0006', 'DSB-0405', 'Disbursement', '24/09/2026 14:02', '—', 'Resolved'],
+        ],
+  );
+  return (
+    <>
+      <Hero
+        title="Disputes"
+        description="Raise an issue with a purchase order, payment or disbursement. We aim to resolve every dispute within 48 hours."
+        tags={[rows.length - (empty ? 0 : 1) + ' open', '48-hour target']}
+      />
+      <Stats
+        items={[
+          ['Open disputes', rows.length, 'Target: resolved within 48 hours'],
+          ['Resolved', empty ? '0' : '1', 'All time'],
+        ]}
+      />
+      <Card
+        title="Your disputes"
+        action={
+          <Modal
+            primary
+            label="Raise a dispute"
+            title="Raise a dispute"
+            save={(d) =>
+              set([
+                [
+                  'Preview ' + (rows.length + (empty ? 1 : -1)),
+                  String(d.get('ref')),
+                  String(d.get('category')),
+                  'Preview',
+                  '48h left',
+                  'Under review',
+                ],
+                ...rows,
+              ])
+            }
+          >
+            <label>
+              Reference
+              <input name="ref" required />
+            </label>
+            <label>
+              Category
+              <select name="category">
+                <option>Purchase order</option>
+                <option>Payment</option>
+                <option>Disbursement</option>
+              </select>
+            </label>
+          </Modal>
+        }
+      >
+        {!rows.length ? (
+          <div className="px-5 py-10 text-center">
+            <EmptyIcon />
+            No disputes
+            <p className="mt-1 text-[#8998af]">
+              If something goes wrong with a purchase order, payment or disbursement, raise it here.
+              We aim to resolve every dispute within 48 hours.
+            </p>
+          </div>
+        ) : (
+          <Table
+            heads={['Dispute', 'Reference', 'Category', 'Raised', 'Time left', 'Status']}
+            rows={rows.map(([id, ref, c, date, time, status]) => [
+              <code key="id">{id}</code>,
+              <code key="ref">{ref}</code>,
+              c,
+              <code key="date" className="text-[12px]">
+                {date}
+              </code>,
+              time,
+              <Badge key="badge" text={status} tone={status === 'Resolved' ? 'green' : 'blue'} />,
+            ])}
+          />
+        )}
+      </Card>
+    </>
+  );
+}
+const faq = [
+  [
+    'Why was my purchase order marked Not eligible?',
+    'Check your notifications for the reason, such as a duplicate PO reference. You can raise a dispute if the decision looks incorrect.',
+  ],
+  [
+    'Who picks the winning bid?',
+    'The lowest eligible financing cost wins. The earliest accepted bid wins a tie.',
+  ],
+  [
+    'When do I receive funds?',
+    'The winning financier has six hours to fund. Check your Operational Account for the confirmed disbursement.',
+  ],
+];
+export function Support() {
+  const { empty } = usePreview();
+  const [tickets, set] = useState<string[]>([]);
+  return (
+    <>
+      <Hero
+        title="Help & support"
+        description="Answers to common questions, and a real person when you need one."
+        tags={['Replies to your email', 'Business days']}
+      />
+      <Stats
+        items={[
+          [
+            'Email',
+            <a key="mail" href="mailto:support@v1tfp.com">
+              support@v1tfp.com
+            </a>,
+            'Replies to your registered email',
+          ],
+          [
+            'Phone',
+            <a key="phone" href="tel:+2348000000000">
+              +234 800 000 0000
+            </a>,
+            'Business days',
+          ],
+          [
+            'Raise a ticket',
+            'Describe your issue',
+            '',
+            <Modal
+              key="ticket"
+              title="Open ticket"
+              primary
+              label="Open ticket"
+              save={(d) => set([...tickets, String(d.get('issue'))])}
+            >
+              <label>
+                Describe your issue
+                <textarea required name="issue" />
+              </label>
+            </Modal>,
+          ],
+        ]}
+      />
+      <Card title="Your tickets">
+        {tickets.map((t, i) => (
+          <Row key={i} title={'Preview ' + (i + 1)} action={<Badge text="Open" />}>
+            {t}
+          </Row>
+        ))}
+        {empty ? (
+          !tickets.length && <p className="lp-none">No tickets yet.</p>
+        ) : (
+          <Row title={<code>TKT-2041</code>} action={<Badge text="Resolved" />}>
+            Wallet or withdrawal
+          </Row>
+        )}
+      </Card>
+      <Card title="Frequently asked questions">
+        {faq.map(([q, a]) => (
+          <details key={q}>
+            <summary>{q}</summary>
+            <p>{a}</p>
+          </details>
+        ))}
+      </Card>
+    </>
+  );
+}
