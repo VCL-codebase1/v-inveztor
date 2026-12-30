@@ -1,5 +1,9 @@
+import { usePreview } from '../Shell';
+import { Blank } from './Start';
+import { numeric, ngn, earnings } from './model';
+import Link from 'next/link';
 import { useState, type ReactNode } from 'react';
-import { Avatar, Badge, Bar, Card, Filters, Hero, Modal, Stats, Table } from '../Ui';
+import { Avatar, Badge, Bar, Card, Filters, Hero, Stats, Table } from '../Ui';
 import { DocumentsNavIcon } from '../../portal/PortalSidebarIcons';
 const delta = 'Delta Logistics',
   abc = 'ABC Distribution';
@@ -31,7 +35,7 @@ export const opportunities = [
     '22:00:00',
   ],
 ] as const;
-const bids = [
+export const bids = [
   ['PO-0041', delta, '₦1,440,000', '2.6%', '₦37,440', 'Pending funds', 'Active'],
   ['PO-0036', delta, '₦1,680,000', '2.85%', '₦47,880', 'Confirmed', 'Accepted'],
   ['PO-0033', 'Lagos Freight Co.', '₦784,000', '2.85%', '₦22,344', 'Confirmed', 'Accepted'],
@@ -86,20 +90,11 @@ export function Opportunity({
   item: (typeof opportunities)[number];
   view?: boolean;
 }) {
-  const [id, buyer, tier, value, amount, days, cap, phase, time] = item;
+  const { base } = usePreview();
   return (
-    <Modal title={id + ' · ' + buyer} label={view ? 'View' : id} plain={!view}>
-      <p>
-        {tier} · {phase} {time && (phase === 'Live' ? '· Closes in ' : '· Opens in ') + time}
-      </p>
-      <p>
-        Purchase order {value} · {amount} financeable
-      </p>
-      <p>
-        {days} days · Rate cap {cap}
-      </p>
-      {phase === 'Live' && <p>Your bid is locked at 2.6% · rank 2 of 3</p>}
-    </Modal>
+    <Link className={view ? 'lp-outline' : ''} href={base + '/opportunities?number=' + item[0]}>
+      {view ? 'View' : item[0]}
+    </Link>
   );
 }
 export function Buyer({ name }: { name: string }) {
@@ -111,12 +106,18 @@ export function Buyer({ name }: { name: string }) {
   );
 }
 export function Market() {
+  const {
+    empty,
+    wallet: { active },
+  } = usePreview();
   const [phase, set] = useState('All'),
     [tier, choose] = useState('Any class');
   const rows = opportunities.filter(
     (o) =>
       (tier === 'Any class' || tier === o[2]) &&
-      (phase === 'All' || phase === o[7] || (phase === 'With my bid' && o[0] === bids[0][0])),
+      (phase === 'All' ||
+        phase === (active[o[0]] ? 'Live' : o[7]) ||
+        (phase === 'With my bid' && active[o[0]])),
   );
   return (
     <>
@@ -149,7 +150,8 @@ export function Market() {
             'Your bid',
           ]}
           rows={rows.map((item) => {
-            const [id, buyer, tier, value, amount, days, cap, phase] = item;
+            const [id, buyer, tier, value, amount, days, cap, initialPhase] = item;
+            const phase = active[id] ? 'Live' : initialPhase;
             return [
               <Opportunity key="id" item={item} />,
               <Buyer key="buyer" name={buyer} />,
@@ -158,7 +160,7 @@ export function Market() {
               amount,
               <span key="days">
                 {days}
-                <br />
+                {empty ? ' ' : <br />}
                 days
               </span>,
               cap,
@@ -167,7 +169,7 @@ export function Market() {
                 text={phase}
                 tone={phase === 'Closed' ? 'neutral' : phase === 'Live' ? 'blue' : 'amber'}
               />,
-              id === bids[0][0] ? (
+              active[id] ? (
                 <Badge key="bid" text="Pending funds" />
               ) : (
                 <span key="none" className="text-[#8998af]">
@@ -183,59 +185,107 @@ export function Market() {
 }
 export function Bids() {
   const [filter, set] = useState('All');
-  const rows = bids.filter((b) => filter === 'All' || filter === b[6]);
+  const {
+    base,
+    empty,
+    wallet: { active, held },
+  } = usePreview();
+  const list = [
+    ...Object.entries(active).map(
+      ([id, b]) =>
+        [
+          id,
+          opportunities.find((o) => o[0] === id)![1],
+          ngn(b.amount),
+          b.rate + '%',
+          ngn(earnings(b.amount, b.rate)),
+          'Pending funds',
+          'Active',
+        ] as const,
+    ),
+    ...(empty ? [] : bids.slice(1)),
+  ];
+  const rows = list.filter((b) => filter === 'All' || filter === b[6]);
   return (
     <>
       <Hero
         title="My bids"
         description="Every bid you have placed, and where each one stands."
-        tags={['1 active', '₦2,700,000 committed']}
+        tags={[Object.keys(active).length + ' active', ngn(held) + ' committed']}
       />
-      <Filters
-        options={['All', 'Active', 'Accepted', 'Rejected or expired']}
-        value={filter}
-        onChange={set}
-      />
-      <Card title={rows.length + (rows.length === 1 ? ' bid' : ' bids')}>
-        <Table
-          heads={[
-            'Purchase order',
-            'buyer',
-            'Bid',
-            'Share',
-            'Rate',
-            'Expected return',
-            'Status',
-            'Rank',
-          ]}
-          rows={rows.map(([id, buyer, amount, rate, expected, status, group]) => [
-            <code key="id">{id}</code>,
-            buyer,
-            amount,
-            '100%',
-            rate,
-            expected,
-            <Badge
-              key="status"
-              text={status}
-              tone={group === 'Rejected or expired' ? 'neutral' : 'blue'}
-            />,
-            group === 'Active' ? '2 of 3' : '—',
-          ])}
-        />
-      </Card>
-      <Lifecycle />
+      {!list.length ? (
+        <Blank title="No bids yet">
+          Bids you place on opportunities show here, with their status from submitted to funded.
+        </Blank>
+      ) : (
+        <>
+          <Filters
+            options={['All', 'Active', 'Accepted', 'Rejected or expired']}
+            value={filter}
+            onChange={set}
+          />
+          <Card title={rows.length + (rows.length === 1 ? ' bid' : ' bids')}>
+            <Table
+              heads={[
+                'Purchase order',
+                'buyer',
+                'Bid',
+                'Share',
+                'Rate',
+                'Expected return',
+                'Status',
+                'Rank',
+              ]}
+              rows={rows.map(([id, buyer, amount, rate, expected, status, group]) => [
+                <code key="id">
+                  {group === 'Rejected or expired' ? (
+                    id
+                  ) : (
+                    <Link
+                      href={
+                        base + '/' + (active[id] ? 'opportunities' : 'portfolio') + '?number=' + id
+                      }
+                    >
+                      {id}
+                    </Link>
+                  )}
+                </code>,
+                buyer,
+                amount,
+                active[id]
+                  ? Math.round(
+                      (active[id].amount / numeric(opportunities.find((o) => o[0] === id)![4])) *
+                        100,
+                    ) + '%'
+                  : '100%',
+                rate,
+                expected,
+                <Badge
+                  key="status"
+                  text={status}
+                  tone={group === 'Rejected or expired' ? 'neutral' : 'blue'}
+                />,
+                group === 'Active' ? active[id]?.rank : '—',
+              ])}
+            />
+          </Card>
+          <Lifecycle />
+        </>
+      )}
     </>
   );
 }
 const tabs = ['Active financing 2', 'Expected returns', 'Completed 1'];
 export function Portfolio() {
+  const { empty } = usePreview();
   const [tab, set] = useState(tabs[0]!);
   const done = tab === tabs[2],
     returns = tab === tabs[1];
   const rows: ReactNode[][] = (done ? [bids[4]] : [bids[1], bids[3]]).map(
     ([id, buyer, amount, rate, expected], i) => [
-      <code key="id">{id}</code>,
+      <Link key="id" href={'?number=' + id}>
+        <code>{id}</code>
+      </Link>,
       <Buyer key="buyer" name={buyer} />,
       amount,
       rate,
@@ -257,36 +307,45 @@ export function Portfolio() {
       <Hero
         title="Portfolio"
         description="What you have financed, what it earns, and when it comes back."
-        tags={['2 active', 'Settled within 24 hours of repayment']}
+        tags={[empty ? '0 active' : '2 active', 'Settled within 24 hours of repayment']}
       />
-      <Stats
-        items={[
-          ['Invested (active)', '₦2,640,000', '2 investments'],
-          [
-            'Expected returns',
-            <span key="r" className="lp-green">
-              ₦75,240
-            </span>,
-            'At maturity',
-          ],
-          ['Returns earned', '₦34,200', '1 settled'],
-        ]}
-      />
-      <Filters options={tabs} value={tab} onChange={set} />
-      <Card title={tab.replace(/ \d$/, '')}>
-        <Table
-          heads={[
-            'Purchase order',
-            'buyer',
-            'Financed',
-            'Rate',
-            done ? 'Settled' : 'Matures',
-            done ? 'Earned' : returns ? 'Expected return' : 'Progress',
-            'Status',
-          ]}
-          rows={rows}
-        />
-      </Card>
+      {empty ? (
+        <Blank title="No investments yet">
+          Once you win a funding round, the financing shows here with its progress to maturity and
+          what it earns.
+        </Blank>
+      ) : (
+        <>
+          <Stats
+            items={[
+              ['Invested (active)', '₦2,640,000', '2 investments'],
+              [
+                'Expected returns',
+                <span key="r" className="lp-green">
+                  ₦75,240
+                </span>,
+                'At maturity',
+              ],
+              ['Returns earned', '₦34,200', '1 settled'],
+            ]}
+          />
+          <Filters options={tabs} value={tab} onChange={set} />
+          <Card title={tab.replace(/ \d$/, '')}>
+            <Table
+              heads={[
+                'Purchase order',
+                'buyer',
+                'Financed',
+                'Rate',
+                done ? 'Settled' : 'Matures',
+                done ? 'Earned' : returns ? 'Expected return' : 'Progress',
+                'Status',
+              ]}
+              rows={rows}
+            />
+          </Card>
+        </>
+      )}
     </>
   );
 }

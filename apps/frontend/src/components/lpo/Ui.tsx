@@ -146,6 +146,8 @@ export function Bar({ percent }: { percent: number }) {
   );
 }
 export function Modal({
+  disabled,
+  wide,
   label,
   title,
   children,
@@ -160,6 +162,8 @@ export function Modal({
   cancel,
   reset,
 }: {
+  disabled?: boolean;
+  wide?: boolean;
   label: string;
   title: string;
   children: ReactNode;
@@ -183,6 +187,7 @@ export function Modal({
     <>
       <button
         type="button"
+        disabled={disabled}
         className={plain ? '' : primary ? 'lp-primary' : 'lp-outline'}
         onClick={() => {
           setOpen(true);
@@ -193,6 +198,7 @@ export function Modal({
       </button>
       <dialog
         ref={ref}
+        className={wide ? 'lp-wide' : ''}
         aria-label={second && next ? next.title : title}
         onClose={() => {
           reset?.();

@@ -49,3 +49,13 @@ For the authenticated S5 `listPurchaseOrders` integration, configure the server-
 It uses the account session and shows the current API page. Filters apply to
 that page. Errors and empty results never fall back to sample orders. Both
 modes use the development-only preview gate. Production intake is unchanged.
+
+## LPO Financing · Financier previews
+
+Use the same development preview flag as the vendor pages. Start at
+[Meridian Capital](http://127.0.0.1:3002/lpo/financier) or
+[Flow 5 · verified without history](http://127.0.0.1:3002/lpo/financier/empty).
+For Flow 6 open [live funding](http://127.0.0.1:3002/lpo/financier/opportunities?number=PO-0041&tab=live)
+or select an investment, transaction description or KYC checklist title. Use sample data only.
+See the [Flows 5 and 6 report](../../docs/reports/lpo-flows-5-6-implementation-report.md)
+for test scenarios, signed-in routes and remaining dependencies.

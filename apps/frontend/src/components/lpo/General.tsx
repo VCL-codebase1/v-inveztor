@@ -45,7 +45,7 @@ export function Notifications({ investor }: { investor?: [string, string, number
   const [category, set] = useState('All');
   const { read, mark, empty } = usePreview();
   const inbox = investor ?? (empty ? messages.slice(-1) : messages);
-  const unread = investor ? [0, 1, 9] : empty ? [0] : populatedUnread;
+  const unread = empty ? [0] : investor ? [0, 1, 9] : populatedUnread;
   return (
     <>
       <Hero
@@ -196,7 +196,7 @@ export function Settings({ investor = false }: { investor?: boolean } = {}) {
 export function Disputes({ investor = false }: { investor?: boolean } = {}) {
   const { empty } = usePreview();
   const [rows, set] = useState<string[][]>(
-    investor
+    investor && !empty
       ? [
           [
             'DSP-0003',
@@ -309,8 +309,11 @@ export function Disputes({ investor = false }: { investor?: boolean } = {}) {
             <EmptyIcon />
             No disputes
             <p className="mt-1 text-[#8998af]">
-              If something goes wrong with a purchase order, payment or disbursement, raise it here.
-              We aim to resolve every dispute within 48 hours.
+              If something goes wrong with{' '}
+              {investor
+                ? 'an investment or a payment'
+                : 'a purchase order, payment or disbursement'}
+              , raise it here. We aim to resolve every dispute within 48 hours.
             </p>
           </div>
         ) : (
@@ -424,7 +427,7 @@ export function Support({ investor = false }: { investor?: boolean } = {}) {
                 Topic
                 <select name="topic">
                   <option>PO or confirmation</option>
-                  <option>Wallet or withdrawal</option>
+                  <option>{investor ? 'Wallet or settlement' : 'Wallet or withdrawal'}</option>
                   <option>Funding or bidding</option>
                   <option>KYC or account</option>
                   <option>Other</option>

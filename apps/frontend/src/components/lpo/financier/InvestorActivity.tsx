@@ -31,6 +31,41 @@ export async function InvestorActivity(props: Props) {
       </Card>
     );
   }
+  if (props.id && section === 'transactions') {
+    const res = await identityClient()
+      .GET('/transactions/{transactionId}', {
+        headers: bearer(access),
+        params: { path: { transactionId: props.id } },
+      })
+      .catch(() => null);
+    if (!res?.data?.success) return <Failure status={res?.response.status} />;
+    const t = res.data.data;
+    return (
+      <Card title={t.reference} action={<Link href="?">All transactions</Link>}>
+        <Row title={money(t.amount, t.currency)} action={<Badge text={t.status} />}>
+          {t.createdAt}
+        </Row>
+      </Card>
+    );
+  }
+  if (props.id && section === 'portfolio') {
+    const res = await identityClient()
+      .GET('/investment-commitments/{commitmentId}', {
+        headers: bearer(access),
+        params: { path: { commitmentId: props.id } },
+      })
+      .catch(() => null);
+    if (!res?.data?.success) return <Failure status={res?.response.status} />;
+    const c = res.data.data;
+    return (
+      <Card title="Investment commitment" action={<Link href="?">Portfolio</Link>}>
+        <Row title={money(c.amount, c.currency)} action={<Badge text={c.status} />}>
+          {c.createdAt}
+        </Row>
+        <Row title="Opportunity ID">{c.opportunityId}</Row>
+      </Card>
+    );
+  }
   if (['wallet', 'transactions', 'notifications'].includes(section))
     return <ApiActivity {...props} financier />;
   if (props.id) {
@@ -96,7 +131,9 @@ export async function InvestorActivity(props: Props) {
           <Table
             heads={['Opportunity ID', 'Amount', 'Created', 'Status']}
             rows={data.commitments.map((c) => [
-              c.opportunityId,
+              <Link key="id" href={'?id=' + encodeURIComponent(c.id)}>
+                {c.opportunityId}
+              </Link>,
               money(c.amount, c.currency),
               c.createdAt,
               <Badge key="status" text={c.status} />,

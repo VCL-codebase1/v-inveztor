@@ -64,7 +64,17 @@ export async function ApiActivity({
           ))
       : 'transactions' in data
         ? data.transactions.map((t) => (
-            <Row key={t.id} title={t.reference} action={money(t.amount, t.currency)}>
+            <Row
+              key={t.id}
+              title={
+                financier ? (
+                  <Link href={'?id=' + encodeURIComponent(t.id)}>{t.reference}</Link>
+                ) : (
+                  t.reference
+                )
+              }
+              action={money(t.amount, t.currency)}
+            >
               {t.type} · {t.status} · {t.createdAt}
             </Row>
           ))

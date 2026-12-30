@@ -5,7 +5,21 @@ import { Dashboard } from './Dashboard';
 import { Market, Bids, Portfolio } from './Market';
 import { Wallet, Transactions, Reports } from './Funds';
 import { Notifications, Settings, Support, Disputes } from '../General';
-export function Financier({ section }: { section: string }) {
+import { OpportunityDetail, Investment } from './Details';
+import { usePreview } from '../Shell';
+export function Financier({
+  section,
+  number,
+  live,
+}: {
+  section: string;
+  number?: string;
+  live: boolean;
+}) {
+  const { empty } = usePreview();
+  if (number && section === 'opportunities')
+    return <OpportunityDetail key={number} id={number} live={live} />;
+  if (number && section === 'portfolio' && !empty) return <Investment id={number} />;
   const pages: Record<string, React.ReactNode> = {
     dashboard: <Dashboard />,
     profile: <Account />,
@@ -17,7 +31,7 @@ export function Financier({ section }: { section: string }) {
     transactions: <Transactions />,
     reports: <Reports />,
     documents: <Files />,
-    notifications: <Notifications investor={inbox} />,
+    notifications: <Notifications investor={empty ? inbox.slice(-1) : inbox} />,
     settings: <Settings investor />,
     support: <Support investor />,
     disputes: <Disputes investor />,

@@ -118,7 +118,9 @@ const initial = [
     note: 'Invite sent to procurement@apexoil.com · expires in 2 days',
   },
 ];
+import { useWalletState } from './financier/model';
 type Preview = {
+  wallet: ReturnType<typeof useWalletState>;
   empty: boolean;
   base: string;
   principals: typeof initial;
@@ -146,7 +148,10 @@ export function usePreview() {
 export function LpoShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const financier = path.split('/')[2] === 'financier';
-  const empty = path === '/lpo/empty' || path.startsWith('/lpo/empty/');
+  const empty =
+    (path.split('/')[3] === 'empty' && financier) ||
+    path === '/lpo/empty' ||
+    path.startsWith('/lpo/empty/');
   return (
     <PreviewShell key={String(empty) + financier + path.endsWith('/api')} empty={empty} path={path}>
       {children}
@@ -165,7 +170,14 @@ function PreviewShell({
   const router = useRouter();
   const financier = path.split('/')[2] === 'financier';
   const items = financier ? financierNav : nav;
-  const base = financier ? '/lpo/financier' : empty ? '/lpo/empty' : '/lpo';
+  const wallet = useWalletState(empty);
+  const base = financier
+    ? empty
+      ? '/lpo/financier/empty'
+      : '/lpo/financier'
+    : empty
+      ? '/lpo/empty'
+      : '/lpo';
   const [principals, setPrincipals] = useState(empty ? [] : initial);
   const approved = principals.filter((p) => p.status === 'Approved').map((p) => p.name);
   const apiMode = path.endsWith('/api');
@@ -173,7 +185,9 @@ function PreviewShell({
     items.find(
       (item) =>
         item.href ===
-        (apiMode ? path.slice(0, -4) : (financier ? base : '/lpo') + path.slice(base.length)),
+        (apiMode
+          ? path.slice(0, -4)
+          : (financier ? '/lpo/financier' : '/lpo') + path.slice(base.length)),
     ) ?? items[0]!;
   const [read, mark] = useState<number[]>([]);
   const [levels, setLevels] = useState<Record<string, number>>({});
@@ -201,10 +215,11 @@ function PreviewShell({
         'purchase-orders': 'Purchase orders',
       } as Record<string, string>
     )[current.key] ?? current.label;
-  const count = (financier ? 3 : empty ? 1 : 8) - read.length;
+  const count = (empty ? 1 : financier ? 3 : 8) - read.length;
   return (
     <Context.Provider
       value={{
+        wallet,
         empty,
         base,
         principals,
@@ -292,7 +307,11 @@ function PreviewShell({
           header={
             <ProductHeader
               title={
-                current.key === 'purchase-orders' ? (
+                financier && ['opportunities', 'portfolio'].includes(current.key) ? (
+                  <Suspense fallback={title}>
+                    <DetailTitle page={current.key} />
+                  </Suspense>
+                ) : current.key === 'purchase-orders' ? (
                   <Suspense fallback={title}>
                     <OrderTitle />
                   </Suspense>
@@ -429,6 +448,10 @@ function PreviewShell({
   );
 }
 
+function DetailTitle({ page }: { page: string }) {
+  const detail = useSearchParams().has('number');
+  return page === 'portfolio' ? 'Portfolio' : detail ? 'Opportunity' : 'Opportunities';
+}
 function OrderTitle() {
   const query = useSearchParams();
   return query.get('id') === 'new'

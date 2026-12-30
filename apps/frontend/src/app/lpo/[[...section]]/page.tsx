@@ -89,8 +89,13 @@ async function Content({ params, searchParams }: Props) {
 
   const { buyer, number, tab, cursor, id } = await searchParams;
   if (path[0] === 'financier') {
-    const page = path[1] ?? 'dashboard';
-    if (path.length <= 2) return <Financier section={page} />;
+    const empty = path[1] === 'empty';
+    const page = path[empty ? 2 : 1] ?? 'dashboard';
+    if (path.length <= (empty ? 3 : 2)) {
+      if (Array.isArray(number)) notFound();
+      return <Financier section={page} number={number} live={tab === 'live'} />;
+    }
+    if (empty) notFound();
     if (
       path.length !== 3 ||
       path[2] !== 'api' ||
@@ -98,7 +103,11 @@ async function Content({ params, searchParams }: Props) {
       Array.isArray(cursor)
     )
       notFound();
-    if (id !== undefined && (page !== 'opportunities' || !z.uuid().safeParse(id).success))
+    if (
+      id !== undefined &&
+      (!['opportunities', 'transactions', 'portfolio'].includes(page) ||
+        !z.uuid().safeParse(id).success)
+    )
       notFound();
     const { access, refresh } = await readSession();
     if (!access) redirect(refresh ? '/sign-in?expired=1' : '/sign-in');

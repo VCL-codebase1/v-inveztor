@@ -1,4 +1,6 @@
 import { useState } from 'react';
+import { TopUp } from './financier/TopUp';
+import { usePreview } from './Shell';
 import { Modal } from './Ui';
 
 export function Pin({
@@ -122,41 +124,46 @@ export function WalletActions({
   financier?: boolean;
   header?: boolean;
 }) {
+  const { empty } = usePreview();
   const [note, set] = useState('');
   return (
     <div className={header ? 'fi-top' : 'mt-2 flex flex-wrap gap-2'}>
-      <Modal
-        primary
-        label={header ? '+ Top up wallet' : 'Top up'}
-        title="Top up your wallet"
-        submit="I have sent it"
-        save={(d) => set(d.has('fail') ? 'Top-up failed' : 'Top-up pending')}
-      >
-        <p>
-          Send money from your{' '}
-          {financier
-            ? 'GTBank Operational Account (••3321)'
-            : 'Access Bank Operational Account (••6789)'}{' '}
-          to your wallet account.
-        </p>
-        <div className="grid grid-cols-2 gap-3">
-          <div>
-            <small>Wallet account number</small>Demo only
+      {financier ? (
+        <TopUp label={header ? '+ Top up wallet' : 'Top up'} />
+      ) : (
+        <Modal
+          primary
+          label={header ? '+ Top up wallet' : 'Top up'}
+          title="Top up your wallet"
+          submit="I have sent it"
+          save={(d) => set(d.has('fail') ? 'Top-up failed' : 'Top-up pending')}
+        >
+          <p>
+            Send money from your{' '}
+            {financier
+              ? 'GTBank Operational Account (••3321)'
+              : 'Access Bank Operational Account (••6789)'}{' '}
+            to your wallet account.
+          </p>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <small>Wallet account number</small>Demo only
+            </div>
+            <div>
+              <small>Account name</small>V-Inveztor L/PO ·{' '}
+              {financier ? 'Meridian Capital Ltd' : 'Nkiru Retail'}
+            </div>
           </div>
-          <div>
-            <small>Account name</small>V-Inveztor L/PO ·{' '}
-            {financier ? 'Meridian Capital Ltd' : 'Nkiru Retail'}
-          </div>
-        </div>
-        <label>
-          Amount you are sending (₦)
-          <input type="number" min="1" required defaultValue="3000000" />
-        </label>
-        <label className="mt-4 font-normal! text-slate-400">
-          <input type="checkbox" name="fail" /> Design preview · simulate a failed top-up
-        </label>
-      </Modal>
-      {!header && (
+          <label>
+            Amount you are sending (₦)
+            <input type="number" min="1" required defaultValue="3000000" />
+          </label>
+          <label className="mt-4 font-normal! text-slate-400">
+            <input type="checkbox" name="fail" /> Design preview · simulate a failed top-up
+          </label>
+        </Modal>
+      )}
+      {!header && !(financier && empty) && (
         <Modal
           label="Withdraw"
           title="Withdraw to bank"

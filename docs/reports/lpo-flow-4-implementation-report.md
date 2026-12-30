@@ -71,3 +71,5 @@ Open `/lpo/financier/opportunities/api` with an authenticated session for the se
 The API views use the existing server session and generated client. The design preview gate applies to both sets of pages. The invoice bidding contract does not cover PO bids, and an investment commitment requires disclosure acknowledgement. The preview never submits commitments, moves funds, changes security settings or sends support requests. Dashboard analytics, reports, disputes, support and bid history use examples only.
 
 Chrome checks covered all 14 preview pages at 1440 and 375 CSS pixels, including filters, dialogs and unread state. Frontend tests include mocked investor requests and notification updates. No signed-in backend end-to-end run or live writes were performed.
+
+See the [Flows 5 and 6 report](./lpo-flows-5-6-implementation-report.md) for the verified empty account, interactive detail screens and signed-in commitment and transaction reads.

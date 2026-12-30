@@ -1,6 +1,71 @@
 import { useState } from 'react';
 import { Badge, Hero, Card, Row, Stats, Modal } from '../Ui';
 import { DocumentRow, Upload } from '../Business';
+import { BankChange, Pin } from '../Actions';
+import { usePreview } from '../Shell';
+import { ngn } from './model';
+function Check({ index, title, note }: { index: number; title: string; note: string }) {
+  const [saved, save] = useState(false);
+  return (
+    <Row
+      title={
+        <Modal plain label={title} title={title} submit="Save" save={() => save(true)}>
+          <p>{note}</p>
+          {index === 0 ? (
+            <>
+              <label>
+                Primary contact name
+                <input required pattern=".*[^ ].*" />
+              </label>
+              <label>
+                Phone
+                <input required type="tel" pattern="[+]?[0-9]{7,15}" />
+              </label>
+            </>
+          ) : index < 5 ? (
+            <label>
+              Upload file
+              <input type="file" required accept=".pdf,.jpg,.jpeg,.png" />
+            </label>
+          ) : index === 5 ? (
+            <>
+              <label>
+                Bank
+                <select>
+                  <option>GTBank</option>
+                  <option>Access Bank</option>
+                  <option>Zenith Bank</option>
+                </select>
+              </label>
+              <label>
+                Account number
+                <input required inputMode="numeric" pattern="[0-9]{10}" maxLength={10} />
+              </label>
+            </>
+          ) : index === 6 ? (
+            <>
+              <Pin label="Choose a 4-digit PIN" name="new" />
+              <Pin label="Confirm PIN" name="confirm" />
+            </>
+          ) : (
+            <>
+              <div className="border border-slate-200 rounded-xl p-4 h-[110px]">
+                Agreement text supplied by Legal appears here.
+              </div>
+              <label>
+                <input type="checkbox" required /> I have read and accept the Investor Funding
+                Agreement.
+              </label>
+            </>
+          )}
+        </Modal>
+      }
+      action={<Badge text={saved ? 'Saved in preview' : 'Verified'} />}
+    >
+      {note}
+    </Row>
+  );
+}
 const checks = [
   ['Investor type and contact details', 'Corporate · Meridian Capital Ltd · primary contact'],
   ['Identity of authorised signatory', 'NIN slip or card'],
@@ -20,6 +85,7 @@ const details = {
   'Authorised signatory': 'Tunde Bakare · NIN verified',
 };
 export function Account({ kyc = false }) {
+  const { wallet } = usePreview();
   const [sent, set] = useState(false);
   const change = sent ? (
     'Change requested in preview'
@@ -60,20 +126,18 @@ export function Account({ kyc = false }) {
       />
       {kyc ? (
         <Card title="Verification checklist" action={change}>
-          {checks.map(([title, note]) => (
-            <Row key={title} title={title} action={<Badge text="Verified" />}>
-              {note}
-            </Row>
+          {checks.map(([title, note], i) => (
+            <Check key={title} title={title!} note={note!} index={i} />
           ))}
         </Card>
       ) : (
         <>
           <Card title="Investor details">
             <div className="fi-details">
-              <p>
+              <div>
                 Verified details are locked. To change them, request a change in V-Inveztor
                 Verification. {change}
-              </p>
+              </div>
               <dl>
                 {Object.entries(details).map(([k, v]) => (
                   <div key={k}>
@@ -85,10 +149,18 @@ export function Account({ kyc = false }) {
             </div>
           </Card>
           <Card title="Your accounts">
-            <Row title="Wallet (Master Account)" action={<code>₦12,500,000</code>}>
+            <Row title="Wallet (Master Account)" action={<code>{ngn(wallet.balance)}</code>}>
               Funds you bid with · held with the platform&apos;s partner bank
             </Row>
-            <Row title="GTBank · Meridian Capital Ltd" action={<Badge text="Verified" />}>
+            <Row
+              title="GTBank · Meridian Capital Ltd"
+              action={
+                <>
+                  <Badge text="Verified" />
+                  <BankChange />
+                </>
+              }
+            >
               <code>••••••3321 · Operational Account</code>
             </Row>
             <Row title="Settlement account">

@@ -241,7 +241,7 @@
 .fi-details {
   padding: 0 20px 20px;
 }
-.fi-details p {
+.fi-details > div {
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
@@ -249,7 +249,7 @@
   color: var(--soft);
   margin-bottom: 17px;
 }
-.fi-details button {
+.fi-details > div > button {
   font-weight: 600;
   color: var(--navy);
 }
@@ -370,5 +370,166 @@
   }
   .fi-actions {
     margin-bottom: 12px;
+  }
+}
+.lpo[data-financier='true'] {
+  & .lp-content > a:first-child {
+    font-weight: 650;
+    margin-bottom: -6px;
+  }
+  & .lp-content:has(> a:first-child) {
+    padding-top: 0;
+  }
+  & .lp-content:has(.fi-facts) td {
+    height: 46px;
+  }
+  & .lp-heading:has(+ .fi-facts),
+  & .lp-heading:has(+ .fi-bid) {
+    border: 0;
+  }
+  & .fi-facts {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    padding: 8px 20px 20px;
+  }
+  & .fi-full {
+    grid-template-columns: repeat(auto-fit, minmax(min(175px, 100%), 1fr));
+  }
+  & .fi-facts dt {
+    color: var(--muted);
+    font-size: 12px;
+    margin-bottom: 3px;
+  }
+  & .fi-facts dd {
+    font-weight: 650;
+    line-height: 1.17;
+    overflow-wrap: anywhere;
+  }
+  & dialog .fi-facts {
+    padding: 0;
+  }
+  & .fi-timeline .lp-steps {
+    padding: 24px 0 0;
+  }
+  & .fi-timeline svg {
+    background: none;
+    color: inherit;
+    padding: 0;
+    height: 16px;
+    width: 16px;
+    box-shadow: none;
+    margin: 0;
+  }
+  & .fi-timeline span {
+    margin-bottom: 6px;
+  }
+  & .fi-bid {
+    padding: 0 20px 20px;
+    display: grid;
+    gap: 12px;
+    font-size: 13px;
+  }
+  & .fi-bid > label {
+    font-weight: 650;
+  }
+  & .fi-bid > label input {
+    display: block;
+    margin-top: 5px;
+    width: 100%;
+    border: 1px solid #c6d4e8;
+    border-radius: 10px;
+    padding: 10px;
+  }
+  & .fi-bid > section {
+    border: 1px solid #dfe6f2;
+    border-radius: 14px;
+    padding: 14px;
+    line-height: 2;
+  }
+  & .fi-bid > small {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.6;
+  }
+  & dialog.lp-wide form {
+    font-family: var(--font-plus-jakarta-sans);
+  }
+  & dialog.lp-wide h2 {
+    font-size: 25px;
+  }
+  & dialog.lp-wide footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 18px;
+    flex-wrap: wrap;
+  }
+  & dialog.lp-wide footer :is(button, a) {
+    flex: 0 1 175px;
+    min-height: 45px;
+    display: grid;
+    place-items: center;
+  }
+  & dialog.lp-wide input[type='number'] {
+    height: 58px;
+  }
+  & dialog.lp-wide .lp-steps li {
+    min-width: 70px;
+  }
+  & dialog.lp-wide .lp-steps span {
+    width: 42px;
+    height: 42px;
+  }
+  & dialog.lp-wide .lp-steps li:before {
+    top: 20px;
+  }
+  &[data-empty='true'][data-page='wallet'] .lp-hero {
+    margin: 0;
+  }
+  &[data-empty='true'][data-page='opportunities'][data-api='false'] table {
+    table-layout: auto;
+    white-space: nowrap;
+  }
+  &[data-empty='true'][data-page='opportunities'][data-api='false'] th:nth-child(n) {
+    width: auto;
+    height: 33px;
+  }
+  &[data-empty='true'][data-page='opportunities'][data-api='false'] td {
+    height: 55px;
+  }
+  &[data-empty='true'][data-page='dashboard'] .lp-summary {
+    min-height: 198px;
+  }
+}
+.lpo[data-financier='true'][data-page] {
+  & dialog form > .fi-bank {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr));
+    gap: 12px;
+  }
+  & .lp-content:has(.fi-timeline) td {
+    height: 46px;
+  }
+  & .lp-content:has(.fi-timeline) th {
+    height: 33px;
+  }
+  & .fi-timeline li {
+    padding-inline: 12px;
+  }
+  &[data-empty='true'] .lp-summary {
+    padding-top: 27px;
+  }
+  &[data-empty='true'][data-page='dashboard'] .lp-bar {
+    height: 6px;
+  }
+  & .lp-content:has(.fi-facts) > a:first-child {
+    margin-bottom: -4px;
+  }
+  & .lp-lower .lp-row:has(.lp-avatar) {
+    min-height: 57px;
+    padding-block: 9px;
+  }
+  & .lp-lower .lp-row:has(.lp-avatar) small:empty {
+    display: none;
   }
 }
