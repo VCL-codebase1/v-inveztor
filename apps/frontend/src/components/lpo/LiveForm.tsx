@@ -1,4 +1,5 @@
 'use client';
+import { markNotificationRead } from '@/lib/lpo-notifications';
 import { useActionState } from 'react';
 import type { components } from '@v-inveztor/contracts';
 import { saveOrder } from '@/lib/lpo-actions';
@@ -169,6 +170,19 @@ export function FinanceForm({
         {applicationId ? 'Submit financing application' : 'Create financing draft'}
       </button>
       <span role="status">{message}</span>
+    </form>
+  );
+}
+
+export function ReadNotification({ id }: { id: string }) {
+  const [message, action, pending] = useActionState(markNotificationRead, '');
+  return (
+    <form action={action}>
+      <input type="hidden" name="notificationId" value={id} />
+      <button className="lp-outline" disabled={pending}>
+        Mark read
+      </button>
+      {message && <small role="alert">{message}</small>}
     </form>
   );
 }

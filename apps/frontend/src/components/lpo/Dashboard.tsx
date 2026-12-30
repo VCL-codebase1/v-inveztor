@@ -6,14 +6,20 @@ import { Card, Row } from './Ui';
 import { orders } from './orders';
 import { OrderTable } from './Trading';
 
-function Trend() {
-  const points = '22,115 107,105 191,109 276,89 360,77 445,81 529,60 614,40';
+export function Trend({ investor = false }: { investor?: boolean } = {}) {
+  const points = investor
+    ? '22,143 107,126 191,96 276,75 360,50 445,46 529,41 614,67'
+    : '22,115 107,105 191,109 276,89 360,77 445,81 529,60 614,40';
   return (
     <svg
       viewBox="0 0 636 207"
       className="w-full"
       role="img"
-      aria-label="Outstanding financing rose from March to October"
+      aria-label={
+        investor
+          ? 'Invested capital from March to October'
+          : 'Outstanding financing rose from March to October'
+      }
     >
       <defs>
         <linearGradient id="lp-line">
@@ -35,8 +41,15 @@ function Trend() {
         strokeLinejoin="round"
         strokeLinecap="round"
       />
-      <circle cx="614" cy="40" r="10" fill="#bfeae2" />
-      <circle cx="614" cy="40" r="5.5" stroke="#11a88e" strokeWidth="3" fill="white" />
+      <circle cx="614" cy={investor ? 67 : 40} r="10" fill="#bfeae2" />
+      <circle
+        cx="614"
+        cy={investor ? 67 : 40}
+        r="5.5"
+        stroke="#11a88e"
+        strokeWidth="3"
+        fill="white"
+      />
       {'Mar Apr May Jun Jul Aug Sep Oct'.split(' ').map((m, i) => (
         <text key={m} x={22 + i * 84.55} y="206" fontSize="12" textAnchor="middle" fill="#8998af">
           {m}

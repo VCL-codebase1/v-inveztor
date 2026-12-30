@@ -115,24 +115,37 @@ export function SecurityChange({ pin = false }: { pin?: boolean }) {
     </>
   );
 }
-export function WalletActions() {
+export function WalletActions({
+  financier = false,
+  header = false,
+}: {
+  financier?: boolean;
+  header?: boolean;
+}) {
   const [note, set] = useState('');
   return (
-    <div className="mt-2 flex flex-wrap gap-2">
+    <div className={header ? 'fi-top' : 'mt-2 flex flex-wrap gap-2'}>
       <Modal
         primary
-        label="Top up"
+        label={header ? '+ Top up wallet' : 'Top up'}
         title="Top up your wallet"
         submit="I have sent it"
         save={(d) => set(d.has('fail') ? 'Top-up failed' : 'Top-up pending')}
       >
-        <p>Send money from your Access Bank Operational Account (••6789) to your wallet account.</p>
+        <p>
+          Send money from your{' '}
+          {financier
+            ? 'GTBank Operational Account (••3321)'
+            : 'Access Bank Operational Account (••6789)'}{' '}
+          to your wallet account.
+        </p>
         <div className="grid grid-cols-2 gap-3">
           <div>
             <small>Wallet account number</small>Demo only
           </div>
           <div>
-            <small>Account name</small>V-Inveztor L/PO · Nkiru Retail
+            <small>Account name</small>V-Inveztor L/PO ·{' '}
+            {financier ? 'Meridian Capital Ltd' : 'Nkiru Retail'}
           </div>
         </div>
         <label>
@@ -143,44 +156,57 @@ export function WalletActions() {
           <input type="checkbox" name="fail" /> Design preview · simulate a failed top-up
         </label>
       </Modal>
-      <Modal
-        label="Withdraw"
-        title="Withdraw to bank"
-        submit="Confirm withdrawal"
-        save={(d) => set(d.has('fail') ? 'Withdrawal failed' : 'Withdrawal pending')}
-      >
-        <p>To Access Bank ••6789 · available ₦2,750,000</p>
-        <label>
-          Amount (₦)
-          <input type="number" min="1" max="2750000" required defaultValue="500000" />
-        </label>
-        <fieldset className="flex justify-center gap-2">
-          <legend className="mb-2 w-full text-center font-bold">
-            Enter your 4-digit transaction PIN
-          </legend>
-          {[1, 2, 3, 4].map((i) => (
+      {!header && (
+        <Modal
+          label="Withdraw"
+          title="Withdraw to bank"
+          submit="Confirm withdrawal"
+          save={(d) => set(d.has('fail') ? 'Withdrawal failed' : 'Withdrawal pending')}
+        >
+          <p>
+            To{' '}
+            {financier
+              ? 'GTBank ••3321 · available ₦9,800,000'
+              : 'Access Bank ••6789 · available ₦2,750,000'}
+          </p>
+          <label>
+            Amount (₦)
             <input
-              key={i}
-              aria-label={'PIN digit ' + i}
-              className="h-14 w-12! text-center"
-              type="password"
-              autoComplete="new-password"
-              inputMode="numeric"
-              maxLength={1}
+              type="number"
+              min="1"
+              max={financier ? 9800000 : 2750000}
               required
-              pattern="[0-9]"
-              onInput={(e) => {
-                if (e.currentTarget.validity.valid)
-                  (e.currentTarget.nextElementSibling as HTMLInputElement | null)?.focus();
-              }}
+              defaultValue="500000"
             />
-          ))}
-        </fieldset>
-        <label className="mt-4 font-normal! text-slate-400">
-          <input type="checkbox" name="fail" /> Design preview · simulate a failed payout
-        </label>
-      </Modal>
-      <BankChange />
+          </label>
+          <fieldset className="flex justify-center gap-2">
+            <legend className="mb-2 w-full text-center font-bold">
+              Enter your 4-digit transaction PIN
+            </legend>
+            {[1, 2, 3, 4].map((i) => (
+              <input
+                key={i}
+                aria-label={'PIN digit ' + i}
+                className="h-14 w-12! text-center"
+                type="password"
+                autoComplete="new-password"
+                inputMode="numeric"
+                maxLength={1}
+                required
+                pattern="[0-9]"
+                onInput={(e) => {
+                  if (e.currentTarget.validity.valid)
+                    (e.currentTarget.nextElementSibling as HTMLInputElement | null)?.focus();
+                }}
+              />
+            ))}
+          </fieldset>
+          <label className="mt-4 font-normal! text-slate-400">
+            <input type="checkbox" name="fail" /> Design preview · simulate a failed payout
+          </label>
+        </Modal>
+      )}
+      {!financier && <BankChange />}
       {note && <small role="status">Preview · {note}</small>}
     </div>
   );

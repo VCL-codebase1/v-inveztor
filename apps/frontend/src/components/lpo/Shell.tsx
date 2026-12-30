@@ -1,4 +1,6 @@
 'use client';
+import { financierApiSections } from '@/lib/lpo-financier-sections';
+import { WalletActions } from './Actions';
 import { Application } from './Application';
 import { Suspense, useContext, createContext, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
@@ -66,6 +68,41 @@ const nav = links.map(([key, label, Icon, group]) => ({
   icon: <Icon />,
   href: '/lpo/' + key,
 }));
+const navByKey = Object.fromEntries(nav.map((item) => [item.key, item]));
+const financierNav = [
+  ...nav.filter((item) => ['dashboard', 'profile', 'kyc'].includes(item.key)),
+  {
+    key: 'opportunities',
+    label: 'Opportunities',
+    group: 'Marketplace',
+    icon: <Icons.SearchOpportunitiesIcon />,
+  },
+  { ...navByKey.bidding!, key: 'bids', label: 'My bids' },
+  {
+    ...navByKey.financing!,
+    key: 'portfolio',
+    label: 'Portfolio',
+    group: 'Investments',
+    icon: (
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+      >
+        <circle cx="12" cy="12" r="9" />
+        <path d="M12 3v9h9" />
+      </svg>
+    ),
+  },
+  { ...navByKey.wallet!, label: 'Wallet' },
+  navByKey.transactions!,
+  { ...navByKey.disputes!, group: 'General' },
+  { ...navByKey.reports!, label: 'Reports', group: undefined },
+  ...nav.filter((item) => ['documents', 'notifications', 'support', 'settings'].includes(item.key)),
+].map((item) => ({ ...item, href: '/lpo/financier/' + item.key }));
 const initial = [
   ...buyers
     .slice(0, 3)
@@ -108,9 +145,10 @@ export function usePreview() {
 }
 export function LpoShell({ children }: { children: ReactNode }) {
   const path = usePathname();
+  const financier = path.split('/')[2] === 'financier';
   const empty = path === '/lpo/empty' || path.startsWith('/lpo/empty/');
   return (
-    <PreviewShell key={String(empty)} empty={empty} path={path}>
+    <PreviewShell key={String(empty) + financier + path.endsWith('/api')} empty={empty} path={path}>
       {children}
     </PreviewShell>
   );
@@ -125,14 +163,18 @@ function PreviewShell({
   children: ReactNode;
 }) {
   const router = useRouter();
-  const base = empty ? '/lpo/empty' : '/lpo';
+  const financier = path.split('/')[2] === 'financier';
+  const items = financier ? financierNav : nav;
+  const base = financier ? '/lpo/financier' : empty ? '/lpo/empty' : '/lpo';
   const [principals, setPrincipals] = useState(empty ? [] : initial);
   const approved = principals.filter((p) => p.status === 'Approved').map((p) => p.name);
   const apiMode = path.endsWith('/api');
   const current =
-    nav.find(
-      (item) => item.href === (apiMode ? path.slice(0, -4) : '/lpo' + path.slice(base.length)),
-    ) ?? nav[0]!;
+    items.find(
+      (item) =>
+        item.href ===
+        (apiMode ? path.slice(0, -4) : (financier ? base : '/lpo') + path.slice(base.length)),
+    ) ?? items[0]!;
   const [read, mark] = useState<number[]>([]);
   const [levels, setLevels] = useState<Record<string, number>>({});
   const [splits, setSplits] = useState<Record<string, number>>({});
@@ -159,7 +201,7 @@ function PreviewShell({
         'purchase-orders': 'Purchase orders',
       } as Record<string, string>
     )[current.key] ?? current.label;
-  const count = (empty ? 1 : 8) - read.length;
+  const count = (financier ? 3 : empty ? 1 : 8) - read.length;
   return (
     <Context.Provider
       value={{
@@ -181,28 +223,36 @@ function PreviewShell({
         icon: current.icon,
       }}
     >
-      <div className="lpo" data-empty={empty} data-page={current.key}>
+      <div
+        className="lpo"
+        data-financier={financier}
+        data-api={apiMode}
+        data-empty={empty}
+        data-page={current.key}
+      >
         <PortalShell
           key={path}
-          initials={apiMode ? 'V' : 'NR'}
+          initials={apiMode ? 'V' : financier ? 'MC' : 'NR'}
           brand={brand}
           contentClassName="lp-content"
           renderSidebar={(opts) => (
             <ProductSidebar
               brand={brand}
               onClose={opts?.onClose}
-              active={base + '/' + current.key}
-              items={nav
+              active={base + '/' + current.key + (apiMode ? '/api' : '')}
+              items={items
                 .filter(
                   (item) =>
                     !apiMode ||
-                    [
-                      'purchase-orders',
-                      'financing',
-                      'wallet',
-                      'transactions',
-                      'notifications',
-                    ].includes(item.key),
+                    (financier
+                      ? financierApiSections.includes(item.key)
+                      : [
+                          'purchase-orders',
+                          'financing',
+                          'wallet',
+                          'transactions',
+                          'notifications',
+                        ].includes(item.key)),
                 )
                 .map((item) => ({
                   ...item,
@@ -212,6 +262,15 @@ function PreviewShell({
               account={
                 apiMode ? (
                   <Link href="/profile">V-Inveztor Account →</Link>
+                ) : financier ? (
+                  <Link className="fi-account" href={base + '/profile'}>
+                    <b>MC</b>
+                    <span>
+                      Meridian Capital Ltd
+                      <br />
+                      <small>Financier · corporate</small>
+                    </span>
+                  </Link>
                 ) : (
                   <Link
                     href={base + '/profile'}
@@ -243,7 +302,11 @@ function PreviewShell({
               }
               notifications={apiMode ? undefined : { href: base + '/notifications', count }}
             >
-              {apiMode ? (
+              {financier ? (
+                apiMode ? null : (
+                  <WalletActions financier header />
+                )
+              ) : apiMode ? (
                 <Link className="lp-primary" href="/lpo/purchase-orders/api?id=new">
                   + New purchase order
                 </Link>
@@ -259,7 +322,7 @@ function PreviewShell({
             <div className="flex flex-wrap gap-4 py-2">
               <b>Authenticated API</b>
               <Link href="/credit-assessments">Credit assessments</Link>
-              <Link href="/lpo/purchase-orders">Return to preview</Link>
+              <Link href={financier ? base : '/lpo/purchase-orders'}>Return to preview</Link>
             </div>
           )}
           {children}
@@ -349,7 +412,7 @@ function PreviewShell({
             </form>
           )}
         </dialog>
-        {!empty && !dismissed && ['dashboard', 'profile'].includes(current.key) && (
+        {!financier && !empty && !dismissed && ['dashboard', 'profile'].includes(current.key) && (
           <div className="lp-tip">
             <button aria-label="Dismiss" className="float-right" onClick={() => dismiss(true)}>
               ×

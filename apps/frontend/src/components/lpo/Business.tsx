@@ -78,7 +78,7 @@ export function Profile() {
     </>
   );
 }
-function Upload({ add, label }: { add: (name: string) => void; label: string }) {
+export function Upload({ add, label }: { add: (name: string) => void; label: string }) {
   return (
     <Modal
       primary

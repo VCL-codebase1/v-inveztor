@@ -51,3 +51,23 @@ Under `apps/frontend/src`, the LPO route and stylesheet handle routing and style
 | pnpm openapi:diff                                              | FAIL. Existing required fields on invoice bids and investment commitments differ from the release baseline                                              |
 | Chrome at 1440px and 375px                                     | Opened vendor dialogs at both widths. Completed link and invite paths on desktop. Checked split, saved advance, NGN/USD switching and local submission. |
 | pnpm test:e2e                                                  | NOT RUN. No backend changes. Authenticated end-to-end behavior remains unverified                                                                       |
+
+## Verified financier flow
+
+With the development preview enabled, open `/lpo/financier`. The 14 screens use the supplied Meridian Capital examples. The vendor routes remain at `/lpo` and `/lpo/empty`. Use sample inputs only. The preview has local dialogs and fixed example times. Its transaction filters count five funding entries including both top-ups and two settlements, matching the seven listed rows. The artwork labels the tabs four and three.
+
+Open `/lpo/financier/opportunities/api` with an authenticated session for the separate API views. The sidebar lists these sections under `/lpo/financier/{section}/api`.
+
+| Section        | Contract coverage                                                                                          |
+| -------------- | ---------------------------------------------------------------------------------------------------------- |
+| profile        | Signed-in user from /users/me                                                                              |
+| kyc, documents | Visible verification submissions and associated document IDs. Status applies to the submission as a whole. |
+| opportunities  | Purchase-order source filter, current page and detail by opportunity ID                                    |
+| portfolio      | Account-wide investment commitments. The list has no product filter or realised returns.                   |
+| wallet         | Financial accounts and available and pending balances                                                      |
+| transactions   | Account-wide transactions                                                                                  |
+| notifications  | Account-wide list and individual mark-read action                                                          |
+
+The API views use the existing server session and generated client. The design preview gate applies to both sets of pages. The invoice bidding contract does not cover PO bids, and an investment commitment requires disclosure acknowledgement. The preview never submits commitments, moves funds, changes security settings or sends support requests. Dashboard analytics, reports, disputes, support and bid history use examples only.
+
+Chrome checks covered all 14 preview pages at 1440 and 375 CSS pixels, including filters, dialogs and unread state. Frontend tests include mocked investor requests and notification updates. No signed-in backend end-to-end run or live writes were performed.

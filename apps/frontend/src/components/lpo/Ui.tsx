@@ -100,8 +100,8 @@ export function Table({ heads, rows }: { heads: string[]; rows: ReactNode[][] })
       <table>
         <thead>
           <tr>
-            {heads.map((h) => (
-              <th key={h}>{h}</th>
+            {heads.map((h, i) => (
+              <th key={i}>{h}</th>
             ))}
           </tr>
         </thead>

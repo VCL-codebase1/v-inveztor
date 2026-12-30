@@ -1,3 +1,6 @@
+import { financierApiSections } from '@/lib/lpo-financier-sections';
+import { Financier } from '@/components/lpo/financier/Preview';
+import { InvestorActivity } from '@/components/lpo/financier/InvestorActivity';
 import { ApiActivity } from '@/components/lpo/ApiActivity';
 import { z } from 'zod';
 import { listOrganizations } from '@v-inveztor/account/features/organizations/queries';
@@ -85,6 +88,29 @@ async function Content({ params, searchParams }: Props) {
   const section = path[0] === 'empty' ? path.slice(1) : path;
 
   const { buyer, number, tab, cursor, id } = await searchParams;
+  if (path[0] === 'financier') {
+    const page = path[1] ?? 'dashboard';
+    if (path.length <= 2) return <Financier section={page} />;
+    if (
+      path.length !== 3 ||
+      path[2] !== 'api' ||
+      !financierApiSections.includes(page) ||
+      Array.isArray(cursor)
+    )
+      notFound();
+    if (id !== undefined && (page !== 'opportunities' || !z.uuid().safeParse(id).success))
+      notFound();
+    const { access, refresh } = await readSession();
+    if (!access) redirect(refresh ? '/sign-in?expired=1' : '/sign-in');
+    return (
+      <InvestorActivity
+        id={typeof id === 'string' ? id : undefined}
+        section={page}
+        access={access}
+        cursor={cursor}
+      />
+    );
+  }
   if (
     path.length === 2 &&
     path[1] === 'api' &&

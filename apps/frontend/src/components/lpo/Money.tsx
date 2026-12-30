@@ -37,7 +37,7 @@ function CopyCsv({ csv }: { csv: string }) {
     </button>
   );
 }
-function Csv({ rows, title = 'Transactions' }: { rows: string[][]; title?: string }) {
+export function Csv({ rows, title = 'Transactions' }: { rows: string[][]; title?: string }) {
   const csv = rows
     .map((row) => row.map((cell) => '"' + cell.replaceAll('"', '""') + '"').join(','))
     .join('\r\n');

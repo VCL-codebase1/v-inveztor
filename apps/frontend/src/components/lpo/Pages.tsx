@@ -39,4 +39,4 @@ export function PreviewPage({
   const Page = pages[section as keyof typeof pages];
   return <Page buyer={buyer} number={number} collections={collections} />;
 }
-export { Card, Row, Badge, Hero } from './Ui';
+export { Card, Row, Badge, Hero, Table } from './Ui';

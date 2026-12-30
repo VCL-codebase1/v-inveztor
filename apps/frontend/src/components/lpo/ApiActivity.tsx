@@ -2,17 +2,19 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { identityClient, bearer } from '@v-inveztor/account/lib/identity';
 import { money } from './orders';
-import { FinanceForm } from './LiveForm';
+import { ReadNotification, FinanceForm } from './LiveForm';
 import { Card, Row, Badge, Hero } from './Pages';
 
 export async function ApiActivity({
   section,
   access,
   cursor,
+  financier = false,
 }: {
   section: string;
   access: string;
   cursor?: string;
+  financier?: boolean;
 }) {
   const client = identityClient(),
     headers = bearer(access);
@@ -71,7 +73,13 @@ export async function ApiActivity({
               <Row
                 key={n.id}
                 title={n.title}
-                action={<Badge text={n.readAt ? 'Read' : 'Unread'} />}
+                action={
+                  financier && !n.readAt ? (
+                    <ReadNotification id={n.id} />
+                  ) : (
+                    <Badge text={n.readAt ? 'Read' : 'Unread'} />
+                  )
+                }
               >
                 {n.body} · {n.createdAt}
               </Row>
@@ -115,7 +123,14 @@ export async function ApiActivity({
         {rows.length ? rows : <p className="p-5">No matching records on this page.</p>}
       </Card>
       {data.page.hasMore && data.page.nextCursor && (
-        <Link href={'/lpo/' + section + '/api?cursor=' + encodeURIComponent(data.page.nextCursor)}>
+        <Link
+          href={
+            (financier ? '/lpo/financier/' : '/lpo/') +
+            section +
+            '/api?cursor=' +
+            encodeURIComponent(data.page.nextCursor)
+          }
+        >
           Next page →
         </Link>
       )}

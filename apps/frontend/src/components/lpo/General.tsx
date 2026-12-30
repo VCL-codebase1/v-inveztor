@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { usePreview } from './Shell';
 import { EmptyIcon, Badge, Card, Filters, Hero, Modal, Row, Stats, Table } from './Ui';
 
-const categories = ['All', 'Purchase orders', 'Bidding', 'Money', 'Disputes', 'Account'];
+const vendorCategories = ['All', 'Purchase orders', 'Bidding', 'Money', 'Disputes', 'Account'];
 const messages: [string, string, number][] = [
   ['Financier D awarded PO-0038', 'Lowest eligible financing cost · funding due within 6 hours', 2],
   ['Late payment: PO-0031 is 7 days overdue', 'Daily notice 7 · late fee ₦8,280 accrued so far', 3],
@@ -38,11 +38,14 @@ const messages: [string, string, number][] = [
   ['Your account was verified', 'Welcome to V-Inveztor L/PO', 5],
 ];
 const populatedUnread = [0, 1, 2, 3, 4, 5, 6, 15];
-export function Notifications() {
+export function Notifications({ investor }: { investor?: [string, string, number][] }) {
+  const categories = investor
+    ? ['All', 'Bidding', 'Money', 'Investments', 'Disputes', 'Account']
+    : vendorCategories;
   const [category, set] = useState('All');
   const { read, mark, empty } = usePreview();
-  const inbox = empty ? messages.slice(-1) : messages;
-  const unread = empty ? [0] : populatedUnread;
+  const inbox = investor ?? (empty ? messages.slice(-1) : messages);
+  const unread = investor ? [0, 1, 9] : empty ? [0] : populatedUnread;
   return (
     <>
       <Hero
@@ -95,7 +98,7 @@ const settings = [
   'Failed transactions',
   'Maturity reminders',
 ];
-export function Settings() {
+export function Settings({ investor = false }: { investor?: boolean } = {}) {
   const [two, setTwo] = useState(true);
   const [off, set] = useState<string[]>([]);
   return (
@@ -106,7 +109,16 @@ export function Settings() {
         tags={['PIN protected', two ? 'Two-factor on' : 'Two-factor off']}
       />
       <Card title="Notifications">
-        {settings.map((label) => (
+        {(investor
+          ? [
+              ...settings.slice(0, 3),
+              'New funding rounds, so you can prefund',
+              'Bid status: won, lost, locked',
+              'Wallet debits, top-ups and settlements',
+              ...settings.slice(6, 8),
+            ]
+          : settings
+        ).map((label) => (
           <Row
             title={label}
             key={label}
@@ -125,42 +137,46 @@ export function Settings() {
         ))}
       </Card>
       <Card title="Security">
-        <Row
-          title="Two-factor authentication"
-          action={
-            two ? (
-              <Modal
-                label="Turn off"
-                title="Turn off two-factor?"
-                submit="Turn off"
-                save={() => setTwo(false)}
-              >
-                <p>Anyone with your password could sign in. We will notify you.</p>
-              </Modal>
-            ) : (
-              <button className="lp-outline" onClick={() => setTwo(true)}>
-                Turn on
-              </button>
-            )
-          }
-        >
-          {two ? 'On' : 'Off'} · Preview
-        </Row>
+        {!investor && (
+          <Row
+            title="Two-factor authentication"
+            action={
+              two ? (
+                <Modal
+                  label="Turn off"
+                  title="Turn off two-factor?"
+                  submit="Turn off"
+                  save={() => setTwo(false)}
+                >
+                  <p>Anyone with your password could sign in. We will notify you.</p>
+                </Modal>
+              ) : (
+                <button className="lp-outline" onClick={() => setTwo(true)}>
+                  Turn on
+                </button>
+              )
+            }
+          >
+            {two ? 'On' : 'Off'} · Preview
+          </Row>
+        )}
         <Row title="Password" action={<SecurityChange />}>
           Last changed 40 days ago
         </Row>
         <Row title="Transaction PIN" action={<SecurityChange pin />}>
-          Required for withdrawals and transfers
+          {investor ? 'Required for wallet withdrawals' : 'Required for withdrawals and transfers'}
         </Row>
       </Card>
-      <Card title="Agreements">
-        <DocumentRow
-          name="Platform Terms of Service"
-          version="v2.1"
-          note="Review and accept to keep trading"
-          status="Action required"
-        />
-      </Card>
+      {!investor && (
+        <Card title="Agreements">
+          <DocumentRow
+            name="Platform Terms of Service"
+            version="v2.1"
+            note="Review and accept to keep trading"
+            status="Action required"
+          />
+        </Card>
+      )}
       <Card title="Login & session security">
         <Row
           title="Managed in V-Inveztor Account"
@@ -177,38 +193,54 @@ export function Settings() {
     </>
   );
 }
-export function Disputes() {
+export function Disputes({ investor = false }: { investor?: boolean } = {}) {
   const { empty } = usePreview();
   const [rows, set] = useState<string[][]>(
-    empty
-      ? []
-      : [
+    investor
+      ? [
           [
-            'DSP-0007',
-            'PO-0039',
-            'Purchase order',
-            '01/10/2026 09:15',
-            '31h left',
+            'DSP-0003',
+            'PO-0031',
+            'Payment',
+            '30/09/2026 10:20',
+            '20h left',
             'Under review',
-            'Not eligible decision: duplicate PO reference',
+            'Payment overdue',
           ],
-          [
-            'DSP-0006',
-            'DSB-0405',
-            'Disbursement',
-            '28/09/2026',
-            '—',
-            'Resolved',
-            'Delayed disbursement',
+        ]
+      : empty
+        ? []
+        : [
+            [
+              'DSP-0007',
+              'PO-0039',
+              'Purchase order',
+              '01/10/2026 09:15',
+              '31h left',
+              'Under review',
+              'Not eligible decision: duplicate PO reference',
+            ],
+            [
+              'DSP-0006',
+              'DSB-0405',
+              'Disbursement',
+              '28/09/2026',
+              '—',
+              'Resolved',
+              'Delayed disbursement',
+            ],
           ],
-        ],
   );
   const count = rows.filter((r) => r[5] !== 'Resolved').length;
   return (
     <>
       <Hero
         title="Disputes"
-        description="Raise an issue with a purchase order, payment or disbursement. We aim to resolve every dispute within 48 hours."
+        description={
+          investor
+            ? 'Raise an issue with an investment or a payment. We aim to resolve every dispute within 48 hours.'
+            : 'Raise an issue with a purchase order, payment or disbursement. We aim to resolve every dispute within 48 hours.'
+        }
         tags={[count + ' open', '48-hour target']}
       />
       <Stats
@@ -243,7 +275,7 @@ export function Disputes() {
             <p>We aim to resolve every dispute within 48 hours.</p>
             <label>
               What is this about?
-              {empty ? (
+              {empty || investor ? (
                 <input name="ref" required />
               ) : (
                 <select name="ref" defaultValue="PO-0043">
@@ -258,7 +290,7 @@ export function Disputes() {
               <select name="category" defaultValue="Purchase order">
                 <option>Purchase order</option>
                 <option>Payment</option>
-                <option>Disbursement</option>
+                <option>{investor ? 'Investment' : 'Disbursement'}</option>
               </select>
             </label>
             <label>
@@ -347,7 +379,7 @@ const faq = [
     'The winning financier has six hours to fund. Check your Operational Account for the confirmed disbursement.',
   ],
 ];
-export function Support() {
+export function Support({ investor = false }: { investor?: boolean } = {}) {
   const { empty } = usePreview();
   const [tickets, set] = useState<string[]>([]);
   return (
@@ -415,13 +447,30 @@ export function Support() {
         {empty ? (
           !tickets.length && <p className="lp-none">No tickets yet.</p>
         ) : (
-          <Row title={<code>TKT-2041</code>} action={<Badge text="Resolved" />}>
-            Wallet or withdrawal
+          <Row
+            title={<code>{investor ? 'TKT-2012' : 'TKT-2041'}</code>}
+            action={<Badge text="Resolved" />}
+          >
+            {investor ? 'Wallet or settlement' : 'Wallet or withdrawal'}
           </Row>
         )}
       </Card>
       <Card title="Frequently asked questions">
-        {faq.map(([q, a]) => (
+        {(investor
+          ? [
+              [
+                'Why do I need 1.5× the purchase order in my wallet?',
+                'This amount stays committed while your bid is active. If you win, only your bid amount is debited.',
+              ],
+              [
+                'How is my return worked out?',
+                'Multiply the financed amount by your accepted rate.',
+              ],
+              ['When do I get paid?', 'Settlement follows within 24 hours of buyer repayment.'],
+              ['Can I change or withdraw a bid?', 'Submitted bids are final.'],
+            ]
+          : faq
+        ).map(([q, a]) => (
           <details key={q}>
             <summary>{q}</summary>
             <p>{a}</p>
