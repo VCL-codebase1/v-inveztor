@@ -63,7 +63,7 @@ export function ProductHeader({
   notifications,
   children,
 }: {
-  title: string;
+  title: ReactNode;
   notifications?: { href: string; count: number };
   children?: ReactNode;
 }) {

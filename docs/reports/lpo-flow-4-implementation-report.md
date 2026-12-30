@@ -1,0 +1,44 @@
+# LPO Flow 4 implementation report
+
+Branch `lpo` · 30 December 2026 · frontend only
+
+## Scope and entry points
+
+Use the existing development server with `FRONTEND_DESIGN_PREVIEW=1`. The preview gate remains in place for all routes, including authenticated API pages.
+
+- Open `/lpo/purchase-orders` and select a PO number. The ten supplied examples include review, rejection, funding, milestones, delivery and settlement. Filtered empty results offer a reset.
+- Use the dashboard for the simulated assessment queue and retry. Principal invitations, applications, document previews, KYC changes, disputes, payments and security dialogs are local simulations. Use synthetic data. Reloading resets the preview.
+- Open `/lpo/purchase-orders/api` for authenticated data. Use the header to create a draft. Open a draft to edit, attach an existing document ID or submit. A submitted PO can start a separate financing draft. Open Financing to submit it.
+- Authenticated sidebar pages use `/lpo/financing/api`, `/lpo/wallet/api`, `/lpo/transactions/api` and `/lpo/notifications/api`. Only financing is filtered by product, after pagination. Other activity is account-wide. The existing credit assessment page supports purchase order financing.
+
+## Approved operations
+
+| Sprint | Operations                                                                                                                                                                                                                                   |
+| ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| S2     | listOrganizations                                                                                                                                                                                                                            |
+| S5     | listPurchaseOrders, getPurchaseOrder, createPurchaseOrder, updatePurchaseOrder, attachPurchaseOrderDocument, submitPurchaseOrder, createFinancingApplication, listFinancingApplications, getFinancingApplication, submitFinancingApplication |
+| S7     | listFinancialAccounts, getAccountBalance, listTransactions, listNotifications                                                                                                                                                                |
+
+No OpenAPI, governance, runtime coverage, database or migration changes. Session tokens stay server-side. API writes use the generated client and backend authorization. The financing request takes organization and currency from the signed-in PO lookup. No live writes were made during verification.
+
+## Coverage gaps
+
+- No approved PO cancellation, buyer platform search or linking, PO-specific bid, milestone evidence approval, delivery acceptance or late settlement operations. Financing withdrawal is separate from PO cancellation.
+- The credit assessment contract covers purchase order financing. It does not specify the combined execution capability and buyer eligibility decision shown in the preview.
+- No matching dispute, agreement acceptance, verified KYC change request, top-up, withdrawal, bank change, PIN change, signed-in password change or 2FA toggle operations. Account password reset and verification submissions are separate flows.
+- Upload intents and document attachment exist. The authenticated form accepts existing IDs. Direct file transfer, the PO document list, FX quotes and the fee breakdown are absent from this implementation. The principal lookup and assessment choices are simulated. The preview retains vendor data where the supplied investor and vendor screens differ.
+
+## Files
+
+Under `apps/frontend/src`, the LPO route and stylesheet handle routing and styles, including the isolated chat composer. The LPO shell, pages, UI, business, dashboard, general, money, trading and order components implement the designs. Actions, Application and OrderDetail contain preview interactions. ProductNavigation accepts a dynamic header title. ApiActivity, LiveForm and the lpo-orders and lpo-actions libraries handle authenticated requests. Tests are in `apps/frontend/tests/lpo*.test.ts`.
+
+## Validation
+
+| Command or check                                               | Result                                                                                                         |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| pnpm lint, pnpm typecheck, pnpm test, pnpm build               | PASS. Includes 12 LPO tests with mocked API requests                                                           |
+| pnpm openapi:lint, pnpm openapi:check, pnpm openapi:mock:check | PASS. Three unused-schema warnings                                                                             |
+| pnpm format:check                                              | FAIL. Ten unchanged principal portal files                                                                     |
+| pnpm openapi:diff                                              | FAIL. Existing required fields on invoice bids and investment commitments differ from the release baseline     |
+| Desktop Chrome                                                 | Checked the chat composer, execution detail, new application, withdrawal, PIN, dispute and bank change dialogs |
+| pnpm test:e2e                                                  | NOT RUN. No backend changes. Authenticated end-to-end behavior remains unverified                              |

@@ -1,7 +1,8 @@
+import { WalletActions } from './Actions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePreview } from './Shell';
-import { EmptyState, Badge, Bar, Card, Filters, Hero, Modal, Row, Stats, Table } from './Ui';
+import { EmptyState, Badge, Bar, Card, Filters, Hero, Row, Stats, Table } from './Ui';
 import { money } from './orders';
 
 type Movement = [string, string, string, string];
@@ -57,10 +58,7 @@ export function Wallet() {
                 Nothing to withdraw yet
               </small>
             ) : (
-              <Modal key="withdraw" primary title="Withdraw" label="Withdraw">
-                Operational Account · ₦2,750,000 available. Withdrawals are unavailable in the
-                design preview.
-              </Modal>
+              <WalletActions key="wallet" />
             ),
           ],
         ]}

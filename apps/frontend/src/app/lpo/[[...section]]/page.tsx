@@ -1,3 +1,10 @@
+import { ApiActivity } from '@/components/lpo/ApiActivity';
+import { z } from 'zod';
+import { listOrganizations } from '@v-inveztor/account/features/organizations/queries';
+import { FinanceForm, LiveForm } from '@/components/lpo/LiveForm';
+import { OrderDetail } from '@/components/lpo/Pages';
+import { toRow } from '@/components/lpo/orders';
+import { getPurchaseOrder } from '@/lib/lpo-orders';
 import { Suspense } from 'react';
 import { notFound, redirect } from 'next/navigation';
 import { readSession } from '@v-inveztor/account/lib/session';
@@ -10,9 +17,56 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-async function ApiOrders({ cursor }: { cursor?: string }) {
+async function ApiOrders({
+  cursor,
+  id,
+  section,
+}: {
+  cursor?: string;
+  id?: string;
+  section: string;
+}) {
   const { access, refresh } = await readSession();
   if (!access) redirect(refresh ? '/sign-in?expired=1' : '/sign-in');
+  if (section !== 'purchase-orders')
+    return <ApiActivity access={access} section={section} cursor={cursor} />;
+  if (id === 'new') {
+    const orgs = await listOrganizations(access, cursor);
+    if (orgs.status === 401) redirect('/sign-in?expired=1');
+    if (!orgs.result) return <p role="alert">Could not load organizations.</p>;
+    const { organizations, page } = orgs.result;
+    return (
+      <>
+        <LiveForm organizations={organizations.map(({ id, legalName }) => ({ id, legalName }))} />
+        {page.hasMore && page.nextCursor && (
+          <a href={'?id=new&cursor=' + encodeURIComponent(page.nextCursor)}>More organizations →</a>
+        )}
+      </>
+    );
+  }
+  if (id !== undefined) {
+    if (!z.uuid().safeParse(id).success) notFound();
+    const result = await getPurchaseOrder(access, id);
+    if (result.status === 401) redirect('/sign-in?expired=1');
+    if (result.status === 404) notFound();
+    if (!result.order)
+      return (
+        <p role="alert">
+          {result.status === 403
+            ? 'You do not have permission to view this order.'
+            : 'Could not load purchase order.'}
+        </p>
+      );
+    return (
+      <>
+        {result.order.status === 'submitted' && (
+          <FinanceForm orderId={result.order.id} currency={result.order.currency} />
+        )}
+        <OrderDetail live order={toRow(result.order)} />
+        {result.order.status === 'draft' && <LiveForm order={result.order} />}
+      </>
+    );
+  }
   const result = await listPurchaseOrders(access, cursor);
   if (result.status === 401) redirect('/sign-in?expired=1');
   if (!result.rows)
@@ -30,11 +84,17 @@ async function Content({ params, searchParams }: Props) {
   const { section: path = [] } = await params;
   const section = path[0] === 'empty' ? path.slice(1) : path;
 
-  const { buyer, number, tab, cursor } = await searchParams;
-  if (path.join('/') === 'purchase-orders/api') {
+  const { buyer, number, tab, cursor, id } = await searchParams;
+  if (
+    path.length === 2 &&
+    path[1] === 'api' &&
+    path[0] &&
+    ['purchase-orders', 'wallet', 'transactions', 'financing', 'notifications'].includes(path[0])
+  ) {
     if (cursor !== undefined && (typeof cursor !== 'string' || !cursor))
       redirect('/lpo/purchase-orders/api');
-    return <ApiOrders cursor={cursor} />;
+    if (Array.isArray(id)) notFound();
+    return <ApiOrders section={path[0]} cursor={cursor} id={id} />;
   }
   if (section.length > 1) notFound();
   return (

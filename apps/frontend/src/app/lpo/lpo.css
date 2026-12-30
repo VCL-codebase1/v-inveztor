@@ -621,19 +621,19 @@
 .lpo dialog {
   margin: auto;
   border-radius: 20px;
-  width: min(420px, 90vw);
+  width: min(440px, 92vw);
   color: inherit;
 }
 .lpo dialog::backdrop {
-  background: #0d224277;
+  background: #080e1b8c;
 }
-.lpo form {
+.lpo dialog form {
   display: grid;
-  gap: 16px;
-  padding: 26px;
+  gap: 14px;
+  padding: 24px;
   overflow-wrap: anywhere;
 }
-.lpo form :is(input, select, textarea) {
+.lpo dialog form :is(input:not([type='checkbox']), select, textarea) {
   display: block;
   border: var(--line);
   border-radius: 9px;
@@ -914,4 +914,150 @@
   .lp-step > :last-child:not(div) {
     margin-left: 42px;
   }
+}
+.lpo dialog {
+  background: white;
+  box-shadow: 0 28px 70px #0004;
+  max-height: 94dvh;
+}
+.lpo dialog form label {
+  font-size: 13px;
+  font-weight: 700;
+}
+.lpo dialog :is(input, textarea, select) {
+  font:
+    400 14px/18px var(--font-inter),
+    sans-serif;
+  color: #101828;
+  border-color: #c6d4e8;
+}
+.lpo dialog textarea {
+  min-height: 90px;
+}
+.lpo dialog p {
+  color: var(--soft);
+  line-height: 1.5;
+  font-size: 13.5px;
+}
+.lpo dialog form:invalid button[type='submit'] {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.lpo dialog footer button {
+  min-height: 38px;
+  padding-inline: 16px;
+  font-size: 13.5px;
+}
+.lp-steps {
+  display: flex;
+  overflow: auto;
+  padding: 14px 12px 24px;
+}
+.lp-steps li {
+  flex: 1;
+  min-width: 85px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 600;
+  position: relative;
+  color: var(--navy);
+}
+.lp-steps li:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  top: 23px;
+  left: 50%;
+  width: 100%;
+  height: 2px;
+  background: currentColor;
+}
+.lp-steps span {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border: 2px solid currentColor;
+  border-radius: 50%;
+  width: 48px;
+  height: 48px;
+  margin: 0 auto 12px;
+  background: white;
+}
+.lp-steps [data-state='done'] span {
+  background: var(--navy);
+  color: white;
+}
+.lp-steps [data-state='later'] {
+  color: #888;
+}
+.lp-steps [data-state='failed'] {
+  color: #ef4055;
+}
+.lpo dialog .lp-steps {
+  padding: 0;
+}
+.lpo dialog .lp-steps li {
+  min-width: 66px;
+  font-size: 9px;
+}
+.lpo dialog .lp-steps span {
+  width: 34px;
+  height: 34px;
+  margin-bottom: 5px;
+}
+.lpo dialog .lp-steps li::before {
+  top: 16px;
+}
+.lp-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 16px;
+  padding: 16px 20px;
+  overflow-wrap: anywhere;
+}
+.lp-fields dt {
+  color: var(--muted);
+  font-size: 12px;
+  margin-bottom: 3px;
+}
+.lp-fields dd {
+  font-weight: 700;
+}
+.lp-card > form :is(input:not([type='hidden']), select, textarea) {
+  display: block;
+  width: 100%;
+  border: var(--line);
+  padding: 10px;
+  border-radius: 10px;
+  margin-top: 6px;
+}
+.lpo dialog h3 {
+  font-size: 16px;
+  font-weight: 700;
+  border-top: var(--line);
+  padding-top: 14px;
+}
+.lpo dialog {
+  font:
+    400 14px/1.22 var(--font-inter),
+    sans-serif;
+  color: #0b1526;
+  text-align: left;
+  white-space: normal;
+}
+.lpo dialog [hidden] {
+  display: none;
+}
+.lpo dialog :is(.lp-primary, .lp-outline) {
+  margin: 0;
+}
+.lpo dialog form {
+  max-width: 100%;
+  grid-template-columns: minmax(0, 1fr);
+}
+.lpo dialog form :is(input, textarea, select) {
+  min-width: 0;
+}
+.lpo dialog form > div {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
 }

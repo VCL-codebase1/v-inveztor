@@ -1,4 +1,4 @@
-import { usePreview } from './Shell';
+import { BankChange } from './Actions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { DocumentsNavIcon } from '../portal/PortalSidebarIcons';
@@ -28,7 +28,6 @@ const checks = [
   ['Transaction PIN', 'Created'],
 ];
 export function Profile() {
-  const { empty } = usePreview();
   return (
     <>
       <Hero
@@ -64,18 +63,7 @@ export function Profile() {
         <Row title="Nkiru Obi">Contact person · Director · NIN verified</Row>
       </Card>
       <Card title="Bank account">
-        <Row
-          title="Access Bank · Nkiru Retail Ltd"
-          action={
-            <Link
-              className="lp-outline"
-              href={empty ? '/verification' : '/lpo/wallet'}
-              prefetch={false}
-            >
-              {empty ? 'Change' : 'Wallet'}
-            </Link>
-          }
-        >
+        <Row title="Access Bank · Nkiru Retail Ltd" action={<BankChange />}>
           <code>••••••6789 · Operational Account</code>
         </Row>
       </Card>
@@ -106,6 +94,7 @@ function Upload({ add, label }: { add: (name: string) => void; label: string }) 
   );
 }
 export function Kyc() {
+  const [requested, request] = useState(false);
   const [file, set] = useState('');
   return (
     <>
@@ -128,9 +117,29 @@ export function Kyc() {
       <Card
         title="Verified information"
         action={
-          <Link href="/verification" prefetch={false} className="lp-outline">
-            Request a change
-          </Link>
+          <Modal
+            title="Request a change"
+            label={requested ? 'Change requested' : 'Request a change'}
+            save={() => request(true)}
+            submit="Send request"
+          >
+            <p>
+              Changes to verified details go through compliance review. Your current details stay
+              active until approved.
+            </p>
+            <label>
+              What needs to change?
+              <select>
+                {checks.map(([title]) => (
+                  <option key={title}>{title}</option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Details
+              <textarea required />
+            </label>
+          </Modal>
         }
       >
         {checks.map(([title, note]) => (
@@ -169,7 +178,8 @@ function DocumentRow({
   status: string;
   version?: string;
 }) {
-  const review = status === 'Action required';
+  const [accepted, accept] = useState(false);
+  const review = !accepted && status === 'Action required';
   return (
     <div className="lp-row">
       <DocumentsNavIcon />
@@ -177,12 +187,20 @@ function DocumentRow({
         <strong>{name}</strong> <code className="text-[#8998af]">{version}</code>
         <small>{note}</small>
       </div>
-      <Badge text={status} />
-      <Modal title={name} label={review ? 'Review' : 'View'} primary={review}>
-        <p>
-          {version} {note}
+      <Badge text={accepted ? 'Accepted' : status} />
+      <Modal
+        save={review ? () => accept(true) : undefined}
+        submit="Accept"
+        title={[name, version].join(' ')}
+        label={review ? 'Review' : 'View'}
+        primary={review}
+      >
+        <p>{accepted ? 'Accepted in preview' : note}</p>
+        <p className="min-h-36 rounded-xl border border-slate-200 p-3">
+          {version
+            ? 'Agreement text supplied by Legal appears here.'
+            : 'Document preview · ' + name}
         </p>
-        <p>{status} · Only document metadata is available in this preview.</p>
       </Modal>
     </div>
   );

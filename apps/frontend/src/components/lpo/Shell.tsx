@@ -1,13 +1,14 @@
 'use client';
-import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
+import { Application } from './Application';
+import { Suspense, useContext, createContext, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { useRouter, usePathname } from 'next/navigation';
+import { useSearchParams, useRouter, usePathname } from 'next/navigation';
 import { PortalShell } from '../portal/PortalShell';
 import { ProductHeader, ProductSidebar } from '../portal/ProductNavigation';
 import * as Icons from '../portal/PortalSidebarIcons';
 import { ZurixChat } from '../zurix/ZurixChat';
-import { buyers, money, type OrderRow } from './orders';
+import { buyers, orders, money, type OrderRow } from './orders';
 
 const links = [
   ['dashboard', 'Dashboard', Icons.DashboardNavIcon],
@@ -87,6 +88,8 @@ type Preview = {
   setPrincipals: (items: typeof initial) => void;
   approved: string[];
 
+  statuses: Record<string, string>;
+  changeStatus: (id: string, status: string) => void;
   drafts: OrderRow[];
   read: number[];
   mark: (ids: number[]) => void;
@@ -121,14 +124,17 @@ function PreviewShell({
   const base = empty ? '/lpo/empty' : '/lpo';
   const [principals, setPrincipals] = useState(empty ? [] : initial);
   const approved = principals.filter((p) => p.status === 'Approved').map((p) => p.name);
-  const apiMode = path === '/lpo/purchase-orders/api';
+  const apiMode = path.endsWith('/api');
   const current =
     nav.find(
-      (item) => item.href === (apiMode ? '/lpo/purchase-orders' : '/lpo' + path.slice(base.length)),
+      (item) => item.href === (apiMode ? path.slice(0, -4) : '/lpo' + path.slice(base.length)),
     ) ?? nav[0]!;
   const [read, mark] = useState<number[]>([]);
+  const [statuses, update] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<OrderRow[]>([]);
   const [dismissed, dismiss] = useState(false);
+  const [error, setError] = useState('');
+  const [generation, reset] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
   const newOrder = () =>
     approved.length ? dialog.current?.showModal() : router.push(base + '/principals');
@@ -157,6 +163,8 @@ function PreviewShell({
         principals,
         setPrincipals,
         approved,
+        statuses,
+        changeStatus: (id, status) => update((old) => ({ ...old, [id]: status })),
         drafts,
         read,
         mark,
@@ -175,11 +183,23 @@ function PreviewShell({
               brand={brand}
               onClose={opts?.onClose}
               active={base + '/' + current.key}
-              items={nav.map((item) => ({
-                ...item,
-                href: base + '/' + item.key,
-                badge: !apiMode && item.key === 'notifications' ? Math.min(3, count) : 0,
-              }))}
+              items={nav
+                .filter(
+                  (item) =>
+                    !apiMode ||
+                    [
+                      'purchase-orders',
+                      'financing',
+                      'wallet',
+                      'transactions',
+                      'notifications',
+                    ].includes(item.key),
+                )
+                .map((item) => ({
+                  ...item,
+                  href: base + '/' + item.key + (apiMode ? '/api' : ''),
+                  badge: !apiMode && item.key === 'notifications' ? Math.min(3, count) : 0,
+                }))}
               account={
                 apiMode ? (
                   <Link href="/profile">V-Inveztor Account →</Link>
@@ -203,11 +223,21 @@ function PreviewShell({
           )}
           header={
             <ProductHeader
-              title={title}
+              title={
+                current.key === 'purchase-orders' ? (
+                  <Suspense fallback={title}>
+                    <OrderTitle />
+                  </Suspense>
+                ) : (
+                  title
+                )
+              }
               notifications={apiMode ? undefined : { href: base + '/notifications', count }}
             >
               {apiMode ? (
-                <Link href="/lpo/purchase-orders">Return to preview</Link>
+                <Link className="lp-primary" href="/lpo/purchase-orders/api?id=new">
+                  + New purchase order
+                </Link>
               ) : (
                 <button className="lp-primary" onClick={newOrder}>
                   + New PO application
@@ -216,56 +246,70 @@ function PreviewShell({
             </ProductHeader>
           }
         >
+          {apiMode && (
+            <div className="flex flex-wrap gap-4 py-2">
+              <b>Authenticated API</b>
+              <Link href="/credit-assessments">Credit assessments</Link>
+              <Link href="/lpo/purchase-orders">Return to preview</Link>
+            </div>
+          )}
           {children}
         </PortalShell>
-        <dialog ref={dialog}>
+        <dialog
+          ref={dialog}
+          onClose={() => {
+            setError('');
+            reset((v) => v + 1);
+          }}
+        >
           <form
             onSubmit={(e) => {
               e.preventDefault();
               const data = new FormData(e.currentTarget);
-              const number = 'Draft ' + (drafts.length + 1);
+              const number = String(data.get('number')).trim() || 'Draft ' + (drafts.length + 1);
+              if ([...drafts, ...orders].some((o) => o.number === number)) {
+                setError('This PO number is already in use.');
+                return;
+              }
+              if (
+                (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit' &&
+                !data.has('declare')
+              ) {
+                setError('Confirm the declaration first.');
+                return;
+              }
               setDrafts([
                 {
-                  id: number,
+                  id: 'draft-' + number,
                   number,
                   buyer: String(data.get('buyer')),
                   supplier: String(data.get('supplier')),
-                  amount: money(String(data.get('amount'))),
+                  amount: money(String(data.get('amount')), String(data.get('currency'))),
+                  issue: String(data.get('issue')).split('-').reverse().join('/'),
                   due: String(data.get('due')).split('-').reverse().join('/'),
-                  status: 'Draft',
+                  status:
+                    (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit'
+                      ? 'Under review'
+                      : 'Draft',
                 },
                 ...drafts,
               ]);
               e.currentTarget.reset();
+              router.push(base + '/purchase-orders');
               dialog.current?.close();
             }}
           >
-            <h2>New PO application</h2>
-            <p>Preview only. Drafts appear in Purchase Orders until you reload.</p>
-            <label>
-              Principal
-              <select name="buyer">
-                {approved.map((b) => (
-                  <option key={b}>{b}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Supplier
-              <input required name="supplier" />
-            </label>
-            <label>
-              Order value (₦)
-              <input required name="amount" inputMode="decimal" pattern="[0-9]+([.][0-9]{1,4})?" />
-            </label>
-            <label>
-              Delivery due
-              <input required name="due" type="date" />
-            </label>
-            <button className="lp-primary">Save local draft</button>
-            <button type="button" onClick={() => dialog.current?.close()}>
-              Cancel
-            </button>
+            <Application key={generation} approved={approved} />
+            {error && <p role="alert">{error}</p>}
+            <footer className="flex flex-wrap justify-end gap-2">
+              <button className="lp-outline" type="button" onClick={() => dialog.current?.close()}>
+                Cancel
+              </button>
+              <button className="lp-outline">Save local draft</button>
+              <button value="submit" className="lp-primary">
+                Submit for confirmation
+              </button>
+            </footer>
           </form>
         </dialog>
         {!empty && !dismissed && ['dashboard', 'profile'].includes(current.key) && (
@@ -283,4 +327,13 @@ function PreviewShell({
       </div>
     </Context.Provider>
   );
+}
+
+function OrderTitle() {
+  const query = useSearchParams();
+  return query.get('id') === 'new'
+    ? 'New purchase order'
+    : query.has('id') || query.has('number')
+      ? 'Purchase order details'
+      : 'Purchase orders';
 }

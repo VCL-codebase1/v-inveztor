@@ -1,3 +1,6 @@
+import { SecurityChange } from './Actions';
+import { orders } from './orders';
+import { ProgressSteps } from './Ui';
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePreview } from './Shell';
@@ -92,16 +95,14 @@ const settings = [
   'Maturity reminders',
 ];
 export function Settings() {
+  const [two, setTwo] = useState(true);
   const [off, set] = useState<string[]>([]);
   return (
     <>
       <Hero
         title="Settings"
         description="Control how and when we reach you, and keep your account secure."
-        tags={[
-          'PIN protected',
-          settings.slice(0, 2).filter((s) => !off.includes(s)).length + ' channels on',
-        ]}
+        tags={['PIN protected', two ? 'Two-factor on' : 'Two-factor off']}
       />
       <Card title="Notifications">
         {settings.map((label) => (
@@ -124,23 +125,30 @@ export function Settings() {
       </Card>
       <Card title="Security">
         <Row
-          title="Password"
+          title="Two-factor authentication"
           action={
-            <Link className="lp-outline" href="/forgot-password">
-              Change
-            </Link>
+            two ? (
+              <Modal
+                label="Turn off"
+                title="Turn off two-factor?"
+                submit="Turn off"
+                save={() => setTwo(false)}
+              >
+                <p>Anyone with your password could sign in. We will notify you.</p>
+              </Modal>
+            ) : (
+              <button className="lp-outline" onClick={() => setTwo(true)}>
+                Turn on
+              </button>
+            )
           }
         >
+          {two ? 'On' : 'Off'} · Preview
+        </Row>
+        <Row title="Password" action={<SecurityChange />}>
           Last changed 40 days ago
         </Row>
-        <Row
-          title="Transaction PIN"
-          action={
-            <Modal title="Transaction PIN" label="Change PIN">
-              PIN changes are unavailable in this preview.
-            </Modal>
-          }
-        >
+        <Row title="Transaction PIN" action={<SecurityChange pin />}>
           Required for withdrawals and transfers
         </Row>
       </Card>
@@ -162,25 +170,33 @@ export function Settings() {
 }
 export function Disputes() {
   const { empty } = usePreview();
-  const [rows, set] = useState<[string, string, string, string, string, string][]>(
+  const [rows, set] = useState<string[][]>(
     empty
       ? []
       : [
-          ['DSP-0007', 'PO-0039', 'Purchase order', '01/10/2026 09:15', '31h left', 'Under review'],
-          ['DSP-0006', 'DSB-0405', 'Disbursement', '24/09/2026 14:02', '—', 'Resolved'],
+          [
+            'DSP-0003',
+            'PO-0031',
+            'Payment',
+            '30/09/2026 10:20',
+            '20h left',
+            'Under review',
+            'Buyer payment is late',
+          ],
         ],
   );
+  const count = rows.filter((r) => r[5] !== 'Resolved').length;
   return (
     <>
       <Hero
         title="Disputes"
         description="Raise an issue with a purchase order, payment or disbursement. We aim to resolve every dispute within 48 hours."
-        tags={[rows.length - (empty ? 0 : 1) + ' open', '48-hour target']}
+        tags={[count + ' open', '48-hour target']}
       />
       <Stats
         items={[
-          ['Open disputes', rows.length, 'Target: resolved within 48 hours'],
-          ['Resolved', empty ? '0' : '1', 'All time'],
+          ['Open disputes', count, 'Target: resolved within 48 hours'],
+          ['Resolved', rows.length - count, 'All time'],
         ]}
       />
       <Card
@@ -190,31 +206,50 @@ export function Disputes() {
             primary
             label="Raise a dispute"
             title="Raise a dispute"
+            submit="Submit dispute"
             save={(d) =>
               set([
                 [
-                  'Preview ' + (rows.length + (empty ? 1 : -1)),
+                  'Preview ' + (rows.length + 1),
                   String(d.get('ref')),
                   String(d.get('category')),
                   'Preview',
                   '48h left',
-                  'Under review',
+                  'Open',
+                  String(d.get('issue')),
                 ],
                 ...rows,
               ])
             }
           >
+            <p>We aim to resolve every dispute within 48 hours.</p>
             <label>
-              Reference
-              <input name="ref" required />
+              What is this about?
+              {empty ? (
+                <input name="ref" required />
+              ) : (
+                <select name="ref" defaultValue="PO-0036">
+                  {orders.map((o) => (
+                    <option key={o.id}>{o.number}</option>
+                  ))}
+                </select>
+              )}
             </label>
             <label>
               Category
-              <select name="category">
+              <select name="category" defaultValue="Payment">
                 <option>Purchase order</option>
                 <option>Payment</option>
                 <option>Disbursement</option>
               </select>
+            </label>
+            <label>
+              What went wrong?
+              <textarea name="issue" required />
+            </label>
+            <label>
+              Evidence (optional)
+              <input type="file" />
             </label>
           </Modal>
         }
@@ -231,15 +266,47 @@ export function Disputes() {
         ) : (
           <Table
             heads={['Dispute', 'Reference', 'Category', 'Raised', 'Time left', 'Status']}
-            rows={rows.map(([id, ref, c, date, time, status]) => [
-              <code key="id">{id}</code>,
+            rows={rows.map(([id, ref, c, date, time, status, issue]) => [
+              <Modal
+                plain
+                key="id"
+                label={id!}
+                title={id + ' · ' + ref}
+                submit="Escalate"
+                save={
+                  status === 'Escalated' || status === 'Resolved'
+                    ? undefined
+                    : () =>
+                        set(
+                          rows.map((r) =>
+                            r[0] === id ? [...r.slice(0, 5), 'Escalated', r[6]!] : r,
+                          ),
+                        )
+                }
+              >
+                <p>
+                  {c} · raised {date}
+                </p>
+                <ProgressSteps
+                  labels={['Open', 'Escalated', 'Under review', 'Resolved']}
+                  completed={status === 'Open' ? 1 : status === 'Resolved' ? 4 : 2}
+                />
+                <div>
+                  <small>Issue</small>
+                  <strong className="block">{issue}</strong>
+                </div>
+                <div>
+                  <small>Time left</small>
+                  <strong className="block">{time?.replace(' left', ' of 48h')}</strong>
+                </div>
+              </Modal>,
               <code key="ref">{ref}</code>,
               c,
               <code key="date" className="text-[12px]">
                 {date}
               </code>,
               time,
-              <Badge key="badge" text={status} tone={status === 'Resolved' ? 'green' : 'blue'} />,
+              <Badge key="badge" text={status!} tone={status === 'Resolved' ? 'green' : 'blue'} />,
             ])}
           />
         )}

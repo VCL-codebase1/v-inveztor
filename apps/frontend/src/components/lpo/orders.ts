@@ -22,6 +22,7 @@ export function money(value: string, currency = 'NGN') {
 export function toRow(order: Order) {
   return {
     id: order.id,
+    issue: order.issueDate?.split('-').reverse().join('/'),
     number: order.purchaseOrderNumber,
     buyer: order.buyerName,
     supplier: order.supplierName,
@@ -30,7 +31,7 @@ export function toRow(order: Order) {
     status: labels[order.status],
   };
 }
-export type OrderRow = ReturnType<typeof toRow>;
+export type OrderRow = Omit<ReturnType<typeof toRow>, 'issue'> & { issue?: string };
 export const buyers = [
   'ABC Distribution',
   'Lagos Freight Co.',

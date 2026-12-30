@@ -58,3 +58,19 @@ test('preserves an empty API order list for a verified vendor', async () => {
   );
   expect(await listPurchaseOrders('preview')).toEqual({ status: 200, rows: [], next: null });
 });
+
+test('requests only the selected order and keeps the API issue date', async () => {
+  const { getPurchaseOrder } = await import('../src/lib/lpo-orders');
+  vi.stubEnv('API_BASE_URL', 'http://127.0.0.1:3001/api/v1');
+  const id = 'd228ba17-778c-4aab-9f25-63caaff3e2ba';
+  const request = vi.fn(async (req: Request) => {
+    expect(req.headers.get('authorization')).toBe('Bearer test');
+    expect(new URL(req.url).pathname).toBe('/api/v1/purchase-orders/' + id);
+    return Response.json({ success: true, data: { id, issueDate: '2026-10-04' } });
+  });
+  vi.stubGlobal('fetch', request);
+  expect(await getPurchaseOrder('test', id)).toEqual({
+    status: 200,
+    order: { id, issueDate: '2026-10-04' },
+  });
+});

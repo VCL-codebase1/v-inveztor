@@ -1,10 +1,20 @@
+import { OrderDetail } from './OrderDetail';
 import { useState } from 'react';
 import Link from 'next/link';
 import { EmptyState, Avatar, Badge, Bar, Card, Filters, Hero, Modal, Stats, Table } from './Ui';
 import { filters, labels, orders, type OrderRow } from './orders';
 import { usePreview } from './Shell';
 
-export function OrderTable({ rows, compact = false }: { rows: OrderRow[]; compact?: boolean }) {
+export function OrderTable({
+  rows,
+  compact = false,
+  live = false,
+}: {
+  rows: OrderRow[];
+  compact?: boolean;
+  live?: boolean;
+}) {
+  const { base } = usePreview();
   return (
     <Table
       heads={
@@ -13,7 +23,19 @@ export function OrderTable({ rows, compact = false }: { rows: OrderRow[]; compac
           : ['PO number', 'buyer', 'Supplier', 'Order value', 'Delivery due', 'Status']
       }
       rows={rows.map((o) => [
-        <code key="number">{o.number}</code>,
+        <Link
+          key="number"
+          prefetch={false}
+          href={
+            base +
+            '/purchase-orders' +
+            (live
+              ? '/api?id=' + encodeURIComponent(o.id)
+              : '?number=' + encodeURIComponent(o.number))
+          }
+        >
+          <code>{o.number}</code>
+        </Link>,
         <span className="whitespace-nowrap" key="buyer">
           <Avatar name={o.buyer} />
           {o.buyer}
@@ -39,9 +61,16 @@ export function PurchaseOrders({
   number?: string;
   next?: string | null;
 }) {
-  const { drafts, newOrder, empty, base, approved } = usePreview();
+  const { statuses, drafts, newOrder, empty, base, approved } = usePreview();
   const [filter, set] = useState('All');
-  const all = live ?? (empty ? drafts : [...drafts, ...orders]);
+  const all =
+    live ??
+    (empty ? drafts : [...drafts, ...orders]).map((o) => ({
+      ...o,
+      status: statuses[o.id] ?? o.status,
+    }));
+  const selected = !live && number && all.find((o) => o.number === number);
+  if (selected) return <OrderDetail key={selected.id} order={selected} />;
   const rows = all.filter(
     (o) =>
       (live || ((!buyer || buyer === o.buyer) && (!number || number === o.number))) &&
@@ -105,7 +134,20 @@ export function PurchaseOrders({
               )
             }
           >
-            <OrderTable rows={rows} />
+            {rows.length ? (
+              <OrderTable rows={rows} live={!!live} />
+            ) : (
+              <EmptyState
+                title="No purchase orders match"
+                action={
+                  <button className="lp-outline" onClick={() => set('All')}>
+                    Clear filters
+                  </button>
+                }
+              >
+                Try another status.
+              </EmptyState>
+            )}
           </Card>
         </>
       )}
@@ -124,7 +166,18 @@ export function Principals() {
     <Modal
       label={list.length ? '+ Add principal' : '+ Add a buyer'}
       primary
-      title="Add principal"
+      title="Add a principal"
+      submit="Send invitation"
+      next={{
+        action: 'Check platform',
+        title: 'Invite principal',
+        fields: (
+          <label>
+            Email
+            <input type="email" name="email" required />
+          </label>
+        ),
+      }}
       save={(d) =>
         set([
           ...list,
@@ -137,12 +190,12 @@ export function Principals() {
       }
     >
       <label>
-        Business name
+        Company name
         <input name="name" required />
       </label>
       <label>
-        Email
-        <input type="email" name="email" required />
+        CAC registration number (optional)
+        <input placeholder="RC 100001" />
       </label>
     </Modal>
   );

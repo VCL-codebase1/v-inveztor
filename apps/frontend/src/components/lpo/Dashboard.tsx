@@ -1,3 +1,5 @@
+import { useState, useEffect } from 'react';
+import { Modal } from './Ui';
 import { usePreview } from './Shell';
 import Link from 'next/link';
 import { Card, Row } from './Ui';
@@ -124,6 +126,9 @@ export function Dashboard() {
         </div>
         <div>
           <Card title="Required actions">
+            <div className="px-5 pb-2">
+              <Assessment />
+            </div>
             <Link href="/lpo/documents">
               <Row title="PO-0044 needs documents">buyer requested clarification</Row>
             </Link>
@@ -155,7 +160,11 @@ function GettingStarted() {
         </Link>
       ),
     },
-    { title: 'Request your capability assessment', note: 'Needed before your first application' },
+    {
+      title: 'Request your capability assessment',
+      note: 'Needed before your first application',
+      action: <Assessment />,
+    },
     {
       title: 'Start your first PO application',
       note: approved.length ? 'Choose an approved buyer' : 'Unlocks once a buyer is approved',
@@ -237,5 +246,36 @@ function GettingStarted() {
         </Card>
       </div>
     </>
+  );
+}
+
+function Assessment() {
+  const [status, set] = useState('');
+  useEffect(() => {
+    if (!status.startsWith('Queued')) return;
+    const id = setTimeout(() => set(status.slice(7)), 3000);
+    return () => clearTimeout(id);
+  }, [status]);
+  return (
+    <Modal
+      label={status.startsWith('Queued') ? 'Assessment queued' : status || 'Capability assessment'}
+      title="Execution capability assessment"
+      submit={status ? 'Request a new assessment' : 'Request assessment'}
+      save={status.startsWith('Queued') ? undefined : (d) => set('Queued ' + d.get('result'))}
+    >
+      <p>
+        {status.startsWith('Queued')
+          ? 'Your assessment is queued. In this preview it finishes in a few seconds.'
+          : status === 'Ineligible'
+            ? 'The last assessment found you not eligible. You can request a new assessment.'
+            : 'Before your first L/PO application we assess your ability to deliver purchase orders, together with the buyer’s standing. It uses your verified business details.'}
+      </p>
+      {!status.startsWith('Queued') && (
+        <select name="result" aria-label="Preview result">
+          <option>Eligible</option>
+          <option>Ineligible</option>
+        </select>
+      )}
+    </Modal>
   );
 }

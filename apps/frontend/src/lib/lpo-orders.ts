@@ -18,3 +18,15 @@ export async function listPurchaseOrders(access: string, cursor?: string) {
     return { status: 503 };
   }
 }
+
+export async function getPurchaseOrder(access: string, purchaseOrderId: string) {
+  try {
+    const { data, response } = await identityClient().GET('/purchase-orders/{purchaseOrderId}', {
+      headers: bearer(access),
+      params: { path: { purchaseOrderId } },
+    });
+    return { status: response.status, order: data?.success ? data.data : undefined };
+  } catch {
+    return { status: 503 };
+  }
+}

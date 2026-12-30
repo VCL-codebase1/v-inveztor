@@ -23,6 +23,7 @@ const pages = {
   settings: Settings,
 };
 export { PurchaseOrders };
+export { OrderDetail } from './OrderDetail';
 export function PreviewPage({
   section,
   buyer,
@@ -38,3 +39,4 @@ export function PreviewPage({
   const Page = pages[section as keyof typeof pages];
   return <Page buyer={buyer} number={number} collections={collections} />;
 }
+export { Card, Row, Badge, Hero } from './Ui';

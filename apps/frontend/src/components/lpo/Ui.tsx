@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useState, useRef, type ReactNode } from 'react';
 import { usePreview } from './Shell';
 
 export function Hero({
@@ -151,45 +151,134 @@ export function Modal({
   children,
   primary = false,
   save,
+  submit = 'Save preview',
+  next,
+  back = 'Back',
+  plain = false,
 }: {
   label: string;
   title: string;
   children: ReactNode;
   primary?: boolean;
   save?: (data: FormData) => void;
+  submit?: string;
+  next?: { title: string; fields: ReactNode; action: string };
+  back?: string;
+  plain?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const [valid, setValid] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [second, step] = useState(false);
+  const [error, setError] = useState('');
   return (
     <>
       <button
-        className={primary ? 'lp-primary' : 'lp-outline'}
-        onClick={() => ref.current?.showModal()}
+        type="button"
+        className={plain ? '' : primary ? 'lp-primary' : 'lp-outline'}
+        onClick={() => {
+          setOpen(true);
+          ref.current?.showModal();
+        }}
       >
         {label}
       </button>
-      <dialog ref={ref}>
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            save?.(new FormData(e.currentTarget));
-            e.currentTarget.reset();
-            ref.current?.close();
-          }}
-        >
-          <h2>{title}</h2>
-          {children}
-          {save && (
-            <>
-              <small>Local preview only. Nothing will be sent.</small>
-              <button className="lp-primary">Save preview</button>
-            </>
-          )}
-          <button type="button" onClick={() => ref.current?.close()}>
-            Close
-          </button>
-        </form>
+      <dialog
+        ref={ref}
+        aria-label={second && next ? next.title : title}
+        onClose={() => {
+          setOpen(false);
+          step(false);
+          setError('');
+        }}
+      >
+        {open && (
+          <form
+            ref={(form) => {
+              if (form) setValid(!form.matches(':invalid'));
+            }}
+            onInput={(e) => setValid(!e.currentTarget.matches(':invalid'))}
+            autoComplete="off"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (next && !second) {
+                step(true);
+                return;
+              }
+              const d = new FormData(e.currentTarget);
+              if (d.has('confirm') && d.get('confirm') !== d.get('new')) {
+                setError('The entries do not match.');
+                return;
+              }
+              save?.(d);
+              ref.current?.close();
+            }}
+          >
+            <h2>{second && next ? next.title : title}</h2>
+            {next && (
+              <progress className="w-full h-1 accent-teal-500" max={2} value={second ? 2 : 1} />
+            )}
+            <div className="grid gap-3.5" hidden={second}>
+              {children}
+            </div>
+            {second && next && next.fields}
+            {error && <p role="alert">{error}</p>}
+            {save && <small>Preview only. Use sample data. Nothing will be sent.</small>}
+            <footer className="flex flex-wrap justify-end gap-2.5">
+              <button
+                className={save ? 'lp-outline' : 'lp-primary'}
+                type="button"
+                onClick={() => (second ? step(false) : ref.current?.close())}
+              >
+                {second ? back : save ? 'Cancel' : 'Close'}
+              </button>
+              {save && (
+                <button className="lp-primary" disabled={!valid} type="submit">
+                  {next && !second ? next.action : submit}
+                </button>
+              )}
+            </footer>
+          </form>
+        )}
       </dialog>
     </>
+  );
+}
+
+export function ProgressSteps({
+  labels,
+  completed,
+  rejected = false,
+}: {
+  labels: string[];
+  completed: number;
+  rejected?: boolean;
+}) {
+  return (
+    <ol className="lp-steps">
+      {labels.map((label, i) => (
+        <li
+          key={label}
+          data-state={
+            i < completed ? 'done' : i === completed ? (rejected ? 'failed' : 'current') : 'later'
+          }
+        >
+          <span>
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <path d="M6 3h8l5 5v13H6zM14 3v6h5" />
+            </svg>
+          </span>
+          {label}
+        </li>
+      ))}
+    </ol>
   );
 }
 
