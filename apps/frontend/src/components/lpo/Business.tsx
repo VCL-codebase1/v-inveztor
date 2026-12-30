@@ -167,7 +167,7 @@ const agreements: [string, string][] = [
   [agreement, 'v1.0'],
   [agreement + ' (amended)', 'v1.1'],
 ];
-function DocumentRow({
+export function DocumentRow({
   name,
   note,
   status,
@@ -185,22 +185,47 @@ function DocumentRow({
       <DocumentsNavIcon />
       <div className="mr-auto">
         <strong>{name}</strong> <code className="text-[#8998af]">{version}</code>
-        <small>{note}</small>
+        <small>{accepted ? 'Accepted in preview' : note}</small>
       </div>
       <Badge text={accepted ? 'Accepted' : status} />
       <Modal
         save={review ? () => accept(true) : undefined}
         submit="Accept"
-        title={[name, version].join(' ')}
+        title={name}
+        version={version}
+        footer={
+          !version && (
+            <span className="mr-auto order-first">
+              <Badge text={status} />
+            </span>
+          )
+        }
         label={review ? 'Review' : 'View'}
         primary={review}
       >
-        <p>{accepted ? 'Accepted in preview' : note}</p>
-        <p className="min-h-36 rounded-xl border border-slate-200 p-3">
-          {version
-            ? 'Agreement text supplied by Legal appears here.'
-            : 'Document preview · ' + name}
-        </p>
+        {!review && <p>{accepted ? 'Accepted in preview' : note}</p>}
+        {version ? (
+          <>
+            <p className={review ? 'lp-box min-h-[120px]' : 'lp-box min-h-[140px]'}>
+              Agreement text supplied by Legal appears here.{' '}
+              {review && 'This preview shows the acceptance step only.'}
+            </p>
+            {review && (
+              <label>
+                <input type="checkbox" required /> I have read and accept this agreement.
+              </label>
+            )}
+          </>
+        ) : (
+          <section
+            aria-label="Sample document preview"
+            className="rounded-xl bg-[#edf2fa] h-[200px] p-[22px]"
+          >
+            {[90, 100, 75, 95, 60, 100, 85, 70, 50].map((w, i) => (
+              <div key={i} style={{ width: w + '%' }} className="h-2 mb-3 rounded bg-[#c7d3e3]" />
+            ))}
+          </section>
+        )}
       </Modal>
     </div>
   );

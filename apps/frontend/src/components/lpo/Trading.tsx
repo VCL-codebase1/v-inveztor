@@ -1,7 +1,20 @@
+import { PrincipalWizard } from './PrincipalWizard';
 import { OrderDetail } from './OrderDetail';
 import { useState } from 'react';
 import Link from 'next/link';
-import { EmptyState, Avatar, Badge, Bar, Card, Filters, Hero, Modal, Stats, Table } from './Ui';
+import {
+  EmptyState,
+  Avatar,
+  Badge,
+  Bar,
+  Card,
+  Filters,
+  Hero,
+  ProgressSteps,
+  Modal,
+  Stats,
+  Table,
+} from './Ui';
 import { filters, labels, orders, type OrderRow } from './orders';
 import { usePreview } from './Shell';
 
@@ -162,43 +175,7 @@ export function PurchaseOrders({
 
 export function Principals() {
   const { principals: list, setPrincipals: set, base, empty } = usePreview();
-  const add = (
-    <Modal
-      label={list.length ? '+ Add principal' : '+ Add a buyer'}
-      primary
-      title="Add a principal"
-      submit="Send invitation"
-      next={{
-        action: 'Check platform',
-        title: 'Invite principal',
-        fields: (
-          <label>
-            Email
-            <input type="email" name="email" required />
-          </label>
-        ),
-      }}
-      save={(d) =>
-        set([
-          ...list,
-          {
-            name: String(d.get('name')),
-            status: 'Invited',
-            note: 'Preview invitation · ' + d.get('email'),
-          },
-        ])
-      }
-    >
-      <label>
-        Company name
-        <input name="name" required />
-      </label>
-      <label>
-        CAC registration number (optional)
-        <input placeholder="RC 100001" />
-      </label>
-    </Modal>
-  );
+  const add = <PrincipalWizard />;
   function update(i: number, status: string, note: string) {
     set(list.map((p, j) => (i === j ? { ...p, status, note } : p)));
   }
@@ -300,6 +277,36 @@ export function Financing() {
         </EmptyState>
       ) : (
         <>
+          <Modal
+            label="DSB-443 · PO-0038"
+            title="DSB-443 · PO-0038"
+            cancel="Close"
+            footer={
+              <Link className="lp-primary" href={base + '/purchase-orders?number=PO-0038'}>
+                View purchase order
+              </Link>
+            }
+          >
+            <p>Awarded just now · Funding due within 6 hours</p>
+            <Badge text="6h left" tone="amber" />
+            <ProgressSteps
+              labels={['Pending', 'Approved', 'Initiated', 'Processing', 'Successful']}
+              completed={3}
+            />
+            <section className="lp-pair">
+              {Object.entries({
+                Financed: '₦2,560,000',
+                'Fee (1% + VAT)': '-₦27,520',
+                'Financing cost (2.5%)': '-₦64,000',
+                'You receive': '₦2,468,480',
+              }).map(([k, v]) => (
+                <span key={k}>
+                  <small>{k}</small>
+                  <code className="block font-bold">{v}</code>
+                </span>
+              ))}
+            </section>
+          </Modal>
           <Stats
             items={[
               ['Total financed', '₦2,640,000', '2 live financings'],

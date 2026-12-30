@@ -155,6 +155,10 @@ export function Modal({
   next,
   back = 'Back',
   plain = false,
+  version,
+  footer,
+  cancel,
+  reset,
 }: {
   label: string;
   title: string;
@@ -165,6 +169,10 @@ export function Modal({
   next?: { title: string; fields: ReactNode; action: string };
   back?: string;
   plain?: boolean;
+  version?: string;
+  footer?: ReactNode;
+  cancel?: string;
+  reset?: () => void;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [valid, setValid] = useState(false);
@@ -187,6 +195,7 @@ export function Modal({
         ref={ref}
         aria-label={second && next ? next.title : title}
         onClose={() => {
+          reset?.();
           setOpen(false);
           step(false);
           setError('');
@@ -214,7 +223,10 @@ export function Modal({
               ref.current?.close();
             }}
           >
-            <h2>{second && next ? next.title : title}</h2>
+            <h2>
+              {second && next ? next.title : title}{' '}
+              {version && <code className="text-sm text-slate-400">{version}</code>}
+            </h2>
             {next && (
               <progress className="w-full h-1 accent-teal-500" max={2} value={second ? 2 : 1} />
             )}
@@ -226,12 +238,13 @@ export function Modal({
             {save && <small>Preview only. Use sample data. Nothing will be sent.</small>}
             <footer className="flex flex-wrap justify-end gap-2.5">
               <button
-                className={save ? 'lp-outline' : 'lp-primary'}
+                className={save || cancel ? 'lp-outline' : 'lp-primary'}
                 type="button"
                 onClick={() => (second ? step(false) : ref.current?.close())}
               >
-                {second ? back : save ? 'Cancel' : 'Close'}
+                {second ? back : (cancel ?? (save ? 'Cancel' : 'Close'))}
               </button>
+              {footer}
               {save && (
                 <button className="lp-primary" disabled={!valid} type="submit">
                   {next && !second ? next.action : submit}

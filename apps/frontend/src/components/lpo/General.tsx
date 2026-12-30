@@ -1,3 +1,4 @@
+import { DocumentRow } from './Business';
 import { SecurityChange } from './Actions';
 import { orders } from './orders';
 import { ProgressSteps } from './Ui';
@@ -152,6 +153,14 @@ export function Settings() {
           Required for withdrawals and transfers
         </Row>
       </Card>
+      <Card title="Agreements">
+        <DocumentRow
+          name="Platform Terms of Service"
+          version="v2.1"
+          note="Review and accept to keep trading"
+          status="Action required"
+        />
+      </Card>
       <Card title="Login & session security">
         <Row
           title="Managed in V-Inveztor Account"
@@ -175,13 +184,22 @@ export function Disputes() {
       ? []
       : [
           [
-            'DSP-0003',
-            'PO-0031',
-            'Payment',
-            '30/09/2026 10:20',
-            '20h left',
+            'DSP-0007',
+            'PO-0039',
+            'Purchase order',
+            '01/10/2026 09:15',
+            '31h left',
             'Under review',
-            'Buyer payment is late',
+            'Not eligible decision: duplicate PO reference',
+          ],
+          [
+            'DSP-0006',
+            'DSB-0405',
+            'Disbursement',
+            '28/09/2026',
+            '—',
+            'Resolved',
+            'Delayed disbursement',
           ],
         ],
   );
@@ -228,7 +246,7 @@ export function Disputes() {
               {empty ? (
                 <input name="ref" required />
               ) : (
-                <select name="ref" defaultValue="PO-0036">
+                <select name="ref" defaultValue="PO-0043">
                   {orders.map((o) => (
                     <option key={o.id}>{o.number}</option>
                   ))}
@@ -237,7 +255,7 @@ export function Disputes() {
             </label>
             <label>
               Category
-              <select name="category" defaultValue="Payment">
+              <select name="category" defaultValue="Purchase order">
                 <option>Purchase order</option>
                 <option>Payment</option>
                 <option>Disbursement</option>
@@ -273,6 +291,7 @@ export function Disputes() {
                 label={id!}
                 title={id + ' · ' + ref}
                 submit="Escalate"
+                cancel="Close"
                 save={
                   status === 'Escalated' || status === 'Resolved'
                     ? undefined
@@ -360,13 +379,27 @@ export function Support() {
             '',
             <Modal
               key="ticket"
-              title="Open ticket"
+              title="Open a support ticket"
+              submit="Send"
               primary
               label="Open ticket"
-              save={(d) => set([...tickets, String(d.get('issue'))])}
+              save={(d) =>
+                set([...tickets, String(d.get('topic')) + ' · ' + String(d.get('issue'))])
+              }
             >
+              <p>We reply to your registered email.</p>
               <label>
-                Describe your issue
+                Topic
+                <select name="topic">
+                  <option>PO or confirmation</option>
+                  <option>Wallet or withdrawal</option>
+                  <option>Funding or bidding</option>
+                  <option>KYC or account</option>
+                  <option>Other</option>
+                </select>
+              </label>
+              <label>
+                Message
                 <textarea required name="issue" />
               </label>
             </Modal>,

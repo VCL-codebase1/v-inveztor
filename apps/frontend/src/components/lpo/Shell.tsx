@@ -88,6 +88,10 @@ type Preview = {
   setPrincipals: (items: typeof initial) => void;
   approved: string[];
 
+  levels: Record<string, number>;
+  saveLevel: (id: string, level: number) => void;
+  splits: Record<string, number>;
+  splitOrder: (id: string, parts: number) => void;
   statuses: Record<string, string>;
   changeStatus: (id: string, status: string) => void;
   drafts: OrderRow[];
@@ -130,14 +134,15 @@ function PreviewShell({
       (item) => item.href === (apiMode ? path.slice(0, -4) : '/lpo' + path.slice(base.length)),
     ) ?? nav[0]!;
   const [read, mark] = useState<number[]>([]);
+  const [levels, setLevels] = useState<Record<string, number>>({});
+  const [splits, setSplits] = useState<Record<string, number>>({});
   const [statuses, update] = useState<Record<string, string>>({});
   const [drafts, setDrafts] = useState<OrderRow[]>([]);
   const [dismissed, dismiss] = useState(false);
   const [error, setError] = useState('');
   const [generation, reset] = useState(0);
   const dialog = useRef<HTMLDialogElement>(null);
-  const newOrder = () =>
-    approved.length ? dialog.current?.showModal() : router.push(base + '/principals');
+  const newOrder = () => dialog.current?.showModal();
   const brand = (
     <Link
       href="/products"
@@ -163,6 +168,10 @@ function PreviewShell({
         principals,
         setPrincipals,
         approved,
+        levels,
+        saveLevel: (id, level) => setLevels((old) => ({ ...old, [id]: level })),
+        splits,
+        splitOrder: (id, parts) => setSplits((old) => ({ ...old, [id]: parts })),
         statuses,
         changeStatus: (id, status) => update((old) => ({ ...old, [id]: status })),
         drafts,
@@ -257,60 +266,88 @@ function PreviewShell({
         </PortalShell>
         <dialog
           ref={dialog}
+          className={approved.length ? 'lp-wide' : 'lp-compact'}
+          aria-label={approved.length ? 'New PO application' : 'Add a principal first'}
           onClose={() => {
             setError('');
             reset((v) => v + 1);
           }}
         >
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              const data = new FormData(e.currentTarget);
-              const number = String(data.get('number')).trim() || 'Draft ' + (drafts.length + 1);
-              if ([...drafts, ...orders].some((o) => o.number === number)) {
-                setError('This PO number is already in use.');
-                return;
-              }
-              if (
-                (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit' &&
-                !data.has('declare')
-              ) {
-                setError('Confirm the declaration first.');
-                return;
-              }
-              setDrafts([
-                {
-                  id: 'draft-' + number,
-                  number,
-                  buyer: String(data.get('buyer')),
-                  supplier: String(data.get('supplier')),
-                  amount: money(String(data.get('amount')), String(data.get('currency'))),
-                  issue: String(data.get('issue')).split('-').reverse().join('/'),
-                  due: String(data.get('due')).split('-').reverse().join('/'),
-                  status:
-                    (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit'
-                      ? 'Under review'
-                      : 'Draft',
-                },
-                ...drafts,
-              ]);
-              e.currentTarget.reset();
-              router.push(base + '/purchase-orders');
-              dialog.current?.close();
-            }}
-          >
-            <Application key={generation} approved={approved} />
-            {error && <p role="alert">{error}</p>}
-            <footer className="flex flex-wrap justify-end gap-2">
-              <button className="lp-outline" type="button" onClick={() => dialog.current?.close()}>
-                Cancel
-              </button>
-              <button className="lp-outline">Save local draft</button>
-              <button value="submit" className="lp-primary">
-                Submit for confirmation
-              </button>
-            </footer>
-          </form>
+          {!approved.length ? (
+            <form method="dialog">
+              <h2>Add a principal first</h2>
+              <p>
+                You can submit a purchase order once you have an approved principal to raise it
+                against.
+              </p>
+              <footer className="flex flex-wrap justify-end gap-2.5">
+                <button className="lp-outline">Cancel</button>
+                <Link
+                  className="lp-primary"
+                  href={base + '/principals'}
+                  onClick={() => dialog.current?.close()}
+                >
+                  Go to principals
+                </Link>
+              </footer>
+            </form>
+          ) : (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                const data = new FormData(e.currentTarget);
+                const number = String(data.get('number')).trim() || 'Draft ' + (drafts.length + 1);
+                if ([...drafts, ...orders].some((o) => o.number === number)) {
+                  setError('This PO number is already in use.');
+                  return;
+                }
+                if (
+                  (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit' &&
+                  (!data.has('declare') ||
+                    !String(data.get('signature')).trim() ||
+                    !String(data.get('number')).trim())
+                ) {
+                  setError('Enter the PO number and your full name, then confirm the declaration.');
+                  return;
+                }
+                setDrafts([
+                  {
+                    id: 'draft-' + number,
+                    number,
+                    buyer: String(data.get('buyer')),
+                    supplier: String(data.get('supplier')),
+                    amount: money(String(data.get('amount')), String(data.get('currency'))),
+                    issue: String(data.get('issue')).split('-').reverse().join('/'),
+                    due: String(data.get('due')).split('-').reverse().join('/'),
+                    status:
+                      (e.nativeEvent as SubmitEvent).submitter?.getAttribute('value') === 'submit'
+                        ? 'Under review'
+                        : 'Draft',
+                  },
+                  ...drafts,
+                ]);
+                e.currentTarget.reset();
+                router.push(base + '/purchase-orders');
+                dialog.current?.close();
+              }}
+            >
+              <Application key={generation} approved={approved} />
+              {error && <p role="alert">{error}</p>}
+              <footer className="flex flex-wrap justify-end gap-2">
+                <button
+                  className="lp-outline"
+                  type="button"
+                  onClick={() => dialog.current?.close()}
+                >
+                  Cancel
+                </button>
+                <button className="lp-outline">Save local draft</button>
+                <button value="submit" className="lp-primary">
+                  Submit for confirmation
+                </button>
+              </footer>
+            </form>
+          )}
         </dialog>
         {!empty && !dismissed && ['dashboard', 'profile'].includes(current.key) && (
           <div className="lp-tip">

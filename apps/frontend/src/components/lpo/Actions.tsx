@@ -139,7 +139,7 @@ export function WalletActions() {
           Amount you are sending (₦)
           <input type="number" min="1" required defaultValue="3000000" />
         </label>
-        <label>
+        <label className="mt-4 font-normal! text-slate-400">
           <input type="checkbox" name="fail" /> Design preview · simulate a failed top-up
         </label>
       </Modal>
@@ -149,7 +149,7 @@ export function WalletActions() {
         submit="Confirm withdrawal"
         save={(d) => set(d.has('fail') ? 'Withdrawal failed' : 'Withdrawal pending')}
       >
-        <p>To Access Bank ••6789 · available ₦2,750,000. Committed funds cannot be withdrawn.</p>
+        <p>To Access Bank ••6789 · available ₦2,750,000</p>
         <label>
           Amount (₦)
           <input type="number" min="1" max="2750000" required defaultValue="500000" />
@@ -176,7 +176,7 @@ export function WalletActions() {
             />
           ))}
         </fieldset>
-        <label>
+        <label className="mt-4 font-normal! text-slate-400">
           <input type="checkbox" name="fail" /> Design preview · simulate a failed payout
         </label>
       </Modal>

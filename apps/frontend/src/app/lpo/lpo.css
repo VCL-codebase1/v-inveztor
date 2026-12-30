@@ -1061,3 +1061,82 @@
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
 }
+.lpo dialog.lp-wide {
+  width: min(604px, 94vw);
+  border-radius: 36px;
+  overscroll-behavior: contain;
+}
+.lpo dialog.lp-wide form {
+  padding: clamp(18px, 4vw, 30px);
+  gap: 20px;
+}
+.lpo dialog.lp-compact {
+  width: min(420px, 94vw);
+}
+.lpo dialog form input[type='file'] {
+  border: 1px dashed #193355;
+  padding: 18px;
+  min-height: 66px;
+}
+.lpo dialog input::file-selector-button {
+  background: white;
+  padding: 4px 16px;
+  box-shadow: 0 1px 4px #0003;
+  border-radius: 5px;
+  margin-right: 14px;
+  cursor: pointer;
+}
+.lpo dialog .lp-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 14px;
+}
+.lpo dialog .lp-box,
+.lpo dialog .lp-warning {
+  border: 1px solid #c6d4e8;
+  padding: 15px;
+  border-radius: 12px;
+  min-width: 0;
+  line-height: 1.5;
+}
+.lpo dialog .lp-warning {
+  background: #fff7e6;
+  border-color: #f5d999;
+  color: #855200;
+}
+.lpo dialog.lp-wide form :is(input:not([type='file'], [type='checkbox']), select, textarea) {
+  border: 1.5px solid #112745;
+  background: #f5f5f6;
+  min-height: 52px;
+  padding: 14px;
+}
+.lpo dialog form :is(label, section) {
+  min-width: 0;
+}
+.lpo dialog form > footer {
+  align-items: center;
+}
+.lpo dialog form > footer .lp-primary {
+  white-space: normal;
+}
+.lpo dialog table {
+  white-space: normal;
+  font-size: 13px;
+}
+.lpo dialog :is(td, th) {
+  padding: 6px clamp(4px, 1vw, 16px);
+}
+.lpo dialog :is(td, th):not(:first-child) {
+  text-align: right;
+  white-space: nowrap;
+}
+.lpo dialog td:not(:first-child) {
+  font-family: monospace;
+  font-weight: 600;
+}
+.lpo dialog form fieldset {
+  min-inline-size: 0;
+}
+.lpo dialog form :is(input, textarea, select):disabled {
+  opacity: 0.65;
+}

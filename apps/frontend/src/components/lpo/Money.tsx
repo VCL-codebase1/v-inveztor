@@ -2,8 +2,8 @@ import { WalletActions } from './Actions';
 import Link from 'next/link';
 import { useState } from 'react';
 import { usePreview } from './Shell';
-import { EmptyState, Badge, Bar, Card, Filters, Hero, Row, Stats, Table } from './Ui';
-import { money } from './orders';
+import { Modal, EmptyState, Badge, Bar, Card, Filters, Hero, Row, Stats, Table } from './Ui';
+import { money, orders } from './orders';
 
 type Movement = [string, string, string, string];
 const movements: Movement[] = [
@@ -18,18 +18,52 @@ const movements: Movement[] = [
   ['25/09/2026', 'Disbursement · PO-0036', '+₦1,680,000', 'Succeeded'],
   ['20/09/2026', 'Settlement · PO-0029', '+₦1,500,000', 'Succeeded'],
 ];
-function Csv({ rows }: { rows: string[][] }) {
+function CopyCsv({ csv }: { csv: string }) {
+  const [label, set] = useState('Copy CSV');
+  return (
+    <button
+      type="button"
+      className="lp-primary"
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(csv);
+          set('Copied');
+        } catch {
+          set('Select and copy manually');
+        }
+      }}
+    >
+      {label}
+    </button>
+  );
+}
+function Csv({ rows, title = 'Transactions' }: { rows: string[][]; title?: string }) {
   const csv = rows
     .map((row) => row.map((cell) => '"' + cell.replaceAll('"', '""') + '"').join(','))
     .join('\r\n');
   return (
-    <a
-      className="lp-outline"
-      href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csv)}
-      download="lpo.csv"
+    <Modal
+      title={title + ' · CSV'}
+      label="Export CSV"
+      cancel="Close"
+      footer={<CopyCsv csv={csv} />}
     >
-      Export CSV
-    </a>
+      <p>{rows.length - 1} rows. Copy it into a spreadsheet.</p>
+      <textarea
+        aria-label="CSV"
+        readOnly
+        className="h-[148px] font-mono! text-xs!"
+        value={csv}
+        onFocus={(e) => e.target.select()}
+      />
+      <a
+        className="underline"
+        href={'data:text/csv;charset=utf-8,' + encodeURIComponent('\uFEFF' + csv)}
+        download="lpo.csv"
+      >
+        Download CSV
+      </a>
+    </Modal>
   );
 }
 export function Wallet() {
@@ -137,7 +171,22 @@ export function Transactions({ collections }: { collections: boolean }) {
               ['Money out', '₦500,000', <Bar key="out" percent={9.88} />],
             ]}
           />
-          <Card title={tab} action={<Csv rows={[heads, ...rows]} />}>
+          <Card
+            title={tab}
+            action={
+              <Csv
+                rows={[
+                  heads,
+                  ...rows.map(([date, desc, value, status]) => [
+                    date,
+                    desc,
+                    value.replace(/[₦,+]/g, ''),
+                    status,
+                  ]),
+                ]}
+              />
+            }
+          >
             <Table
               heads={heads}
               rows={rows.map(([date, description, amount, status]) => [
@@ -215,10 +264,35 @@ export function Reports() {
             </div>
             <div className="lp-foot flex flex-wrap items-center gap-3">
               <span className="mr-auto">Figures come from the purchase orders in this portal.</span>
-              <Csv rows={[['Metric', 'Count', 'NGN'], ...figures]} />
-              <button className="lp-outline" onClick={() => window.print()}>
-                Preview PDF
-              </button>
+              <Csv
+                title="Purchase order report"
+                rows={[
+                  ['PO number', 'Buyer', 'Supplier', 'NGN', 'Delivery due', 'Status'],
+                  ...orders.map((o) => [
+                    o.number,
+                    o.buyer,
+                    o.supplier,
+                    o.amount.replace(/[₦,]/g, ''),
+                    o.due,
+                    o.status,
+                  ]),
+                ]}
+              />
+              <Modal
+                label="Preview PDF"
+                title="Business report"
+                footer={
+                  <button className="lp-outline" type="button" onClick={() => window.print()}>
+                    Print
+                  </button>
+                }
+              >
+                <p>Snapshot from the purchase orders in this portal.</p>
+                <Table
+                  heads={['Report', 'Count', 'Value']}
+                  rows={figures.map(([name, count, value]) => [name, count, money(value)])}
+                />
+              </Modal>
             </div>
           </Card>
         </>

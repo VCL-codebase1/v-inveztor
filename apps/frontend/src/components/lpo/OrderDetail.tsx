@@ -1,3 +1,4 @@
+import { splitPreview } from './previewAmounts';
 import Link from 'next/link';
 import { useState } from 'react';
 import { Badge, Card, Modal, ProgressSteps, Row, Stats, Table } from './Ui';
@@ -36,9 +37,10 @@ export const documents = [
   'Project execution timeline',
 ];
 export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?: boolean }) {
-  const { base, statuses, changeStatus } = usePreview();
+  const { base, statuses, changeStatus, splits } = usePreview();
   const status = live ? o.status : (statuses[o.id] ?? o.status);
   const set = (value: string) => changeStatus(o.id, value);
+  const [converted, convert] = useState(false);
   const [evidence, add] = useState('');
   const cost = !live && costs[o.id];
   const done = status === 'Completed';
@@ -57,7 +59,7 @@ export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?
             ? 1
             : status === 'Under review'
               ? 4
-              : status === 'Cancelled'
+              : ['Cancelled', 'Withdrawn'].includes(status)
                 ? 0
                 : 5;
   const fields: Record<string, string> = {
@@ -83,16 +85,31 @@ export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?
           [
             'Status',
             <Badge key="status" text={status} />,
-            status === 'Rejected'
-              ? 'Could not be verified · cannot be financed'
-              : status.startsWith('Awarded')
-                ? 'Funding due within 6 hours'
-                : 'Moving through the lifecycle',
+            status === 'Withdrawn'
+              ? 'Withdrawn before funding'
+              : status === 'Rejected'
+                ? 'Could not be verified · cannot be financed'
+                : status.startsWith('Awarded')
+                  ? 'Funding due within 6 hours'
+                  : 'Moving through the lifecycle',
           ],
         ]}
       />
       {cost && (
         <>
+          {status === 'Approved' &&
+            (splits[o.id] ? (
+              <Card title={'Funding rounds · ' + o.number}>
+                <SplitRows order={o} parts={splits[o.id]!} />
+              </Card>
+            ) : (
+              <ApprovedActions order={o} />
+            ))}
+          {status === 'Withdrawn' && (
+            <button className="lp-outline" onClick={() => set('Under review')}>
+              Resubmit application
+            </button>
+          )}
           <Card
             title="Lifecycle"
             action={
@@ -126,7 +143,7 @@ export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?
             <ProgressSteps
               labels={stages}
               completed={completed}
-              rejected={status === 'Rejected' || status === 'Cancelled'}
+              rejected={status === 'Rejected' || ['Cancelled', 'Withdrawn'].includes(status)}
             />
           </Card>
           {executing && (
@@ -168,6 +185,24 @@ export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?
                 ])}
               />
               <div className="lp-foot flex flex-wrap items-center gap-2">
+                {!done &&
+                  (converted ? (
+                    <span>Conversion requested (preview)</span>
+                  ) : (
+                    <Modal
+                      label="Convert to IDF"
+                      title="Convert to IDF"
+                      submit="Request conversion"
+                      save={() => convert(true)}
+                    >
+                      <p>This refinances the accepted purchase order through IDF.</p>
+                      <section className="rounded-2xl bg-[#ebbb32] p-4 text-xs">
+                        <b className="block mb-1">Needed before conversion</b>Delivery accepted ·
+                        Final bill verified and acknowledged by the buyer · IDF eligibility, credit
+                        and exposure checks passed · Original financier settled or consenting
+                      </section>
+                    </Modal>
+                  ))}
                 {accepted ? (
                   'Delivery accepted by the buyer.'
                 ) : delivered ? (
@@ -180,9 +215,17 @@ export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?
                     <Modal
                       label="Upload milestone evidence"
                       title="Upload milestone evidence"
+                      submit="Submit evidence"
                       save={(d) => add((d.get('file') as File).name)}
                     >
-                      <input aria-label="Evidence" required type="file" name="file" />
+                      <p>
+                        Upload photos, delivery notes or progress documents. Evidence must be
+                        approved before the next release.
+                      </p>
+                      <label>
+                        Evidence
+                        <input required type="file" name="file" />
+                      </label>
                     </Modal>
                     <button className="lp-primary" onClick={() => set('Delivery and acceptance')}>
                       Record delivery
@@ -218,5 +261,84 @@ export function OrderDetail({ order: o, live = false }: { order: OrderRow; live?
       )}
       <Link href={base + '/purchase-orders' + (live ? '/api' : '')}>← Purchase orders</Link>
     </>
+  );
+}
+
+function SplitPreview({ order }: { order: OrderRow }) {
+  const [parts, set] = useState(2);
+
+  return (
+    <>
+      <p>{order.amount} split into equal parts. Each part gets its own funding round.</p>
+      <label>
+        Number of parts
+        <select name="parts" value={parts} onChange={(e) => set(Number(e.target.value))}>
+          {[2, 3, 4, 5].map((n) => (
+            <option key={n}>{n}</option>
+          ))}
+        </select>
+      </label>
+      <SplitRows order={order} parts={parts} />
+    </>
+  );
+}
+function SplitRows({ order, parts }: { order: OrderRow; parts: number }) {
+  const total = Number(order.amount.replace(/[₦,]/g, ''));
+  return (
+    <section className="divide-y divide-slate-200">
+      {splitPreview(total, parts).map((part, i) => (
+        <code className="flex justify-between py-2" key={i}>
+          {order.number}-{String.fromCharCode(65 + i)}
+          <b>{money(String(part))}</b>
+        </code>
+      ))}
+    </section>
+  );
+}
+function ApprovedActions({ order }: { order: OrderRow }) {
+  const { changeStatus, levels, saveLevel, splitOrder } = usePreview();
+  const total = Number(order.amount.replace(/[₦,]/g, ''));
+  const level = levels[order.id] ?? 80;
+  const [percent, set] = useState(level);
+  return (
+    <section className="flex gap-2 flex-wrap items-center">
+      <Modal
+        label={'Adjust financing level · ' + level + '%'}
+        title="Adjust financing level"
+        submit="Save"
+        save={() => saveLevel(order.id, percent)}
+        reset={() => set(level)}
+      >
+        <p>
+          {order.number} · {order.amount} · Allowed range 40–80%
+        </p>
+        <label>
+          Advance: {percent}% = {money(String((total * percent) / 100))}
+          <input
+            type="range"
+            min={40}
+            max={80}
+            value={percent}
+            onChange={(e) => set(Number(e.target.value))}
+          />
+        </label>
+      </Modal>
+      <Modal
+        label="Split PO"
+        title={'Split ' + order.number}
+        submit="Split purchase order"
+        save={(d) => splitOrder(order.id, Number(d.get('parts')))}
+      >
+        <SplitPreview order={order} />
+      </Modal>
+      <Modal
+        label="Withdraw application"
+        title={'Withdraw ' + order.number + '?'}
+        submit="Withdraw purchase order"
+        save={() => changeStatus(order.id, 'Withdrawn')}
+      >
+        <p>It will be taken out before the funding round starts. You can submit it again later.</p>
+      </Modal>
+    </section>
   );
 }

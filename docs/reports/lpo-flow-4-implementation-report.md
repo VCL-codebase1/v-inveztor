@@ -11,6 +11,15 @@ Use the existing development server with `FRONTEND_DESIGN_PREVIEW=1`. The previe
 - Open `/lpo/purchase-orders/api` for authenticated data. Use the header to create a draft. Open a draft to edit, attach an existing document ID or submit. A submitted PO can start a separate financing draft. Open Financing to submit it.
 - Authenticated sidebar pages use `/lpo/financing/api`, `/lpo/wallet/api`, `/lpo/transactions/api` and `/lpo/notifications/api`. Only financing is filtered by product, after pagination. Other activity is account-wide. The existing credit assessment page supports purchase order financing.
 
+## Vendor modal preview
+
+The 31 references include two versions of the password dialog. Both use the existing Settings action. This frontend task adds no sprint operations, contracts, migrations, tenant permissions or authenticated calls. Use sample data only. The preview stores changes in memory and does not send invitations, upload evidence, read documents, accept legal terms or move funds on the server.
+
+- On Principals, try ABC, Unity, Sterling, Northern Mills and Apex Trading to see the five lookup outcomes. PrincipalWizard handles invitations, linking, contacts and trade evidence. Use Advance (demo) on the list to simulate approval.
+- On the empty dashboard, start a PO to see the principal prerequisite. With an approved buyer, Shell and Application show the manual application. The previewAmounts helper uses the illustrative exchange rate, advance, fee and discount from the design. The local order list retains summary fields only.
+- Open PO-0043 for the financing slider, split or withdrawal and PO-0036 for evidence or conversion. OrderDetail and Trading expose the actions from order details and the disbursement from Financing. Split parts are illustrative and create no live rounds.
+- Business, General, Money and Actions cover agreement and document views, KYC, support, disputes, CSV copying and downloading, report preview and wallet controls. Ui and the scoped LPO stylesheet share dialog layout and actions. The new lpo-preview tests cover payout math and split rounding.
+
 ## Approved operations
 
 | Sprint | Operations                                                                                                                                                                                                                                   |
@@ -26,7 +35,7 @@ No OpenAPI, governance, runtime coverage, database or migration changes. Session
 - No approved PO cancellation, buyer platform search or linking, PO-specific bid, milestone evidence approval, delivery acceptance or late settlement operations. Financing withdrawal is separate from PO cancellation.
 - The credit assessment contract covers purchase order financing. It does not specify the combined execution capability and buyer eligibility decision shown in the preview.
 - No matching dispute, agreement acceptance, verified KYC change request, top-up, withdrawal, bank change, PIN change, signed-in password change or 2FA toggle operations. Account password reset and verification submissions are separate flows.
-- Upload intents and document attachment exist. The authenticated form accepts existing IDs. Direct file transfer, the PO document list, FX quotes and the fee breakdown are absent from this implementation. The principal lookup and assessment choices are simulated. The preview retains vendor data where the supplied investor and vendor screens differ.
+- Upload intents and document attachment exist. The authenticated form accepts existing IDs. Direct file transfer, the PO document list, live FX quotes and authoritative fee calculations remain unavailable. The principal lookup and assessment choices are simulated. The preview retains vendor data where the supplied investor and vendor screens differ.
 
 ## Files
 
@@ -34,11 +43,11 @@ Under `apps/frontend/src`, the LPO route and stylesheet handle routing and style
 
 ## Validation
 
-| Command or check                                               | Result                                                                                                         |
-| -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| pnpm lint, pnpm typecheck, pnpm test, pnpm build               | PASS. Includes 12 LPO tests with mocked API requests                                                           |
-| pnpm openapi:lint, pnpm openapi:check, pnpm openapi:mock:check | PASS. Three unused-schema warnings                                                                             |
-| pnpm format:check                                              | FAIL. Ten unchanged principal portal files                                                                     |
-| pnpm openapi:diff                                              | FAIL. Existing required fields on invoice bids and investment commitments differ from the release baseline     |
-| Desktop Chrome                                                 | Checked the chat composer, execution detail, new application, withdrawal, PIN, dispute and bank change dialogs |
-| pnpm test:e2e                                                  | NOT RUN. No backend changes. Authenticated end-to-end behavior remains unverified                              |
+| Command or check                                               | Result                                                                                                                                                  |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| pnpm lint, pnpm typecheck, pnpm test, pnpm build               | PASS. Includes 14 LPO tests covering mocked API requests and preview calculations                                                                       |
+| pnpm openapi:lint, pnpm openapi:check, pnpm openapi:mock:check | PASS. Three unused-schema warnings                                                                                                                      |
+| pnpm format:check                                              | FAIL. Ten unchanged principal portal files                                                                                                              |
+| pnpm openapi:diff                                              | FAIL. Existing required fields on invoice bids and investment commitments differ from the release baseline                                              |
+| Chrome at 1440px and 375px                                     | Opened vendor dialogs at both widths. Completed link and invite paths on desktop. Checked split, saved advance, NGN/USD switching and local submission. |
+| pnpm test:e2e                                                  | NOT RUN. No backend changes. Authenticated end-to-end behavior remains unverified                                                                       |
