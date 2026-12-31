@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { listInvoiceDocuments } from '../src/features/invoices/document-queries';
 import { getInvoice, listInvoices } from '../../../packages/account/src/features/invoices/queries';
 
 const invoice = {
@@ -62,3 +63,28 @@ test.each([400, 401, 403, 404, 429, 500])(
     });
   },
 );
+
+test('loads document metadata with the invoice ID and an opaque cursor', async () => {
+  const result = { documents: [], page: { hasMore: false, nextCursor: null } };
+  vi.stubGlobal('fetch', async (request: Request, init: RequestInit) => {
+    const url = new URL(request.url);
+    expect(request.method).toBe('GET');
+    expect(url.pathname).toBe(`/api/v1/invoices/${invoice.id}/documents`);
+    expect(url.searchParams.get('cursor')).toBe('page+/=');
+    expect(request.headers.get('authorization')).toBe('Bearer test-access');
+    expect(init.cache).toBe('no-store');
+    return Response.json({ success: true, data: result });
+  });
+  await expect(listInvoiceDocuments('test-access', invoice.id, 'page+/=')).resolves.toEqual({
+    result,
+    status: 200,
+  });
+});
+
+test('preserves concealment for an invoice with inaccessible documents', async () => {
+  vi.stubGlobal('fetch', async () => Response.json({ success: false }, { status: 404 }));
+  await expect(listInvoiceDocuments('test-access', invoice.id)).resolves.toEqual({
+    result: undefined,
+    status: 404,
+  });
+});

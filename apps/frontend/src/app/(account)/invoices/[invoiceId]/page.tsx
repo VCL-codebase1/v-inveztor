@@ -1,33 +1,93 @@
 import { readSession } from '@v-inveztor/account/lib/session';
 import InvoiceDetailsPage, { metadata } from '@v-inveztor/account/routes/invoices/[invoiceId]/page';
 import Link from 'next/link';
-import { submitInvoice } from '@/features/invoices/actions';
+import { redirect } from 'next/navigation';
+import { attachInvoiceDocument, submitInvoice } from '@/features/invoices/actions';
+import { InvoiceDocumentForm } from '@/features/invoices/document-form';
+import { InvoiceDocumentList } from '@/features/invoices/document-list';
+import { listInvoiceDocuments } from '@/features/invoices/document-queries';
 import type { Invoice } from '@/features/invoices/draft-fields';
 import { InvoiceSubmitForm } from '@/features/invoices/draft-form';
 import { invoiceWriter } from '@/features/invoices/permissions';
 
 export { metadata };
 
-async function DraftActions({ invoice }: { invoice: Invoice }) {
+type SearchParams = Promise<{ documentsCursor?: string | string[] }>;
+
+async function InvoiceActions({
+  invoice,
+  searchParams,
+}: {
+  invoice: Invoice;
+  searchParams: SearchParams;
+}) {
   const { access } = await readSession();
-  if (!access) return null;
-  const writer = await invoiceWriter(access, invoice.organizationId);
-  if (!writer.profileId) return null;
+  if (!access) redirect('/sign-in?expired=1');
+
+  const pathname = `/invoices/${invoice.id}`;
+  const { documentsCursor: cursor } = await searchParams;
+  if (cursor !== undefined && (typeof cursor !== 'string' || !cursor)) redirect(pathname);
+
+  const [documents, writer] = await Promise.all([
+    listInvoiceDocuments(access, invoice.id, cursor),
+    invoice.status === 'draft' ? invoiceWriter(access, invoice.organizationId) : null,
+  ]);
+  if (documents.status === 401 || writer?.status === 401) redirect('/sign-in?expired=1');
+  const documentsVisible = documents.status !== 403 && documents.status !== 404;
+
   return (
     <>
-      <Link href={`/invoices/${invoice.id}/edit`} prefetch={false}>
-        Edit draft
-      </Link>
-      <InvoiceSubmitForm action={submitInvoice.bind(null, invoice.id, writer.profileId)} />
+      {documentsVisible && (
+        <section aria-labelledby="invoice-documents-heading">
+          <h3 id="invoice-documents-heading">Invoice documents</h3>
+          {documents.result ? (
+            <InvoiceDocumentList invoiceId={invoice.id} result={documents.result} cursor={cursor} />
+          ) : (
+            <>
+              <p role="alert">
+                {documents.status === 429
+                  ? 'Too many requests. Wait a moment and try again.'
+                  : documents.status === 400
+                    ? 'This page of documents is unavailable.'
+                    : 'Invoice documents could not be loaded.'}
+              </p>
+              <Link href={pathname} prefetch={false}>
+                Reload invoice documents
+              </Link>
+            </>
+          )}
+          {writer?.profileId && documents.result && (
+            <InvoiceDocumentForm
+              action={attachInvoiceDocument.bind(null, invoice.id, writer.profileId)}
+            />
+          )}
+        </section>
+      )}
+      {writer?.profileId && (
+        <>
+          <Link href={`${pathname}/edit`} prefetch={false}>
+            Edit draft
+          </Link>
+          <InvoiceSubmitForm action={submitInvoice.bind(null, invoice.id, writer.profileId)} />
+        </>
+      )}
     </>
   );
 }
 
-export default function FrontendInvoiceDetails(props: { params: Promise<{ invoiceId: string }> }) {
+export default function FrontendInvoiceDetails({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ invoiceId: string }>;
+  searchParams: SearchParams;
+}) {
   return (
     <InvoiceDetailsPage
-      {...props}
-      renderDraftActions={(invoice) => <DraftActions invoice={invoice} />}
+      params={params}
+      renderInvoiceActions={(invoice) => (
+        <InvoiceActions invoice={invoice} searchParams={searchParams} />
+      )}
     />
   );
 }

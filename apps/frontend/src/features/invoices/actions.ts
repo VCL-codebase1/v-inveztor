@@ -6,6 +6,7 @@ import type { components } from '@v-inveztor/contracts';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { invoiceAttachmentTypes } from './document-types';
 import type { DraftFields } from './draft-fields';
 
 type Feedback = { error?: string };
@@ -180,4 +181,45 @@ export async function submitInvoice(
     .catch(() => undefined);
   if (response?.response.status === 202 && response.data?.success) openInvoice(invoiceId);
   return mutationError('submit', response?.response.status ?? 503);
+}
+
+export async function attachInvoiceDocument(
+  invoiceId: string,
+  profileId: string,
+  _previous: Feedback,
+  form: FormData,
+): Promise<Feedback> {
+  if (!z.uuid().safeParse(invoiceId).success) return { error: 'Invoice unavailable.' };
+  const input = z
+    .object({
+      documentId: z.string().trim().pipe(z.uuid()),
+      documentType: z.enum(invoiceAttachmentTypes),
+    })
+    .safeParse({ documentId: form.get('documentId'), documentType: form.get('documentType') });
+
+  if (!input.success) return { error: 'Enter a valid document ID and select a document type.' };
+  const session = await invoiceSession(profileId);
+  if ('error' in session) return { error: session.error };
+
+  let result;
+  try {
+    result = await identityClient().POST('/invoices/{invoiceId}/documents', {
+      headers: bearer(session.access),
+      params: { path: { invoiceId } },
+      body: input.data,
+    });
+  } catch {
+    return {
+      error: 'Attachment could not be confirmed. Check the document list before trying again.',
+    };
+  }
+
+  const status = result.response.status;
+  if (status === 201 && result.data?.success) openInvoice(invoiceId);
+  if (status === 404) return { error: 'Invoice or document unavailable.' };
+  if (status === 409)
+    return { error: 'The invoice is no longer a draft or this document is already attached.' };
+  if (status === 422)
+    return { error: 'This document is not available to attach. Check its status and ownership.' };
+  return mutationError('update', status);
 }

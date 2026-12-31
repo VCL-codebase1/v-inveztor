@@ -18,7 +18,12 @@ vi.mock('next/navigation', () => ({
   },
 }));
 
-import { createInvoice, submitInvoice, updateInvoice } from '../src/features/invoices/actions';
+import {
+  attachInvoiceDocument,
+  createInvoice,
+  submitInvoice,
+  updateInvoice,
+} from '../src/features/invoices/actions';
 
 const invoiceId = '12345678-1234-4123-8123-123456789012';
 const organizationId = '22345678-1234-4123-8123-123456789012';
@@ -150,5 +155,45 @@ test('does not mutate an invoice from a form opened under another account', asyn
   await expect(
     submitInvoice(invoiceId, 'old-user', {}, form({ confirmSubmission: 'yes' })),
   ).resolves.toMatchObject({ error: expect.stringContaining('account changed') });
+  expect(fetch).not.toHaveBeenCalled();
+});
+
+const attachment = { documentId: organizationId, documentType: 'invoice' };
+
+test('attaches the existing ID as JSON and refreshes the invoice', async () => {
+  const fetch = mockApi('POST', `/invoices/${invoiceId}/documents`, 201, attachment);
+  await expect(attachInvoiceDocument(invoiceId, 'user-1', {}, form(attachment))).rejects.toThrow(
+    `/invoices/${invoiceId}`,
+  );
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(revalidatePath).toHaveBeenCalledWith(`/invoices/${invoiceId}`);
+});
+
+test.each([
+  [404, 'unavailable'],
+  [409, 'already attached'],
+  [422, 'not available to attach'],
+])('shows controlled attachment feedback for %i', async (status, message) => {
+  const fetch = mockApi('POST', `/invoices/${invoiceId}/documents`, status, attachment);
+  await expect(attachInvoiceDocument(invoiceId, 'user-1', {}, form(attachment))).resolves.toEqual({
+    error: expect.stringContaining(message),
+  });
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
+test('rejects malformed IDs and unsupported document types without fetching', async () => {
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  await expect(
+    attachInvoiceDocument(invoiceId, 'user-1', {}, form({ ...attachment, documentId: 'invalid' })),
+  ).resolves.toHaveProperty('error');
+  await expect(
+    attachInvoiceDocument(
+      invoiceId,
+      'user-1',
+      {},
+      form({ ...attachment, documentType: 'identity' }),
+    ),
+  ).resolves.toHaveProperty('error');
   expect(fetch).not.toHaveBeenCalled();
 });
