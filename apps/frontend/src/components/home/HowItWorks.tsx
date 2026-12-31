@@ -47,8 +47,8 @@ export function HowItWorks() {
           ))}
         </div>
         <div className="mt-8 flex justify-center">
-          <Button href="/creditcheck" arrow>
-            Explore Zurix AI
+          <Button href="/signup" arrow>
+            Get Started
           </Button>
         </div>
       </Container>

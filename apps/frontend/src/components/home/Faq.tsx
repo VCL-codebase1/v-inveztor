@@ -14,7 +14,7 @@ export function Faq() {
       <Container className="grid grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] items-start gap-[clamp(1.5rem,4vw,3.5rem)] max-nav:grid-cols-1">
         <div>
           <p className="type-eyebrow type-muted">Helpful information</p>
-          <h2 id="faq-title" className="type-display">
+          <h2 id="faq-title" className="type-display mt-2.5">
             Questions people
             <br />
             ask before getting
@@ -26,8 +26,8 @@ export function Faq() {
             investment options.
           </p>
           <div className="mt-5">
-            <Button href="/creditcheck" arrow className="max-sm:whitespace-normal">
-              Explore Zurix AI
+            <Button href="/help" arrow className="max-sm:whitespace-normal">
+              Visit the Help Centre
             </Button>
           </div>
         </div>
