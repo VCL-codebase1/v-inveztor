@@ -123,7 +123,9 @@ export function PrincipalToConfirmView() {
                     <td className="px-5 py-3.5">
                       <StatusPill
                         label={
-                          inv.status === 'clarification_asked' ? 'Clarification asked' : 'To confirm'
+                          inv.status === 'clarification_asked'
+                            ? 'Clarification asked'
+                            : 'To confirm'
                         }
                         tone={inv.status === 'clarification_asked' ? 'slate' : 'amber'}
                       />

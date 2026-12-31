@@ -35,7 +35,11 @@ function stateForStage(stage: PrincipalAccountStage): PrincipalPortalState {
       linkedVendors: [],
       obligations: [],
       documents: SEED_DOCUMENTS,
-      agreements: SEED_AGREEMENTS.map((a) => ({ ...a, status: 'accepted', subtitle: 'Accepted 05 Jun 2026' })),
+      agreements: SEED_AGREEMENTS.map((a) => ({
+        ...a,
+        status: 'accepted',
+        subtitle: 'Accepted 05 Jun 2026',
+      })),
       notifications: [SEED_NOTIFICATIONS[SEED_NOTIFICATIONS.length - 1]!],
       tickets: [],
       sessions: SEED_SESSIONS,

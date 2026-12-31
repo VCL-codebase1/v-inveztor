@@ -73,17 +73,10 @@ export function PrincipalKycView() {
 
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {KYC_CHECKLIST_ITEMS.map((item) => (
-            <div
-              key={item.title}
-              className="flex items-center justify-between gap-4 px-5 py-3.5"
-            >
+            <div key={item.title} className="flex items-center justify-between gap-4 px-5 py-3.5">
               <div className="min-w-0">
-                <p className="text-[13px] font-bold text-[#0B1526] dark:text-white">
-                  {item.title}
-                </p>
-                <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
-                  {item.subtitle}
-                </p>
+                <p className="text-[13px] font-bold text-[#0B1526] dark:text-white">{item.title}</p>
+                <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">{item.subtitle}</p>
               </div>
               <StatusPill label="Verified" tone="green" />
             </div>
@@ -91,11 +84,7 @@ export function PrincipalKycView() {
         </div>
       </section>
 
-      <Modal
-        open={changeOpen}
-        onClose={() => setChangeOpen(false)}
-        title="Request a KYC change"
-      >
+      <Modal open={changeOpen} onClose={() => setChangeOpen(false)} title="Request a KYC change">
         <div className="space-y-4">
           <p className="text-xs text-[#64748B] dark:text-slate-400">
             Compliance will review your update within 1–2 business days.

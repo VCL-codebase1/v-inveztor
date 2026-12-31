@@ -44,7 +44,10 @@ export function PrincipalObligationsView() {
       <PrincipalHeroBanner
         title="Obligations"
         subtitle="What you owe, when it is due, and where to pay it."
-        pills={[`${formatNaira(outstandingTotal)} outstanding`, 'Follow approved payment instructions']}
+        pills={[
+          `${formatNaira(outstandingTotal)} outstanding`,
+          'Follow approved payment instructions',
+        ]}
         icon={
           <svg
             width="24"
@@ -191,9 +194,7 @@ export function PrincipalObligationsView() {
               <p className="font-semibold text-[#0B1526] dark:text-white">
                 Designated collection account
               </p>
-              <p className="mt-1 text-[#475569] dark:text-slate-300">
-                {profile.designatedAccount}
-              </p>
+              <p className="mt-1 text-[#475569] dark:text-slate-300">{profile.designatedAccount}</p>
               <p className="mt-2 font-mono text-[11px] text-[#64748B]">
                 Reference: {paying.invoiceNumber}
               </p>

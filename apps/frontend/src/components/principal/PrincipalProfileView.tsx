@@ -248,11 +248,7 @@ export function PrincipalProfileView() {
       </Modal>
 
       {/* Invite colleague modal */}
-      <Modal
-        open={inviteOpen}
-        onClose={() => setInviteOpen(false)}
-        title="Invite colleague"
-      >
+      <Modal open={inviteOpen} onClose={() => setInviteOpen(false)} title="Invite colleague">
         <div className="space-y-3">
           <p className="text-xs text-[#64748B] dark:text-slate-400">
             Add an authorised team member to your principal account.

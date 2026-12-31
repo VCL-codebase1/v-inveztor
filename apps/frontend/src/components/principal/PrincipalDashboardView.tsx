@@ -332,10 +332,7 @@ export function PrincipalDashboardView() {
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {pendingInvoices.map((inv) => (
-                  <div
-                    key={inv.id}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5"
-                  >
+                  <div key={inv.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
                     <div className="flex min-w-0 items-center gap-3">
                       <VendorAvatar initials={inv.vendorInitials} tone={inv.vendorTone} />
                       <div className="min-w-0">
@@ -380,10 +377,7 @@ export function PrincipalDashboardView() {
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {dueSoonObligations.map((obl) => (
-                  <div
-                    key={obl.id}
-                    className="flex items-center justify-between gap-4 px-5 py-3.5"
-                  >
+                  <div key={obl.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
                     <div className="min-w-0">
                       <p className="truncate text-[13px] font-bold text-[#0B1526] dark:text-white">
                         <span className="font-mono">{obl.invoiceNumber}</span> ·{' '}
@@ -409,9 +403,7 @@ export function PrincipalDashboardView() {
               <h3 className={PORTAL_CARD_TITLE}>Required actions</h3>
             </div>
             {requiredActions.length === 0 ? (
-              <div className="px-5 py-6 text-xs text-[#64748B]">
-                No pending actions right now.
-              </div>
+              <div className="px-5 py-6 text-xs text-[#64748B]">No pending actions right now.</div>
             ) : (
               <div className="divide-y divide-slate-100 dark:divide-slate-800">
                 {requiredActions.map((act) => (
