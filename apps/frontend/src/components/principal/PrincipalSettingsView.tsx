@@ -55,10 +55,7 @@ export function PrincipalSettingsView() {
     usePrincipalPortal();
   const [passwordOpen, setPasswordOpen] = useState(false);
 
-  const activeChannelsCount = [
-    settings.emailChannel,
-    settings.smsChannel,
-  ].filter(Boolean).length;
+  const activeChannelsCount = [settings.emailChannel, settings.smsChannel].filter(Boolean).length;
 
   return (
     <div className="animate-smart-ease-out space-y-5">
@@ -193,9 +190,7 @@ export function PrincipalSettingsView() {
           {sessions.map((ses) => (
             <div key={ses.id} className="flex items-center justify-between gap-4 px-5 py-4">
               <div>
-                <p className="text-[13px] font-bold text-[#0B1526] dark:text-white">
-                  {ses.device}
-                </p>
+                <p className="text-[13px] font-bold text-[#0B1526] dark:text-white">{ses.device}</p>
                 <p className="mt-0.5 text-xs text-[#64748B]">{ses.location}</p>
               </div>
               {ses.isCurrent ? (
@@ -217,11 +212,7 @@ export function PrincipalSettingsView() {
         </div>
       </section>
 
-      <Modal
-        open={passwordOpen}
-        onClose={() => setPasswordOpen(false)}
-        title="Change password"
-      >
+      <Modal open={passwordOpen} onClose={() => setPasswordOpen(false)} title="Change password">
         <p className="text-xs text-[#64748B] dark:text-slate-400">
           We will email a password reset link to your registered signatory.
         </p>

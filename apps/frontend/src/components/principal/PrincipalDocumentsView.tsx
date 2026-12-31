@@ -94,10 +94,7 @@ export function PrincipalDocumentsView() {
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {documents.map((doc) => (
-            <div
-              key={doc.id}
-              className="flex items-center justify-between gap-4 px-5 py-3.5"
-            >
+            <div key={doc.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-3">
                 <FileIcon />
                 <div className="min-w-0">
@@ -131,10 +128,7 @@ export function PrincipalDocumentsView() {
         </div>
         <div className="divide-y divide-slate-100 dark:divide-slate-800">
           {agreements.map((agr) => (
-            <div
-              key={agr.id}
-              className="flex items-center justify-between gap-4 px-5 py-3.5"
-            >
+            <div key={agr.id} className="flex items-center justify-between gap-4 px-5 py-3.5">
               <div className="flex min-w-0 items-center gap-3">
                 <FileIcon />
                 <div className="min-w-0">
@@ -177,11 +171,7 @@ export function PrincipalDocumentsView() {
       </section>
 
       {/* Upload Modal */}
-      <Modal
-        open={uploadOpen}
-        onClose={() => setUploadOpen(false)}
-        title="Upload document"
-      >
+      <Modal open={uploadOpen} onClose={() => setUploadOpen(false)} title="Upload document">
         <div className="space-y-3">
           <p className="text-xs text-[#64748B] dark:text-slate-400">
             Supporting files are scanned before compliance review.

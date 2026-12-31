@@ -96,9 +96,7 @@ export function PrincipalNotificationsView() {
                 />
                 <div className="min-w-0">
                   <p className="text-[13px] font-bold text-[#0B1526] dark:text-white">{n.title}</p>
-                  <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">
-                    {n.subtitle}
-                  </p>
+                  <p className="mt-0.5 text-xs text-[#64748B] dark:text-slate-400">{n.subtitle}</p>
                 </div>
               </button>
             ))}

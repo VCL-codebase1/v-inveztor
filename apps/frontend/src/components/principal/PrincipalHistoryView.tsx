@@ -4,7 +4,13 @@ import { useState } from 'react';
 import { PORTAL_CARD, PORTAL_CARD_TITLE } from '@/components/portal/ui/card';
 import { usePrincipalPortal } from '@/lib/principal-portal/store';
 import { cn } from '@/lib/cn';
-import { FilterPillBar, formatNaira, PrincipalHeroBanner, StatusPill, VendorAvatar } from './PrincipalUi';
+import {
+  FilterPillBar,
+  formatNaira,
+  PrincipalHeroBanner,
+  StatusPill,
+  VendorAvatar,
+} from './PrincipalUi';
 
 type HistoryFilter = 'all' | 'confirmed' | 'rejected';
 
