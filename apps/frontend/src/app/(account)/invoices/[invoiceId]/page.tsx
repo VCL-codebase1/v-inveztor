@@ -37,6 +37,11 @@ async function InvoiceActions({
 
   return (
     <>
+      <p>
+        <Link href={`${pathname}/bids`} prefetch={false}>
+          View invoice bids
+        </Link>
+      </p>
       {documentsVisible && (
         <section aria-labelledby="invoice-documents-heading">
           <h3 id="invoice-documents-heading">Invoice documents</h3>
