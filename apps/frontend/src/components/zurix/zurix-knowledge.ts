@@ -223,6 +223,33 @@ const PRINCIPAL_PAGE_LABELS: Record<string, string> = {
 export function resolveContext(pathname: string | null): ZurixContext {
   const path = pathname ?? '';
 
+  if (path === '/lpo' || path.startsWith('/lpo/'))
+    return {
+      label: 'LPO Financing',
+      suggestions: [
+        'How does bidding work?',
+        'Where are my documents?',
+        'Where can I see late fees?',
+      ],
+      faq: [
+        {
+          match: /bid|financier/i,
+          answer: 'Open Bidding to compare financing costs. The earliest accepted bid wins a tie.',
+        },
+        {
+          match: /document|verification/i,
+          answer: 'Open Documents to review KYC files, agreements and purchase order packs.',
+        },
+        {
+          match: /fee|cost|late/i,
+          answer: 'Reports shows accrued late fees. Open Transactions to review collections.',
+        },
+        {
+          match: /./,
+          answer: 'Open Support for purchase order questions, or Disputes to report an issue.',
+        },
+      ],
+    };
   if (path.startsWith('/onboarding/idf/vendor')) return VENDOR_ONBOARDING;
   if (path.startsWith('/onboarding/idf/financier/individual')) {
     return FINANCIER_INDIVIDUAL_ONBOARDING;

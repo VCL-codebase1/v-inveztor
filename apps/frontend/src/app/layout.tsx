@@ -1,4 +1,5 @@
-import type { Metadata } from 'next';
+import { ServiceWorker } from './ServiceWorker';
+import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import { Geist_Mono, Inter, Plus_Jakarta_Sans, Space_Grotesk } from 'next/font/google';
 import './globals.css';
@@ -27,7 +28,9 @@ const spaceGrotesk = Space_Grotesk({
   weight: ['400', '500', '600', '700'],
 });
 
+export const viewport: Viewport = { themeColor: '#2a4ab7' };
 export const metadata: Metadata = {
+  icons: { apple: '/icons/app-180.png' },
   title: 'V-Inveztor | Funding & financing marketplace',
   description:
     'Capital for every stage of your journey. Connect with lenders and investors for business, personal, and growth financing.',
@@ -39,7 +42,10 @@ export default function RootLayout({ children }: { children: ReactNode }) {
       lang="en"
       className={`${inter.variable} ${plusJakartaSans.variable} ${spaceGrotesk.variable} ${geistMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full">{children}</body>
+      <body className="min-h-full">
+        {children}
+        <ServiceWorker />
+      </body>
     </html>
   );
 }
