@@ -73,7 +73,7 @@ export async function createPurchaseOrder(
       body,
     })
     .catch(() => undefined);
-  if (result?.response.status === 201 && result?.data?.success) openOrder(result.data.data.id);
+  if (result?.response.status === 201 && result.data?.success) openOrder(result.data.data.id);
   return failure('create', result?.response.status ?? 503);
 }
 
