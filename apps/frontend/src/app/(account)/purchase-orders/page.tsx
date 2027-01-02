@@ -102,6 +102,9 @@ async function OrderList({ searchParams }: Props) {
 export default function PurchaseOrdersPage(props: Props) {
   return (
     <AccountShell currentPage="purchase-orders" title="Purchase orders">
+      <Link href="/purchase-orders/new" prefetch={false}>
+        Create draft purchase order
+      </Link>
       <Suspense fallback={<p role="status">Loading purchase orders…</p>}>
         <OrderList {...props} />
       </Suspense>
