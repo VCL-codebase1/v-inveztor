@@ -75,7 +75,11 @@ async function ApplicationList({ searchParams }: Props) {
         <ul className="organization-list">
           {applications.map((application) => (
             <li key={application.id}>
-              <h2>{financingProductLabels[application.productType]}</h2>
+              <h2>
+                <Link href={`${listPath}/${application.id}`} prefetch={false}>
+                  {financingProductLabels[application.productType]}
+                </Link>
+              </h2>
               <p>{applicationStatusLabels[application.status]}</p>
               <p>
                 Requested amount {application.currency} {application.requestedAmount}

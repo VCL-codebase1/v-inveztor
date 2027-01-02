@@ -42,3 +42,21 @@ export async function listFinancingApplications(
     return { status: 503 };
   }
 }
+
+export async function getFinancingApplication(access: string, applicationId: string) {
+  try {
+    const { data, response } = await identityClient().GET(
+      '/financing-applications/{applicationId}',
+      {
+        headers: bearer(access),
+        params: { path: { applicationId } },
+      },
+    );
+    return {
+      status: response.status,
+      application: response.status === 200 && data?.success ? data.data : undefined,
+    };
+  } catch {
+    return { status: 503 };
+  }
+}
