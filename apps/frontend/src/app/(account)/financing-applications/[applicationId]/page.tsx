@@ -5,6 +5,9 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { Suspense } from 'react';
 import { z } from 'zod';
+import { submitFinancingApplication } from '@/features/financing/submit-action';
+import { FinancingSubmitForm } from '@/features/financing/submit-form';
+import { organizationWriter } from '@/features/invoices/permissions';
 import {
   applicationStatusLabels,
   financingProductLabels,
@@ -38,6 +41,16 @@ async function ApplicationDetails({ params }: Props) {
                 : 'Financing application could not be loaded.'}
       </p>
     );
+
+  const eligibleDraft =
+    application.status === 'draft' &&
+    (application.productType === 'invoice_discounting' ||
+      application.productType === 'purchase_order_financing');
+  const writer = eligibleDraft
+    ? await organizationWriter(access, application.organizationId, 'vendor')
+    : undefined;
+  if (writer?.status === 401) redirect('/sign-in?expired=1');
+  const submitter = writer?.organization?.status === 'active' ? writer.profileId : undefined;
 
   return (
     <section aria-labelledby="financing-product">
@@ -102,6 +115,14 @@ async function ApplicationDetails({ params }: Props) {
           </dd>
         </div>
       </dl>
+      {submitter && (
+        <FinancingSubmitForm
+          action={submitFinancingApplication.bind(null, application.id, submitter)}
+        />
+      )}
+      {writer && !writer.profileId && writer.status !== 403 && writer.status !== 404 && (
+        <p role="status">Submission access could not be confirmed. Reload to try again.</p>
+      )}
     </section>
   );
 }
