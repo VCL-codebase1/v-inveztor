@@ -1,4 +1,5 @@
 import { AccountShell } from '@v-inveztor/account/features/identity/account-shell';
+import { getInvoice } from '@v-inveztor/account/features/invoices/queries';
 import { readSession } from '@v-inveztor/account/lib/session';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -6,9 +7,36 @@ import { Suspense } from 'react';
 import { z } from 'zod';
 import { BidFields } from '@/features/bids/bid-fields';
 import { getBid } from '@/features/bids/queries';
+import { invoiceAcceptsBids } from '@/features/bids/eligibility';
+import { withdrawBid } from '@/features/bids/withdraw-bid';
+import { WithdrawBidForm } from '@/features/bids/withdraw-bid-form';
+import { organizationWriter } from '@/features/invoices/permissions';
 
 export const metadata = { title: 'Bid details | V-Inveztor' };
 type Props = { params: Promise<{ bidId: string }> };
+
+async function WithdrawalControl({
+  bid,
+  access,
+}: {
+  bid: NonNullable<Awaited<ReturnType<typeof getBid>>['result']>;
+  access: string;
+}) {
+  const writer = await organizationWriter(access, bid.investorOrganizationId, 'investor');
+  if (writer.status === 401) redirect('/sign-in?expired=1');
+  if (!writer.profileId) return null;
+
+  const { invoice, status } = await getInvoice(access, bid.invoiceId);
+  if (status === 401) redirect('/sign-in?expired=1');
+  if (!invoice || !invoiceAcceptsBids(invoice.status)) return null;
+
+  return (
+    <WithdrawBidForm
+      key={`${bid.id}:${writer.profileId}`}
+      action={withdrawBid.bind(null, bid.id, writer.profileId)}
+    />
+  );
+}
 
 async function BidDetails({ params }: Props) {
   const { access, refresh } = await readSession();
@@ -44,6 +72,7 @@ async function BidDetails({ params }: Props) {
           Bid {result.id}
         </h2>
         <BidFields bid={result} />
+        {result.status === 'submitted' && <WithdrawalControl bid={result} access={access} />}
       </section>
     </>
   );
