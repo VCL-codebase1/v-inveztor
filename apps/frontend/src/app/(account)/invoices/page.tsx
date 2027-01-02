@@ -11,9 +11,14 @@ export default function FrontendInvoicesPage(props: {
       {...props}
       createHref="/invoices/new"
       relatedNavigation={
-        <Link href="/purchase-orders" prefetch={false}>
-          Purchase orders
-        </Link>
+        <nav className="organization-pagination" aria-label="Related pages">
+          <Link href="/purchase-orders" prefetch={false}>
+            Purchase orders
+          </Link>
+          <Link href="/financing-applications" prefetch={false}>
+            Financing applications
+          </Link>
+        </nav>
       }
     />
   );
