@@ -7,6 +7,8 @@ import { Suspense } from 'react';
 import { z } from 'zod';
 import { submitFinancingApplication } from '@/features/financing/submit-action';
 import { FinancingSubmitForm } from '@/features/financing/submit-form';
+import { withdrawFinancingApplication } from '@/features/financing/withdraw-action';
+import { FinancingWithdrawForm } from '@/features/financing/withdraw-form';
 import { organizationWriter } from '@/features/invoices/permissions';
 import {
   applicationStatusLabels,
@@ -46,11 +48,17 @@ async function ApplicationDetails({ params }: Props) {
     application.status === 'draft' &&
     (application.productType === 'invoice_discounting' ||
       application.productType === 'purchase_order_financing');
-  const writer = eligibleDraft
-    ? await organizationWriter(access, application.organizationId, 'vendor')
-    : undefined;
+  const canWithdraw =
+    application.status === 'draft' ||
+    application.status === 'submitted' ||
+    application.status === 'under_review' ||
+    application.status === 'more_information_required';
+  const writer =
+    eligibleDraft || canWithdraw
+      ? await organizationWriter(access, application.organizationId, 'vendor')
+      : undefined;
   if (writer?.status === 401) redirect('/sign-in?expired=1');
-  const submitter = writer?.organization?.status === 'active' ? writer.profileId : undefined;
+  const writerProfileId = writer?.organization?.status === 'active' ? writer.profileId : undefined;
 
   return (
     <section aria-labelledby="financing-product">
@@ -115,13 +123,20 @@ async function ApplicationDetails({ params }: Props) {
           </dd>
         </div>
       </dl>
-      {submitter && (
+      {eligibleDraft && writerProfileId && (
         <FinancingSubmitForm
-          action={submitFinancingApplication.bind(null, application.id, submitter)}
+          action={submitFinancingApplication.bind(null, application.id, writerProfileId)}
+        />
+      )}
+      {canWithdraw && writerProfileId && (
+        <FinancingWithdrawForm
+          action={withdrawFinancingApplication.bind(null, application.id, writerProfileId)}
         />
       )}
       {writer && !writer.profileId && writer.status !== 403 && writer.status !== 404 && (
-        <p role="status">Submission access could not be confirmed. Reload to try again.</p>
+        <p role="status">
+          Financing application change permissions could not be confirmed. Reload to try again.
+        </p>
       )}
     </section>
   );
