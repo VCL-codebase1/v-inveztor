@@ -19,6 +19,7 @@ vi.mock('next/navigation', () => ({
 }));
 
 import {
+  attachPurchaseOrderDocument,
   createPurchaseOrder,
   submitPurchaseOrder,
   updatePurchaseOrder,
@@ -156,4 +157,60 @@ test('rejects a form opened under a different account', async () => {
     submitPurchaseOrder(orderId, 'different-user', {}, form({ confirmSubmission: 'yes' })),
   ).resolves.toMatchObject({ error: expect.stringContaining('account changed') });
   expect(request).not.toHaveBeenCalled();
+});
+
+const documentId = '32345678-1234-4123-8123-123456789012';
+const documentPath = `/purchase-orders/${orderId}/documents`;
+
+test('attaches an existing ID with only the approved JSON fields', async () => {
+  const request = mockApi('POST', documentPath, 201, { documentId, documentType: 'contract' });
+  await expect(
+    attachPurchaseOrderDocument(
+      orderId,
+      'user-1',
+      {},
+      form({
+        documentId: ` ${documentId} `,
+        documentType: 'contract',
+        organizationId,
+      }),
+    ),
+  ).resolves.toEqual({ success: 'Document attached to the purchase order.' });
+  expect(request).toHaveBeenCalledOnce();
+});
+
+test('rejects invalid IDs and types without an API request', async () => {
+  const request = vi.fn();
+  vi.stubGlobal('fetch', request);
+  for (const fields of [
+    { documentId: 'invalid', documentType: 'contract' },
+    { documentId, documentType: 'identity' },
+  ]) {
+    await expect(
+      attachPurchaseOrderDocument(orderId, 'user-1', {}, form(fields)),
+    ).resolves.toHaveProperty('error');
+  }
+  expect(request).not.toHaveBeenCalled();
+});
+
+test.each([
+  [403, 'You do not have permission'],
+  [404, 'Purchase order or document unavailable'],
+  [409, 'already attached'],
+  [422, 'not available to attach'],
+  [429, 'Too many requests'],
+])('handles attachment HTTP %i without retrying', async (status, message) => {
+  const request = mockApi('POST', documentPath, status, {
+    documentId,
+    documentType: 'purchase_order',
+  });
+  await expect(
+    attachPurchaseOrderDocument(
+      orderId,
+      'user-1',
+      {},
+      form({ documentId, documentType: 'purchase_order' }),
+    ),
+  ).resolves.toEqual({ error: expect.stringContaining(message) });
+  expect(request).toHaveBeenCalledOnce();
 });
