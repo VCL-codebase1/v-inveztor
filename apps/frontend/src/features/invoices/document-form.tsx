@@ -3,9 +3,9 @@
 import { useActionState } from 'react';
 import { attachmentTypes } from './document-types';
 
-type Feedback = { error?: string };
+type Feedback = { error?: string; success?: string };
 
-export function InvoiceDocumentForm({
+export function ExistingDocumentForm({
   action,
 }: {
   action: (previous: Feedback, form: FormData) => Promise<Feedback>;
@@ -38,6 +38,7 @@ export function InvoiceDocumentForm({
           {state.error}
         </p>
       )}
+      {state.success && <p role="status">{state.success}</p>}
       <button type="submit" disabled={pending}>
         {pending ? 'Attaching…' : 'Attach document'}
       </button>

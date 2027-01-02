@@ -6,7 +6,12 @@ import { z } from 'zod';
 import { AccountShell } from '@v-inveztor/account/features/identity/account-shell';
 import { readSession } from '@v-inveztor/account/lib/session';
 import { labels, money } from '@/components/lpo/orders';
-import { submitPurchaseOrder, updatePurchaseOrder } from '@/features/purchase-orders/actions';
+import { ExistingDocumentForm } from '@/features/invoices/document-form';
+import {
+  attachPurchaseOrderDocument,
+  submitPurchaseOrder,
+  updatePurchaseOrder,
+} from '@/features/purchase-orders/actions';
 import { draftFields } from '@/features/purchase-orders/draft-fields';
 import {
   PurchaseOrderDraftForm,
@@ -102,6 +107,9 @@ async function OrderDetails({ params }: Props) {
               action={updatePurchaseOrder.bind(null, order.id, profileId, initial)}
             />
           </section>
+          <ExistingDocumentForm
+            action={attachPurchaseOrderDocument.bind(null, order.id, profileId)}
+          />
           <section aria-labelledby="submit-order">
             <h2 id="submit-order">Submit draft</h2>
             <PurchaseOrderSubmitForm action={submitPurchaseOrder.bind(null, order.id, profileId)} />

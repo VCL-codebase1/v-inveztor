@@ -3,7 +3,7 @@ import InvoiceDetailsPage, { metadata } from '@v-inveztor/account/routes/invoice
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { attachInvoiceDocument, submitInvoice } from '@/features/invoices/actions';
-import { InvoiceDocumentForm } from '@/features/invoices/document-form';
+import { ExistingDocumentForm } from '@/features/invoices/document-form';
 import { InvoiceDocumentList } from '@/features/invoices/document-list';
 import { listInvoiceDocuments } from '@/features/invoices/document-queries';
 import type { Invoice } from '@/features/invoices/draft-fields';
@@ -70,7 +70,7 @@ async function InvoiceActions({
             </>
           )}
           {writer?.profileId && documents.result && (
-            <InvoiceDocumentForm
+            <ExistingDocumentForm
               action={attachInvoiceDocument.bind(null, invoice.id, writer.profileId)}
             />
           )}

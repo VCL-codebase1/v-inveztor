@@ -5,6 +5,7 @@ import { readSession } from '@v-inveztor/account/lib/session';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { z } from 'zod';
+import { invoiceAttachmentTypes } from '../invoices/document-types';
 import { createRequest, updateRequest, type DraftFields } from './draft-fields';
 
 type Feedback = { error?: string };
@@ -120,4 +121,45 @@ export async function submitPurchaseOrder(
     .catch(() => undefined);
   if (result?.response.status === 202 && result.data?.success) openOrder(purchaseOrderId);
   return failure('submit', result?.response.status ?? 503);
+}
+
+export async function attachPurchaseOrderDocument(
+  purchaseOrderId: string,
+  profileId: string,
+  _previous: Feedback,
+  form: FormData,
+): Promise<Feedback & { success?: string }> {
+  if (!z.uuid().safeParse(purchaseOrderId).success) return { error: 'Purchase order unavailable.' };
+  const input = z
+    .object({
+      documentId: z.string().trim().pipe(z.uuid()),
+      documentType: z.enum(invoiceAttachmentTypes),
+    })
+    .safeParse({ documentId: form.get('documentId'), documentType: form.get('documentType') });
+  if (!input.success) return { error: 'Enter a valid document ID and select a document type.' };
+
+  const session = await orderSession(profileId);
+  if ('error' in session) return { error: session.error };
+  const result = await identityClient()
+    .POST('/purchase-orders/{purchaseOrderId}/documents', {
+      headers: bearer(session.access),
+      params: { path: { purchaseOrderId } },
+      body: input.data,
+    })
+    .catch(() => undefined);
+  const status = result?.response.status;
+  if (status === 201 && result.data?.success)
+    return { success: 'Document attached to the purchase order.' };
+  if (status === 404) return { error: 'Purchase order or document unavailable.' };
+  if (status === 409)
+    return {
+      error: 'The purchase order is no longer a draft or this document is already attached.',
+    };
+  if (status === 422) return { error: 'This document is not available to attach.' };
+  if (status === 400) return { error: 'Check the document ID and type.' };
+  if (status === undefined || status >= 500)
+    return {
+      error: 'Could not confirm the attachment. Check the document ID before trying again.',
+    };
+  return failure('update', status);
 }
