@@ -1,3 +1,4 @@
+import { FinancingIntake } from '@/features/financing/intake';
 import { readSession } from '@v-inveztor/account/lib/session';
 import InvoiceDetailsPage, { metadata } from '@v-inveztor/account/routes/invoices/[invoiceId]/page';
 import Link from 'next/link';
@@ -49,6 +50,18 @@ async function InvoiceActions({
             Place a bid
           </Link>
         </p>
+      )}
+      {invoice.status === 'submitted' && (
+        <FinancingIntake
+          access={access}
+          source={{
+            id: invoice.id,
+            organizationId: invoice.organizationId,
+            productType: 'invoice_discounting',
+            currency: invoice.currency,
+          }}
+          cap={invoice.faceValue}
+        />
       )}
       {documentsVisible && (
         <section aria-labelledby="invoice-documents-heading">

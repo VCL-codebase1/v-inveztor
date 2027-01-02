@@ -1,3 +1,4 @@
+import { FinancingIntake } from '@/features/financing/intake';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
@@ -97,6 +98,18 @@ async function OrderDetails({ params }: Props) {
           )}
         </dl>
       </section>
+      {order.status === 'submitted' && (
+        <FinancingIntake
+          access={access}
+          source={{
+            id: order.id,
+            organizationId: order.organizationId,
+            productType: 'purchase_order_financing',
+            currency: order.currency,
+          }}
+          cap={order.orderValue}
+        />
+      )}
       {profileId && (
         <>
           <section aria-labelledby="edit-order">
