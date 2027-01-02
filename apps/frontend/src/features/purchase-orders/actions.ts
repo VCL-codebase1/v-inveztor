@@ -73,7 +73,7 @@ export async function createPurchaseOrder(
       body,
     })
     .catch(() => undefined);
-  if (result?.response.status === 201 && result.data?.success) openOrder(result.data.data.id);
+  if (result?.response.status === 201 && result?.data?.success) openOrder(result.data.data.id);
   return failure('create', result?.response.status ?? 503);
 }
 
@@ -148,7 +148,7 @@ export async function attachPurchaseOrderDocument(
     })
     .catch(() => undefined);
   const status = result?.response.status;
-  if (status === 201 && result.data?.success)
+  if (status === 201 && result?.data?.success)
     return { success: 'Document attached to the purchase order.' };
   if (status === 404) return { error: 'Purchase order or document unavailable.' };
   if (status === 409)
