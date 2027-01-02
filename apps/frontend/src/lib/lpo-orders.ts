@@ -1,11 +1,11 @@
 import { identityClient, bearer } from '@v-inveztor/account/lib/identity';
 import { toRow } from '../components/lpo/orders';
 
-export async function listPurchaseOrders(access: string, cursor?: string) {
+export async function listPurchaseOrders(access: string, cursor?: string, status?: string) {
   try {
     const { data, response } = await identityClient().GET('/purchase-orders', {
       headers: bearer(access),
-      params: { query: { cursor } },
+      params: { query: { cursor, status } },
     });
     if (!data?.success) return { status: response.status };
     const { purchaseOrders, page } = data.data;

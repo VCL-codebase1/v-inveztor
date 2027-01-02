@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { redirect } from 'next/navigation';
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { AccountShell } from '../../features/identity/account-shell';
 import { invoiceStatusLabels } from '../../features/invoices/labels';
 import { listInvoices } from '../../features/invoices/queries';
@@ -124,7 +124,11 @@ async function InvoiceList({ searchParams }: Props) {
   );
 }
 
-export default function InvoicesPage({ createHref, ...props }: Props & { createHref?: string }) {
+export default function InvoicesPage({
+  createHref,
+  relatedNavigation,
+  ...props
+}: Props & { createHref?: string; relatedNavigation?: ReactNode }) {
   return (
     <AccountShell currentPage="invoices" title="Invoices">
       {createHref && (
@@ -132,6 +136,7 @@ export default function InvoicesPage({ createHref, ...props }: Props & { createH
           Create draft invoice
         </Link>
       )}
+      {relatedNavigation}
       <Suspense fallback={<p role="status">Loading invoices…</p>}>
         <InvoiceList {...props} />
       </Suspense>
