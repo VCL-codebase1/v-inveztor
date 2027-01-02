@@ -8,6 +8,7 @@ import { InvoiceDocumentList } from '@/features/invoices/document-list';
 import { listInvoiceDocuments } from '@/features/invoices/document-queries';
 import type { Invoice } from '@/features/invoices/draft-fields';
 import { InvoiceSubmitForm } from '@/features/invoices/draft-form';
+import { invoiceAcceptsBids } from '@/features/bids/eligibility';
 import { invoiceWriter } from '@/features/invoices/permissions';
 
 export { metadata };
@@ -42,6 +43,13 @@ async function InvoiceActions({
           View invoice bids
         </Link>
       </p>
+      {invoiceAcceptsBids(invoice.status) && (
+        <p>
+          <Link href={`${pathname}/bids/new`} prefetch={false}>
+            Place a bid
+          </Link>
+        </p>
+      )}
       {documentsVisible && (
         <section aria-labelledby="invoice-documents-heading">
           <h3 id="invoice-documents-heading">Invoice documents</h3>

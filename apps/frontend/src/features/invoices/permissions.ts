@@ -6,7 +6,15 @@ import { getProfile } from '@v-inveztor/account/lib/identity';
 
 const mutationRoles = ['owner', 'admin', 'finance'];
 
-export async function invoiceWriter(access: string, organizationId: string) {
+export function invoiceWriter(access: string, organizationId: string) {
+  return organizationWriter(access, organizationId, 'vendor');
+}
+
+export async function organizationWriter(
+  access: string,
+  organizationId: string,
+  type: 'vendor' | 'investor',
+) {
   const [account, organization] = await Promise.all([
     getProfile(access),
     getOrganization(access, organizationId),
@@ -14,7 +22,12 @@ export async function invoiceWriter(access: string, organizationId: string) {
   if (account.status === 401 || organization.status === 401) return { status: 401 };
   if (!account.profile) return { status: account.status };
   if (!organization.result) return { status: organization.status };
-  if (organization.result.type !== 'vendor') return { status: 403 };
+  if (
+    organization.result.type !== type ||
+    (type === 'investor' && organization.result.status !== 'active')
+  ) {
+    return { status: 403 };
+  }
 
   const visited = new Set<string>();
   let cursor: string | undefined;
