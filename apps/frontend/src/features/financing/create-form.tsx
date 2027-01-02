@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useActionState, useState } from 'react';
 import type { FinancingFeedback } from './types';
 
@@ -19,9 +20,14 @@ export function FinanceDraftForm({
 
   if (state.applicationId)
     return (
-      <p role="status">
-        Financing draft created. Application ID <code>{state.applicationId}</code>
-      </p>
+      <>
+        <p role="status">
+          Financing draft created. Application ID <code>{state.applicationId}</code>
+        </p>
+        <Link href="/financing-applications" prefetch={false}>
+          View financing applications
+        </Link>
+      </>
     );
 
   return (

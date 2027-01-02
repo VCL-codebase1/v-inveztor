@@ -9,6 +9,7 @@ export function AccountShell({
 }: {
   currentPage:
     | 'credit-assessments'
+    | 'financing-applications'
     | 'purchase-orders'
     | 'purchase-order-details'
     | 'invoices'
